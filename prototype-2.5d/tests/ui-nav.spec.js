@@ -17,18 +17,23 @@ const padInit = (id) => {
 
 const BTN = { A: 0, B: 1, LB: 4, RB: 5, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
-/** aperta e solta um botão do controle, dando tempo para o laço de leitura ver as duas bordas */
+/** aperta e solta um botão; espera o laço de leitura (rAF) ver as duas bordas — no CI ele roda devagar */
+async function waitTicks(page, n) {
+  const start = await page.evaluate(() => window.__ffNavTicks ?? 0);
+  await page.waitForFunction(([s0, k]) => (window.__ffNavTicks ?? 0) >= s0 + k, [start, n], { timeout: 20000 });
+}
 async function tap(page, button) {
   await page.evaluate((b) => {
     window.__pads[0].buttons[b].pressed = true;
     window.__pads[0].buttons[b].value = 1;
   }, button);
-  await page.waitForTimeout(220);
+  await waitTicks(page, 2);
   await page.evaluate((b) => {
     window.__pads[0].buttons[b].pressed = false;
     window.__pads[0].buttons[b].value = 0;
   }, button);
-  await page.waitForTimeout(220);
+  await waitTicks(page, 2);
+  await page.waitForTimeout(80); // deixa o React desenhar a tela nova
 }
 
 const screen = (page) => page.evaluate(() => document.querySelector('.ff-app')?.dataset.screen);

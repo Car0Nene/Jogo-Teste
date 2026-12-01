@@ -382,6 +382,8 @@ export function installUiNav() {
 
   // controle
   const held: Partial<Record<NavAction, number>> = {};
+  /** quadros lidos desde que a direção foi apertada (com o jogo pesado, tempo sozinho repetiria cedo demais) */
+  const heldTicks: Partial<Record<NavAction, number>> = {};
   const stick = { up: false, down: false, left: false, right: false };
   let wasDown: Record<number, boolean> = {};
   let raf = 0;
@@ -394,6 +396,8 @@ export function installUiNav() {
 
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
+    // testes: contador de leituras, para apertar o botão por quadros e não por tempo
+    if (import.meta.env.DEV) (window as unknown as { __ffNavTicks?: number }).__ffNavTicks = ((window as unknown as { __ffNavTicks?: number }).__ffNavTicks ?? 0) + 1;
     const pads = connectedPads();
     if (!pads.length) {
       wasDown = {};
@@ -425,16 +429,18 @@ export function installUiNav() {
     for (const [dir, down] of dirs) {
       if (!down) {
         delete held[dir];
+        delete heldTicks[dir];
         continue;
       }
       const since = held[dir];
+      heldTicks[dir] = (heldTicks[dir] ?? 0) + 1;
       if (since === undefined) {
         held[dir] = now;
         if (active) {
           platform.noteGamepad();
           performPadAction(dir);
         }
-      } else if (now - since >= REPEAT_DELAY) {
+      } else if (now - since >= REPEAT_DELAY && (heldTicks[dir] ?? 0) >= 6) {
         held[dir] = now - REPEAT_DELAY + REPEAT_RATE;
         if (active) performPadAction(dir);
       }
