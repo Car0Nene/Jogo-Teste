@@ -1,0 +1,16 @@
+# Avisa (com PR) quando sai correção de segurança ou atualização das dependências.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /prototype-2.5d
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      dependencias:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2

@@ -1,0 +1,82 @@
+name: Família Fighter 2.5D build
+
+on:
+  push:
+    branches:
+      - main
+      - codex/familia-fighter-2-5d
+    paths:
+      - 'prototype-2.5d/**'
+      - '.github/workflows/familia-fighter-2.5d-build.yml'
+  pull_request:
+    paths:
+      - 'prototype-2.5d/**'
+      - '.github/workflows/familia-fighter-2.5d-build.yml'
+
+# por padrão o workflow só lê o repositório; só o job de publicação escreve
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: prototype-2.5d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: prototype-2.5d/package-lock.json
+      # instala exatamente as versões do package-lock (build reproduzível, sem surpresa de dependência)
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Guardar o site compilado
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: prototype-2.5d/dist
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+      - name: Publish built app at Pages root
+        run: |
+          # remove a publicação anterior inteira (arquivos de builds antigos não ficam acumulando)
+          rm -rf assets index.html manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png
+          cp -a dist/. .
+          rm -rf dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -f assets index.html manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png
+          # o manifesto só serve se cada ícone citado existir na raiz publicada
+          node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));for(const i of m.icons){fs.accessSync(i.src)}console.log('icones ok:',m.icons.length)"
+          if ! git diff --cached --quiet; then
+            git commit -m "Deploy Familia Fighter 2.5D to Pages root"
+            git push
+          fi

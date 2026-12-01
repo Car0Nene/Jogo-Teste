@@ -1,0 +1,30 @@
+# Python e ferramentas locais de arte
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Arquivos temporários do sistema/editor
+.DS_Store
+Thumbs.db
+
+# Dependências e artefatos gerados
+node_modules/
+dist/
+test-results/
+
+
+# Segredos e credenciais (nunca versionar)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*secret*
+*credentials*.json
+
+# Originais da família (fotos e áudios de referência) ficam fora do GitHub
+art-source/refs/
+art-source/audio/
+*.opus
