@@ -37,7 +37,17 @@ test('rollback: dois aparelhos rodam a mesma luta com rede ruim e continuam sinc
   // apresentação (VS) nos dois; depois os dois começam juntos
   for (const p of [host, guest]) {
     await p.bringToFront();
-    await expect.poll(() => p.evaluate(() => window.__ffEngine?.rollbackActive ?? false), { timeout: 90_000 }).toBe(true);
+    await expect
+      .poll(
+        () =>
+          p.evaluate(() => {
+            if (window.__ffEngine?.rollbackActive) return 'on';
+            const o = window.__ffOnline?.getSnapshot?.();
+            return JSON.stringify({ phase: o?.phase, role: o?.role, link: o?.link, net: o?.fight?.netcode, screen: document.querySelector('.ff-app')?.dataset.screen, waiting: Boolean(document.querySelector('[data-testid=rb-waiting]')) });
+          }),
+        { timeout: 90_000 }
+      )
+      .toBe('on');
   }
   expect(await guest.evaluate(() => window.__ffOnline.getSnapshot().fight.netcode)).toBe('rollback');
   for (const p of [host, guest]) {
@@ -61,20 +71,33 @@ test('rollback: dois aparelhos rodam a mesma luta com rede ruim e continuam sinc
     await expect.poll(() => p.evaluate(() => window.__ffEngine.matchPhase), { timeout: 60_000 }).toBe('fighting');
   }
 
-  // comandos dos dois lados ao mesmo tempo (cada aparelho controla o próprio lutador no "1P" local)
-  const play = (p, script) =>
-    p.evaluate(async (steps) => {
-      const e = window.__ffEngine;
-      for (const [kind, a, ms] of steps) {
-        if (kind === 'hold') e.triggerVirtualHold(0, a, true);
-        else if (kind === 'release') e.triggerVirtualHold(0, a, false);
-        else e.triggerVirtualPress(0, a);
-        await new Promise((r) => setTimeout(r, ms));
-      }
-    }, script);
-  const hostScript = [['hold', 'right', 600], ['release', 'right', 50], ['press', 'light', 180], ['press', 'light', 180], ['press', 'heavy', 500], ['hold', 'guard', 700], ['release', 'guard', 100], ['press', 'jump', 400], ['press', 'light', 300], ['press', 'special', 900]];
-  const guestScript = [['hold', 'left', 700], ['release', 'left', 50], ['press', 'heavy', 300], ['hold', 'down', 200], ['press', 'light', 300], ['release', 'down', 50], ['press', 'grab', 500], ['press', 'light', 180], ['press', 'light', 400], ['press', 'jump', 600]];
-  await Promise.all([play(host, hostScript), play(guest, guestScript)]);
+  // comandos dos dois lados ao mesmo tempo (cada aparelho controla o próprio lutador no "1P" local).
+  // Esperas em tempo de JOGO (o CI desenha sem GPU e o jogo anda devagar): primeiro chegam perto,
+  // depois trocam golpes.
+  const play = (p, walk, script) =>
+    p.evaluate(
+      async ([walkDir, steps]) => {
+        const e = window.__ffEngine;
+        const gwait = async (s) => {
+          const t0 = e.worldTime;
+          while (e.worldTime - t0 < s) await new Promise((r) => setTimeout(r, 10));
+        };
+        e.triggerVirtualHold(0, walkDir, true);
+        const t0 = e.worldTime;
+        while (Math.abs(e.fighters[0].x - e.fighters[1].x) > 1.3 && e.worldTime - t0 < 4) await new Promise((r) => setTimeout(r, 10));
+        e.triggerVirtualHold(0, walkDir, false);
+        for (const [kind, a, s] of steps) {
+          if (kind === 'hold') e.triggerVirtualHold(0, a, true);
+          else if (kind === 'release') e.triggerVirtualHold(0, a, false);
+          else e.triggerVirtualPress(0, a);
+          await gwait(s);
+        }
+      },
+      [walk, script]
+    );
+  const hostScript = [['press', 'light', 0.12], ['press', 'light', 0.15], ['press', 'heavy', 0.5], ['hold', 'guard', 0.6], ['release', 'guard', 0.1], ['press', 'light', 0.2], ['press', 'heavy', 0.5], ['press', 'special', 0.9], ['press', 'light', 0.3]];
+  const guestScript = [['press', 'heavy', 0.3], ['hold', 'down', 0.15], ['press', 'light', 0.3], ['release', 'down', 0.05], ['press', 'grab', 0.5], ['press', 'light', 0.15], ['press', 'light', 0.4], ['press', 'heavy', 0.5], ['press', 'jump', 0.6]];
+  await Promise.all([play(host, 'right', hostScript), play(guest, 'left', guestScript)]);
 
   // parados um tempo: os dois mundos assentam
   for (const p of [host, guest]) {
