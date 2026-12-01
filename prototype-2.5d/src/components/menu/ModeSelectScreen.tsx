@@ -108,6 +108,7 @@ export function ModeSelectScreen({
       <header className="max-w-[1280px] w-full mx-auto flex items-center justify-between gap-4">
         <button
           type="button"
+          data-ff-back
           onClick={() => {
             soundEngine.playUi('hover');
             onBack();
@@ -119,7 +120,7 @@ export function ModeSelectScreen({
         </button>
 
         <div className="text-right">
-          <div className="text-[11px] font-mono-num uppercase tracking-[0.2em] text-amber-300">
+          <div className="text-xs font-mono-num uppercase tracking-[0.2em] text-amber-300">
             FAMÍLIA FIGHTER
           </div>
           <h1 className="font-display font-extrabold text-3xl md:text-4xl text-white leading-none">
@@ -146,7 +147,7 @@ export function ModeSelectScreen({
                   <div className="w-12 h-12 bg-[#0b0911] border border-white/10 flex items-center justify-center">
                     {c.icon}
                   </div>
-                  <span className={`font-mono-num text-[11px] font-bold tracking-wider ${c.badgeColor}`}>
+                  <span className={`font-mono-num text-xs font-bold tracking-wider ${c.badgeColor}`}>
                     {c.tag}
                   </span>
                 </div>

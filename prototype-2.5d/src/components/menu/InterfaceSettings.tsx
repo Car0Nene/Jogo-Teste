@@ -93,7 +93,7 @@ export function InterfaceSettings({ settings, onUpdate }: InterfaceSettingsProps
           />
           Modo canhoto (botões à esquerda, analógico à direita)
         </label>
-        <p className="text-[11px] text-stone-500">
+        <p className="text-xs text-stone-500">
           Os controles aparecem quando você joga por toque e somem ao usar teclado ou controle.
         </p>
       </div>

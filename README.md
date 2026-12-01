@@ -39,6 +39,10 @@ Todo par de adversários tem um diálogo próprio, e cada um trata o outro pelo 
 
 Teclas remapeáveis em **Ajustes**. No Versus local, o 2º controle é o Jogador 2.
 
+**Menus sem mouse:** todas as telas funcionam só com o controle ou o teclado. Direcional/analógico ou setas
+movem o foco, **A / ✕ / Enter** confirmam, **B / ○ / Esc** voltam e **LB RB / L1 R1 / PgUp PgDn** trocam de aba
+nos Ajustes. Os ícones no rodapé mudam sozinhos para o que você está usando (teclado, Xbox ou PlayStation).
+
 ## Estrutura do repositório
 
 | Pasta / arquivo | O que é |

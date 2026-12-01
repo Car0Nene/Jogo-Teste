@@ -243,6 +243,7 @@ if (typeof window !== 'undefined') {
     else if (event.pointerType === 'mouse' && inputMode === 'touch' && deviceClass === 'desktop') setInput('keyboard');
   }, { capture: true, passive: true });
   window.addEventListener('keydown', (event) => {
+    if (!event.isTrusted) return; // teclas sintéticas do controle (uiNav) não trocam o modo
     if (event.metaKey || event.ctrlKey || event.altKey || /^(F\d+|Tab|Meta|Control|Alt|Shift)$/.test(event.key)) return;
     // Em celular/tablet, teclas de navegação (Enter, Esc, Espaço) não provam que há um
     // teclado físico sendo usado para jogar: só teclas de jogo trocam o modo.

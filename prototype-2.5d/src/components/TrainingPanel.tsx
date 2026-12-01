@@ -66,11 +66,11 @@ export function TrainingPanel({
 
       {o.showData && (
         <aside
-          className="ff-training-data pointer-events-none fixed z-20 bg-stone-950/80 border border-white/10 rounded-lg p-2 text-[11px] text-stone-200 font-mono"
+          className="ff-training-data pointer-events-none fixed z-20 bg-stone-950/80 border border-white/10 rounded-lg p-2 text-xs text-stone-200 font-mono"
           style={{ top: compact ? 72 : 118, left: 12, width: compact ? 150 : 190 }}
           aria-label="Dados do treino"
         >
-          <div className="text-amber-300 font-bold font-sans text-[10px] uppercase tracking-wider">Último golpe</div>
+          <div className="text-amber-300 font-bold font-sans text-xs uppercase tracking-wider">Último golpe</div>
           {t.lastMove ? (
             <>
               <div className="font-sans text-white font-semibold truncate">{t.lastMove.name}</div>
@@ -86,7 +86,7 @@ export function TrainingPanel({
               <b className={advClass(t.lastResult.advantage)}>{signed(t.lastResult.advantage)}</b>
             </div>
           )}
-          <div className="mt-1.5 text-amber-300 font-bold font-sans text-[10px] uppercase tracking-wider">Combo</div>
+          <div className="mt-1.5 text-amber-300 font-bold font-sans text-xs uppercase tracking-wider">Combo</div>
           <div>
             {t.combo.hits} hits · {t.combo.damage} dano
           </div>
@@ -95,7 +95,7 @@ export function TrainingPanel({
           </div>
           {!compact && (
             <>
-              <div className="mt-1.5 text-amber-300 font-bold font-sans text-[10px] uppercase tracking-wider">Entradas</div>
+              <div className="mt-1.5 text-amber-300 font-bold font-sans text-xs uppercase tracking-wider">Entradas</div>
               <ol className="space-y-px" data-testid="training-inputs">
                 {t.inputs.slice(0, 8).map((i, n) => (
                   <li key={i.id} className={n === 0 ? 'text-white' : 'text-stone-400'}>
@@ -120,7 +120,7 @@ export function TrainingPanel({
             <div className="grid sm:grid-cols-[220px_1fr] gap-4 mt-2">
               <div className="space-y-3 text-sm text-stone-200">
                 <fieldset>
-                  <legend className="text-[11px] uppercase tracking-wider font-bold text-amber-300 mb-1">Boneco</legend>
+                  <legend className="text-xs uppercase tracking-wider font-bold text-amber-300 mb-1">Boneco</legend>
                   <div className="grid gap-1">
                     {(Object.keys(DUMMY_LABEL) as TrainingDummy[]).map((d) => (
                       <label key={d} className={`flex items-center gap-2 px-2 py-1.5 rounded border cursor-pointer ${o.dummy === d ? 'border-amber-300/70 bg-amber-400/10' : 'border-white/10'}`}>
@@ -131,7 +131,7 @@ export function TrainingPanel({
                   </div>
                 </fieldset>
                 <fieldset className="space-y-1">
-                  <legend className="text-[11px] uppercase tracking-wider font-bold text-amber-300 mb-1">Opções</legend>
+                  <legend className="text-xs uppercase tracking-wider font-bold text-amber-300 mb-1">Opções</legend>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" checked={o.refill} onChange={(e) => onOptions({ refill: e.target.checked })} /> Recarregar vida após o combo
                   </label>

@@ -563,7 +563,7 @@
   gap: 4px;
   margin-top: 7px;
   color: #f9a8d4;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.15;
   text-align: center;
 }
@@ -876,7 +876,7 @@
   padding: 5px 8px;
   border-block: 1px solid rgb(255 255 255 / 0.15);
   background: linear-gradient(90deg, rgb(8 7 12 / 0.72), transparent);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .ff-character-panel-p1 > div:first-child { left: 0; }
@@ -946,7 +946,7 @@
 .ff-character-roster-heading {
   margin-bottom: 10px;
   color: #e8d2ae;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.18em;
 }
 
@@ -1420,7 +1420,7 @@
   .ff-select-arcade .ff-character-roster-card { position: relative; padding: 0; border: 2px solid rgb(120 100 70 / 0.55); background: #0b090f; justify-content: flex-end; overflow: hidden; }
   .ff-select-arcade .ff-character-roster-card .ff-roster-portrait { position: absolute; inset: 0; height: 100%; width: 100%; min-height: 0; aspect-ratio: auto; }
   .ff-select-arcade .ff-character-roster-card .ff-roster-portrait img { object-position: center top; }
-  .ff-select-arcade .ff-character-roster-name { position: relative; z-index: 1; padding: 2px 0; font-size: 9px; background: linear-gradient(0deg, rgb(0 0 0 / .85), transparent); }
+  .ff-select-arcade .ff-character-roster-name { position: relative; z-index: 1; padding: 2px 1px; font-size: 12px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(0deg, rgb(0 0 0 / .85), transparent); }
   .ff-select-arcade .ff-character-roster-card.is-p1 { border-color: #fbbf24; box-shadow: 0 0 16px rgb(251 191 36 / .55), inset 0 0 12px rgb(251 191 36 / .35); }
   .ff-select-arcade .ff-character-roster-card.is-p2 { border-color: #38bdf8; box-shadow: 0 0 16px rgb(56 189 248 / .5), inset 0 0 12px rgb(56 189 248 / .3); }
   .ff-select-arcade .ff-roster-cursor { top: 2px; z-index: 2; }
@@ -1523,3 +1523,46 @@
 .ff-story-text { font-size: clamp(16px, 2.3vw, 24px); font-weight: 700; line-height: 1.25; font-family: 'Comic Sans MS', 'Comic Neue', 'Bangers', system-ui, sans-serif; }
 @keyframes ff-balloon-pop { from { opacity: 0; transform: translateX(-50%) scale(0.7); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .ff-story-panel img { animation: none !important; } }
+
+/* ---------------------------------------------------------------------------
+ * Foco de navegação (setas / controle) — anel âmbar visível em qualquer tela.
+ * Só aparece quando a navegação é por teclado ou controle (html[data-ffnav]).
+ * ------------------------------------------------------------------------- */
+html[data-ffnav] .ff-app :is(button, a, input, select, textarea, [tabindex], [data-ff-focus]):focus {
+  outline: 3px solid #fbbf24;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(251, 191, 36, 0.22), 0 0 22px rgba(251, 191, 36, 0.35);
+  position: relative;
+  z-index: 2;
+}
+html:not([data-ffnav]) .ff-app :focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Ícones de botão (teclado / Xbox / PlayStation) nas dicas de rodapé */
+.ff-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.35em;
+  border-radius: 0.35em;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 0.8em;
+  line-height: 1;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.ff-glyph[data-pad='xbox'] { border-radius: 999px; }
+.ff-glyph[data-pad='xbox'][data-btn='A'] { background: #2e7d32; border-color: #66bb6a; }
+.ff-glyph[data-pad='xbox'][data-btn='B'] { background: #b71c1c; border-color: #ef5350; }
+.ff-glyph[data-pad='xbox'][data-btn='X'] { background: #1565c0; border-color: #42a5f5; }
+.ff-glyph[data-pad='xbox'][data-btn='Y'] { background: #f9a825; border-color: #ffee58; color: #1a1a1a; }
+.ff-glyph[data-pad='playstation'] { border-radius: 999px; background: #1d1d26; }
+.ff-glyph[data-pad='playstation'][data-btn='✕'] { color: #7fa7ff; }
+.ff-glyph[data-pad='playstation'][data-btn='○'] { color: #ff6b6b; }
+.ff-glyph[data-pad='playstation'][data-btn='□'] { color: #ff8ad8; }
+.ff-glyph[data-pad='playstation'][data-btn='△'] { color: #4de3b0; }

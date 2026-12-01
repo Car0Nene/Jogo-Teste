@@ -18,6 +18,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { FIGHTER_LIST, FighterId } from '../../data/fighters';
+import { InputHints } from '../InputHints';
 import { STAGE_LIST, STAGES, StageId } from '../../data/stages';
 import { soundEngine } from '../../engine/audio';
 import { GameMode } from '../../engine/GameEngine';
@@ -175,24 +176,7 @@ export function MainMenu({
     return () => window.clearTimeout(t);
   }, [unavailableToast]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'ArrowDown' || e.code === 'KeyS') {
-        e.preventDefault();
-        soundEngine.playUi('hover');
-        setFocusedIdx((i) => (i + 1) % menuEntries.length);
-      } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
-        e.preventDefault();
-        soundEngine.playUi('hover');
-        setFocusedIdx((i) => (i - 1 + menuEntries.length) % menuEntries.length);
-      } else if (e.code === 'Enter' || e.code === 'Space') {
-        e.preventDefault();
-        menuEntries[focusedIdx]?.action();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  // setas, WASD e controle: navegação espacial (input/uiNav); Enter / A clicam no item em foco
 
   const handleSelectFeatured = (id: FighterId, index: number) => {
     soundEngine.playUi('hover');
@@ -227,7 +211,7 @@ export function MainMenu({
       <header className="ff-menu-header relative z-10 flex items-center justify-between gap-4 px-5 py-4 md:px-10 md:py-6">
         <div className="flex items-center gap-3 pointer-events-auto">
           <div className="border-l-2 border-amber-400 pl-3">
-            <div className="text-[11px] font-mono-num tracking-[0.18em] text-amber-300 uppercase">
+            <div className="text-xs font-mono-num tracking-[0.18em] text-amber-300 uppercase">
               ARENA EM DESTAQUE
             </div>
             <div className="text-sm font-semibold text-stone-100">
@@ -253,7 +237,7 @@ export function MainMenu({
           <button
             type="button"
             onClick={onOpenAccount}
-            className="h-11 px-3 bg-[#14101c] hover:bg-[#211b2d] border border-white/15 hover:border-amber-400/60 flex items-center justify-center gap-2 text-stone-100 text-[10px] sm:text-xs font-bold tracking-wide cursor-pointer ff-chamfer-sm"
+            className="h-11 px-3 bg-[#14101c] hover:bg-[#211b2d] border border-white/15 hover:border-amber-400/60 flex items-center justify-center gap-2 text-stone-100 text-xs sm:text-xs font-bold tracking-wide cursor-pointer ff-chamfer-sm"
           >
             <UserRound className="w-4 h-4 text-amber-300" />
             <span>MINHA CONTA</span>
@@ -285,7 +269,7 @@ export function MainMenu({
             <TitleLockupSvg />
           </div>
 
-          <nav aria-label="Menu Principal" className="ff-menu-nav flex flex-col gap-1.5">
+          <nav aria-label="Menu Principal" data-ff-group className="ff-menu-nav flex flex-col gap-1.5">
             {menuEntries.map((entry, idx) => {
               const active = focusedIdx === idx;
               return (
@@ -300,6 +284,7 @@ export function MainMenu({
                   }}
                   onFocus={() => setFocusedIdx(idx)}
                   onClick={entry.action}
+                  data-ff-autofocus={idx === 0 ? '' : undefined}
                   className={`group relative flex items-center justify-between gap-3 px-4 py-2.5 min-h-[48px] border text-left transition-all duration-150 cursor-pointer ff-chamfer-sm ${
                     !entry.available
                       ? active
@@ -324,7 +309,7 @@ export function MainMenu({
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono-num text-[11px] opacity-65">
+                        <span className="font-mono-num text-xs opacity-65">
                           0{idx + 1}
                         </span>
                         <span className="font-display font-extrabold text-xl md:text-2xl tracking-wide leading-none">
@@ -339,7 +324,7 @@ export function MainMenu({
                         </span>
                       </div>
                       <div
-                        className={`text-[11px] truncate mt-0.5 ${
+                        className={`text-xs truncate mt-0.5 ${
                           !entry.available
                             ? 'text-rose-300/90 font-semibold'
                             : active
@@ -375,7 +360,7 @@ export function MainMenu({
         {/* Right Column: Existing Character Artwork Showcase Card */}
         <aside className="hidden lg:flex flex-col items-end gap-3 w-[340px] pointer-events-auto">
           <div className="w-full bg-[#110d19]/92 border border-white/15 p-4 ff-chamfer shadow-2xl">
-            <div className="flex items-center justify-between text-[11px] font-mono-num text-amber-300 uppercase tracking-widest mb-2.5">
+            <div className="flex items-center justify-between text-xs font-mono-num text-amber-300 uppercase tracking-widest mb-2.5">
               <span>ELENCO ORIGINAL</span>
               <span>PODER {featuredFighter.powerLevel}</span>
             </div>
@@ -451,7 +436,7 @@ export function MainMenu({
 
         <div className="flex items-center gap-2 text-xs text-stone-300">
           <Gamepad2 className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>↑/↓ Navegar · Enter Confirmar · Suporte a Teclado, Mouse, Toque e Controle</span>
+          <InputHints items={[['nav', 'Navegar'], ['confirm', 'Confirmar']]} />
         </div>
       </footer>
     </div>
@@ -479,7 +464,7 @@ function InstallButton() {
           if (state === 'prompt') await promptInstall();
           else setHelp((v) => !v);
         }}
-        className="h-11 px-3 bg-amber-400 hover:bg-amber-300 text-stone-950 flex items-center justify-center gap-2 text-[10px] sm:text-xs font-extrabold tracking-wide cursor-pointer ff-chamfer-sm"
+        className="h-11 px-3 bg-amber-400 hover:bg-amber-300 text-stone-950 flex items-center justify-center gap-2 text-xs sm:text-xs font-extrabold tracking-wide cursor-pointer ff-chamfer-sm"
       >
         <Download className="w-4 h-4" />
         <span>INSTALAR</span>

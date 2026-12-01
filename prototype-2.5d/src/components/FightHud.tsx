@@ -82,11 +82,11 @@ function FighterMeterBlock({
               {f.name}
             </div>
             {f.formLabel ? (
-              <div className="text-[11px] font-semibold text-amber-300 mt-0.5 tabular-nums">
+              <div className="text-xs font-semibold text-amber-300 mt-0.5 tabular-nums">
                 {f.formLabel} · {f.formTimeLeft}s
               </div>
             ) : compact ? null : (
-              <div className="text-[11px] text-stone-300/80 mt-0.5">{spec.roleTitle}</div>
+              <div className="text-xs text-stone-300/80 mt-0.5">{spec.roleTitle}</div>
             )}
           </div>
         </div>
@@ -123,7 +123,7 @@ function FighterMeterBlock({
           style={{ width: `${hpPct}%` }}
         />
         <span
-          className={`absolute top-1/2 -translate-y-1/2 ${compact ? 'text-[10px]' : 'text-[11px]'} font-mono-num font-bold text-stone-950/90 px-2 ${
+          className={`absolute top-1/2 -translate-y-1/2 ${compact ? 'text-xs' : 'text-xs'} font-mono-num font-bold text-stone-950/90 px-2 ${
             isRight ? 'left-0' : 'right-0'
           }`}
         >
@@ -146,7 +146,7 @@ function FighterMeterBlock({
           />
           <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/30" />
         </div>
-        <span className="font-mono-num text-[11px] font-bold text-stone-200 tabular-nums w-9 text-center">
+        <span className="font-mono-num text-xs font-bold text-stone-200 tabular-nums w-9 text-center">
           {f.meter}%
         </span>
       </div>
@@ -282,7 +282,7 @@ export function FightHud({
 
         <div className="flex flex-col items-center gap-1.5 shrink-0">
           <div className={`bg-stone-950/90 border border-amber-300/30 rounded-md text-center shadow-lg ${compact ? 'px-2.5 py-1 min-w-[58px]' : 'px-4 py-1.5 min-w-[82px]'}`}>
-            <div className="text-[10px] font-semibold tracking-wider text-amber-300/90 uppercase">
+            <div className="text-xs font-semibold tracking-wider text-amber-300/90 uppercase">
               {gameMode === 'training' ? 'Treino' : compact ? `R${hud.roundNumber}` : `Round ${hud.roundNumber}`}
             </div>
             <div className={`font-mono-num font-bold text-white leading-tight ${compact ? 'text-2xl' : 'text-2xl md:text-3xl'}`}>
@@ -349,7 +349,7 @@ export function FightHud({
         )}
 
         {hud.phase === 'matchOver' && (
-          <div className="ff-match-over pointer-events-auto bg-stone-950/95 border border-amber-400/50 rounded-xl px-4 py-4 text-center shadow-2xl animate-banner-pop max-w-2xl w-full flex flex-col items-center sm:px-8 sm:py-6">
+          <div data-ff-layer="1" className="ff-match-over pointer-events-auto bg-stone-950/95 border border-amber-400/50 rounded-xl px-4 py-4 text-center shadow-2xl animate-banner-pop max-w-2xl w-full flex flex-col items-center sm:px-8 sm:py-6">
             {winnerId === 'daniel' ? (
               <DanielVictoryScene />
             ) : winnerId ? (
@@ -367,10 +367,11 @@ export function FightHud({
                 disabled={online && rematchState?.me}
                 className="px-5 py-2.5 min-h-[44px] rounded-lg bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold text-sm transition-colors cursor-pointer disabled:opacity-60"
                 data-testid="hud-rematch"
+                data-ff-autofocus
               >
                 {online && rematchState?.me ? 'Esperando o outro…' : online && rematchState?.peer ? 'Revanche! (o outro topou)' : 'Revanche'}
               </button>
-              <button type="button" onClick={onBackToSelect} className="px-5 py-2.5 min-h-[44px] rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-100 border border-white/15 font-semibold text-sm transition-colors cursor-pointer">
+              <button type="button" onClick={onBackToSelect} data-ff-back className="px-5 py-2.5 min-h-[44px] rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-100 border border-white/15 font-semibold text-sm transition-colors cursor-pointer">
                 {online ? 'Voltar à sala' : 'Trocar Lutadores'}
               </button>
             </div>

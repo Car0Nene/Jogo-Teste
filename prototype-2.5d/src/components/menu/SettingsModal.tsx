@@ -1,3 +1,4 @@
+import { InputHints } from '../InputHints';
 import React, { useEffect, useState } from 'react';
 import {
   Gamepad2,
@@ -83,6 +84,8 @@ export function SettingsModal({
   useEffect(() => {
     if (!rebindingKey) return;
     const onKey = (e: KeyboardEvent) => {
+      // controle (teclas sintéticas) não vira atalho de teclado; B/Esc cancela
+      if (!e.isTrusted && e.code !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
       if (e.code === 'Escape') {
@@ -105,8 +108,16 @@ export function SettingsModal({
 
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' && !rebindingKey) {
+      if (rebindingKey) return;
+      if (e.code === 'Escape') {
+        e.preventDefault();
         onClose();
+      } else if (e.code === 'PageUp' || e.code === 'PageDown') {
+        // LB / RB (L1 / R1) no controle trocam de aba
+        e.preventDefault();
+        const order: TabId[] = ['audio', 'display', 'controls'];
+        setTab((cur) => order[(order.indexOf(cur) + (e.code === 'PageDown' ? 1 : order.length - 1)) % order.length]);
+        soundEngine.playUi('hover');
       }
     };
     window.addEventListener('keydown', onEsc);
@@ -124,7 +135,7 @@ export function SettingsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4 animate-screen-in">
+    <div data-ff-layer="3" className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4 animate-screen-in">
       <div
         role="dialog"
         aria-modal="true"
@@ -134,7 +145,7 @@ export function SettingsModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-[#171223] border-b border-white/10">
           <div>
-            <div className="text-[10px] font-mono-num uppercase tracking-[0.22em] text-amber-300">
+            <div className="text-xs font-mono-num uppercase tracking-[0.22em] text-amber-300">
               FAMÍLIA FIGHTER
             </div>
             <h2 className="font-display font-extrabold text-3xl text-white leading-none">
@@ -149,6 +160,7 @@ export function SettingsModal({
               onClose();
             }}
             aria-label="Fechar configurações"
+            data-ff-back
             className="w-10 h-10 bg-[#0d0a14] border border-white/15 hover:border-amber-400 flex items-center justify-center text-stone-200 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -156,7 +168,7 @@ export function SettingsModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-white/10 bg-[#0c0913] px-4 pt-2 gap-1">
+        <div role="tablist" data-ff-group className="flex border-b border-white/10 bg-[#0c0913] px-4 pt-2 gap-1">
           {(
             [
               { id: 'audio', label: 'Áudio', icon: <Volume2 className="w-4 h-4" /> },
@@ -167,6 +179,8 @@ export function SettingsModal({
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={tab === t.id}
               onClick={() => {
                 soundEngine.playUi('hover');
                 setTab(t.id);
@@ -386,7 +400,7 @@ export function SettingsModal({
                       ? `Conectado: ${connectedPad}`
                       : 'Nenhum controle detectado. Conecte via USB/Bluetooth e aperte um botão.'}
                   </div>
-                  <div className="text-[11px] text-stone-400 mt-1 leading-relaxed">
+                  <div className="text-xs text-stone-400 mt-1 leading-relaxed">
                     Padrão (estilo SF6 Moderno): Analógico/D-Pad Mover · A/✕ Leve · X/□ Forte · Y/△ Especial · B/○ Pular ·
                     LB/L1 Agarrar · RB/R1 Defesa · LT/L2 Sub-especial · RT/R2 (segurar) Combo assistido · View/Share Provocar · Start Pausar.
                     No Versus local, o 2º controle é o Jogador 2.
@@ -504,6 +518,8 @@ export function SettingsModal({
           >
             Redefinir Tudo
           </button>
+
+          <InputHints className="hidden sm:flex" items={[['tabs', 'Abas'], ['nav', 'Navegar'], ['change', 'Ajustar'], ['back', 'Fechar']]} />
 
           <button
             type="button"

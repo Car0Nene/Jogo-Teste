@@ -125,7 +125,7 @@ export function StoryPlayer({
   const accent = l && l.who !== 'narrador' ? FIGHTERS[l.who].accentHex : '#fbbf24';
 
   return (
-    <div className="ff-story fixed inset-0 z-40 bg-black select-none" role="dialog" aria-label={`${STORY_TITLE}: ${chapter.title}`} onClick={advance}>
+    <div data-ff-nav="own" className="ff-story fixed inset-0 z-40 bg-black select-none" role="dialog" aria-label={`${STORY_TITLE}: ${chapter.title}`} onClick={advance}>
       {panel === -2 && chapter.video ? (
         <video
           className="absolute inset-0 w-full h-full object-cover"

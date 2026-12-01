@@ -12,8 +12,10 @@ import '@fontsource/plus-jakarta-sans/600.css';
 import '@fontsource/plus-jakarta-sans/700.css';
 import './index.css';
 import { initInstall } from './platform/install';
+import { installUiNav } from './input/uiNav';
 
 initInstall();
+installUiNav();
 
 createRoot(document.getElementById('root')!).render(<App />);
 

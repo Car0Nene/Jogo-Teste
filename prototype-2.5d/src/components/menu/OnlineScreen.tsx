@@ -106,7 +106,7 @@ export function OnlineScreen({ inviteCode, onInviteConsumed, onBack, onHostStart
     <div className="ff-online fixed inset-0 z-20 overflow-y-auto bg-[#09070e]/88 text-stone-100 animate-screen-in" data-testid="online-screen">
       <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
         <header className="flex items-center gap-3">
-          <button type="button" onClick={back} className="flex h-11 w-11 items-center justify-center border border-white/15 bg-black/40 hover:border-amber-300/60" aria-label="Voltar">
+          <button type="button" onClick={back} data-ff-back className="flex h-11 w-11 items-center justify-center border border-white/15 bg-black/40 hover:border-amber-300/60" aria-label="Voltar">
             <ArrowLeft size={20} />
           </button>
           <div className="min-w-0 flex-1">
@@ -115,7 +115,7 @@ export function OnlineScreen({ inviteCode, onInviteConsumed, onBack, onHostStart
               Quem cria a sala roda a luta e transmite a tela; quem entra joga daí, como no Remote Play.
             </p>
           </div>
-          <span className="hidden items-center gap-1.5 border border-white/10 bg-black/40 px-2.5 py-1.5 text-[11px] text-stone-300 sm:flex">
+          <span className="hidden items-center gap-1.5 border border-white/10 bg-black/40 px-2.5 py-1.5 text-xs text-stone-300 sm:flex">
             <Globe size={13} />
             {s.transport === 'local' ? 'Modo local (mesmo computador)' : s.transport === 'supabase' ? 'Servidor: São Paulo' : 'Conectando…'}
           </span>
@@ -201,7 +201,7 @@ export function OnlineScreen({ inviteCode, onInviteConsumed, onBack, onHostStart
                       <FighterPortrait id={p.fighter} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-bold">{p.nick}</div>
-                        <div className="text-[11px] text-stone-400">
+                        <div className="text-xs text-stone-400">
                           {p.state === 'waiting' ? `Esperando na sala ${p.room}` : p.state === 'playing' ? 'Lutando' : 'No menu'}
                         </div>
                       </div>
@@ -219,7 +219,7 @@ export function OnlineScreen({ inviteCode, onInviteConsumed, onBack, onHostStart
                   ))}
                 </ul>
               )}
-              <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
+              <p className="mt-4 text-xs leading-relaxed text-stone-500">
                 Dica: quem tiver o computador mais forte e a internet mais estável cria a sala. Deixe a aba do jogo aberta e em
                 primeiro plano durante a luta.
               </p>
@@ -231,7 +231,7 @@ export function OnlineScreen({ inviteCode, onInviteConsumed, onBack, onHostStart
           <div className="space-y-4">
             <section className="ff-chamfer flex flex-wrap items-center gap-3 border border-amber-400/40 bg-[#100d18] p-4">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">Código da sala</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-stone-400">Código da sala</div>
                 <div className="font-display text-5xl font-extrabold leading-none tracking-[0.25em] text-amber-300" data-testid="online-room-code">
                   {room.code}
                 </div>
@@ -285,7 +285,7 @@ export function OnlineScreen({ inviteCode, onInviteConsumed, onBack, onHostStart
                         soundEngine.playUi('hover');
                         onlineSession.setFighter(id);
                       }}
-                      className={`flex flex-col items-center gap-1 border p-1.5 text-[11px] font-semibold ${myCard.fighter === id ? 'border-amber-300 bg-amber-400/15 text-amber-200' : 'border-white/10 bg-black/30 text-stone-300 hover:border-white/30'}`}
+                      className={`flex flex-col items-center gap-1 border p-1.5 text-xs font-semibold ${myCard.fighter === id ? 'border-amber-300 bg-amber-400/15 text-amber-200' : 'border-white/10 bg-black/30 text-stone-300 hover:border-white/30'}`}
                       data-testid={`online-fighter-${id}`}
                       aria-pressed={myCard.fighter === id}
                     >
@@ -357,7 +357,7 @@ function PlayerCard({ title, peer, mine }: { title: string; peer: OnlinePeer; mi
     <div className={`ff-chamfer flex items-center gap-4 border p-4 ${mine ? 'border-amber-300/60 bg-amber-400/10' : 'border-white/10 bg-[#100d18]'}`}>
       <FighterPortrait id={peer.fighter} size="lg" />
       <div className="min-w-0">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">{title}{mine ? ' · você' : ''}</div>
+        <div className="text-xs font-semibold uppercase tracking-wider text-stone-400">{title}{mine ? ' · você' : ''}</div>
         <div className="truncate font-display text-2xl font-extrabold text-white">{peer.nick}</div>
         <div className="text-sm text-amber-200">{FIGHTERS[peer.fighter].name}</div>
         <div className={`mt-1 text-xs font-bold ${peer.ready ? 'text-emerald-300' : 'text-stone-500'}`}>{peer.ready ? 'PRONTO' : 'escolhendo…'}</div>

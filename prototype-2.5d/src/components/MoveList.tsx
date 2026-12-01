@@ -81,7 +81,7 @@ export function MoveList({
               role="tab"
               aria-selected={p === platformId}
               onClick={() => setPlatformId(p)}
-              className={`px-2 py-1 text-[11px] font-semibold rounded border cursor-pointer ${p === platformId ? 'bg-amber-400 text-stone-950 border-amber-300' : 'bg-stone-900 text-stone-300 border-white/10 hover:border-amber-300/50'}`}
+              className={`px-2 py-1 text-xs font-semibold rounded border cursor-pointer ${p === platformId ? 'bg-amber-400 text-stone-950 border-amber-300' : 'bg-stone-900 text-stone-300 border-white/10 hover:border-amber-300/50'}`}
             >
               {PLATFORM_LABEL[p]}
             </button>
@@ -99,7 +99,7 @@ export function MoveList({
       <div className={`mt-2 overflow-y-auto pr-1 space-y-3 ${compact ? 'max-h-[46vh]' : 'max-h-[52vh]'}`}>
         {groups.map(([g, items]) => (
           <section key={g}>
-            <h3 className="text-[10px] uppercase tracking-wider font-bold text-amber-300/90 mb-1">{GROUP_LABEL[g]}</h3>
+            <h3 className="text-xs uppercase tracking-wider font-bold text-amber-300/90 mb-1">{GROUP_LABEL[g]}</h3>
             <ul className="space-y-1">
               {items.map((c) => (
                 <li
@@ -111,16 +111,16 @@ export function MoveList({
                     <div className="text-sm text-white font-semibold flex items-center gap-1.5">
                       {doneSet.has(c.id) && <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" aria-label="feito" />}
                       <span className="truncate">{c.name}</span>
-                      {c.meter > 0 && <span className="text-[10px] px-1 rounded bg-fuchsia-500/20 text-fuchsia-200">{c.meter}% barra</span>}
-                      {LEVEL_LABEL[c.level] && <span className="text-[10px] px-1 rounded bg-sky-500/15 text-sky-200">{LEVEL_LABEL[c.level]}</span>}
+                      {c.meter > 0 && <span className="text-xs px-1 rounded bg-fuchsia-500/20 text-fuchsia-200">{c.meter}% barra</span>}
+                      {LEVEL_LABEL[c.level] && <span className="text-xs px-1 rounded bg-sky-500/15 text-sky-200">{LEVEL_LABEL[c.level]}</span>}
                     </div>
-                    {!compact && <div className="text-[11px] text-stone-400">{c.note}</div>}
+                    {!compact && <div className="text-xs text-stone-400">{c.note}</div>}
                   </div>
                   <kbd className="self-center font-mono text-xs text-amber-200 bg-stone-950 border border-amber-300/30 rounded px-2 py-1 whitespace-nowrap">
                     {commandText(c, platformId, keyBindings)}
                   </kbd>
                   {c.frames && (
-                    <div className="col-span-2 text-[10px] font-mono text-stone-400 flex gap-3 flex-wrap">
+                    <div className="col-span-2 text-xs font-mono text-stone-400 flex gap-3 flex-wrap">
                       <span>Início {c.frames.startup}f</span>
                       <span>Ativo {c.frames.active}f</span>
                       <span>Recup. {c.frames.recovery}f</span>

@@ -275,6 +275,10 @@ export class GameEngine {
   private currentStageId: StageId = 'bar';
 
   private screenMode: ScreenMode = 'title';
+  /** a luta está na tela (o controle e as setas são do motor) */
+  public get inFightScreen(): boolean {
+    return this.screenMode === 'fight';
+  }
   private gameMode: GameMode = 'cpu';
   private difficulty: CpuDifficulty = 'normal';
   private paused = false;

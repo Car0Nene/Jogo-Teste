@@ -192,7 +192,7 @@ export const FORMS: Record<FormId, FormSpec> = {
   },
   hulk: {
     id: 'hulk',
-    label: 'MONSTRÃO HEINEKEN',
+    label: 'MONSTRÃO VERDE',
     atk: 1.34,
     def: 0.78,
     speed: 0.92,
@@ -381,7 +381,7 @@ export const FIGHTERS: Record<FighterId, FighterSpec> = {
     name: 'PEDRO',
     roleTitle: 'O Monstrão da Resenha',
     quote: '"Fuma, bebe e vence!"',
-    desc: 'Bebe uma Heineken e se transforma no Monstrão Verde! Já transformado, dispara rajada com aura verde.',
+    desc: 'Toma uma gelada e se transforma no Monstrão Verde! Já transformado, dispara rajada com aura verde.',
     portraitUrl: assetUrl('/assets/portraits/pedro.webp'),
     powerLevel: 950,
     accentHex: '#22c55e',
@@ -392,7 +392,7 @@ export const FIGHTERS: Record<FighterId, FighterSpec> = {
     gravity: 32,
     specialName: 'Monstrão / Aura Verde',
     subSpecialName: 'Fumaça de Cigarro',
-    specialSummary: 'Vira Monstrão verde ou dispara Heineken com aura esmeralda.',
+    specialSummary: 'Vira Monstrão verde ou dispara a garrafada com aura esmeralda.',
     subSpecialSummary: 'Nuvem densa de fumaça que faz o oponente tossir.',
     appearance: {
       skin: 0xb67044,
@@ -699,7 +699,7 @@ const INTRO_MATCHUPS: Record<string, DialogueExchange[][]> = {
   ],
   'pedro>juraci': [
     [
-      { speaker: 'p1', text: 'Mãe, a senhora viu minha Heineken?' },
+      { speaker: 'p1', text: 'Mãe, a senhora viu minha gelada?' },
       { speaker: 'p2', text: 'Joguei fora, Pedro!' },
       { speaker: 'p1', text: 'Aí a senhora pegou pesado!' },
     ],
@@ -712,7 +712,7 @@ const INTRO_MATCHUPS: Record<string, DialogueExchange[][]> = {
   ],
   'pedro>carlos': [
     [
-      { speaker: 'p1', text: 'Genro, me paga uma Heineken?' },
+      { speaker: 'p1', text: 'Genro, me paga uma gelada?' },
       { speaker: 'p2', text: 'Só se ganhar de mim, sogrão!' },
     ],
   ],
@@ -838,7 +838,7 @@ export const FIGHTER_BARKS: Record<
     win: ['Família é tudo... mas a vitória é minha!', 'Depois dessa, mereço uma pizza!'],
   },
   pedro: {
-    special: ['MONSTRÃÃÃO! Heineken dá força!', 'Heineken com aura verde!'],
+    special: ['MONSTRÃÃÃO! A gelada dá força!', 'Garrafada com aura verde!'],
     subSpecial: ['Quer uma tragada?', 'Toma fumaça!'],
     win: ['Fuma, bebe e vence!', 'Ninguém segura o Monstrão!'],
   },

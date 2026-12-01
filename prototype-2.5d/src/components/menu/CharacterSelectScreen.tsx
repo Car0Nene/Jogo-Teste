@@ -1,3 +1,4 @@
+import { InputHints, useInputFamily } from '../InputHints';
 import React, { useEffect, useState } from 'react';
 import { assetUrl } from '../../assetUrl';
 import {
@@ -68,6 +69,7 @@ export function CharacterSelectScreen({
   onProceedToStages,
 }: CharacterSelectScreenProps) {
   const [pickSlot, setPickSlot] = useState<'p1' | 'p2'>('p1');
+  const inputFamily = useInputFamily();
   const [p1Locked, setP1Locked] = useState(false);
   const [p2Locked, setP2Locked] = useState(false);
 
@@ -75,7 +77,7 @@ export function CharacterSelectScreen({
   const p2Spec = FIGHTERS[p2Id];
   const showDanielDog = p1Id === 'daniel' || p2Id === 'daniel';
 
-  const handlePick = (id: FighterId, autoConfirm = false) => {
+  const handlePick = (id: FighterId, autoConfirm = false, advance = false) => {
     soundEngine.playUi(autoConfirm ? 'select' : 'hover');
     if (pickSlot === 'p1') {
       onSelectP1(id);
@@ -89,45 +91,26 @@ export function CharacterSelectScreen({
       if (autoConfirm) {
         setP2Locked(true);
         soundEngine.playClip(id, selectClip(id), 250, true);
+        // confirmou o rival pelo teclado ou controle: segue para o cenário (estilo arcade)
+        if (advance) onProceedToStages();
       }
     }
   };
 
-  const confirmActiveSlot = () => {
-    const activeId = pickSlot === 'p1' ? p1Id : p2Id;
-    soundEngine.playUi('select');
-    soundEngine.playClip(activeId, selectClip(activeId), 250, true);
-    if (pickSlot === 'p1') {
-      setP1Locked(true);
-      setPickSlot('p2');
-    } else {
-      setP2Locked(true);
-      onProceedToStages();
-    }
-  };
-
+  // Esc / B: desfaz a escolha do rival antes de sair da tela. Setas e controle: navegação espacial
+  // (input/uiNav) — focar um lutador mostra a prévia; Enter / A confirmam o cursor atual.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') {
-        e.preventDefault();
-        onBack();
+      if (e.code !== 'Escape') return;
+      e.preventDefault();
+      if (pickSlot === 'p2' || p2Locked) {
+        soundEngine.playUi('hover');
+        setP2Locked(false);
+        setP1Locked(false);
+        setPickSlot('p1');
         return;
       }
-      if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
-        e.preventDefault();
-        const cur = pickSlot === 'p1' ? p1Id : p2Id;
-        const idx = FIGHTER_LIST.findIndex((f) => f.id === cur);
-        const step = e.code === 'ArrowRight' ? 1 : -1;
-        const next = FIGHTER_LIST[(idx + step + FIGHTER_LIST.length) % FIGHTER_LIST.length].id;
-        handlePick(next, false);
-      } else if (e.code === 'Enter') {
-        e.preventDefault();
-        if (p1Locked && p2Locked) {
-          onProceedToStages();
-        } else {
-          confirmActiveSlot();
-        }
-      }
+      onBack();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -159,7 +142,7 @@ export function CharacterSelectScreen({
           </button>
 
           <div className="hidden sm:block border-l-2 border-amber-400 pl-3">
-            <div className="text-[10px] font-mono-num uppercase tracking-[0.2em] text-amber-300">
+            <div className="text-xs font-mono-num uppercase tracking-[0.2em] text-amber-300">
               PASSO 1 DE 2
             </div>
             <h1 className="font-display font-extrabold text-2xl text-white leading-none">
@@ -236,7 +219,7 @@ export function CharacterSelectScreen({
               : 'border-white/15 hover:border-white/35'
           }`}
         >
-          <div className="flex items-center justify-between text-[11px] font-mono-num font-bold">
+          <div className="flex items-center justify-between text-xs font-mono-num font-bold">
             <span className="text-amber-300">1P · JOGADOR</span>
             <span className="text-stone-300">PODER {p1Spec.powerLevel}</span>
           </div>
@@ -254,7 +237,7 @@ export function CharacterSelectScreen({
                   alt={`${p1Spec.name} ${p1Spec.alternatePortraitLabel ?? 'visual alternativo'}`}
                   className="h-10 w-8 rounded-sm object-cover object-top"
                 />
-                <span className="text-[9px] font-extrabold tracking-wide text-amber-200">
+                <span className="text-xs font-extrabold tracking-wide text-amber-200">
                   {p1Spec.alternatePortraitLabel}
                 </span>
               </div>
@@ -265,17 +248,17 @@ export function CharacterSelectScreen({
                 <h2 className="font-display font-extrabold text-3xl text-white leading-none">
                   {p1Spec.name}
                 </h2>
-                <div className="text-[11px] text-amber-200/90">
+                <div className="text-xs text-amber-200/90">
                   {p1Spec.roleTitle}
                   {isBatizado(p1Spec.id) && (
-                    <span data-testid="badge-batizado" title="Batizado(a) na Congregação Cristã no Brasil — pode orar na luta (↓ + Provocar)" className="ml-2 align-middle inline-flex items-center gap-1 border border-amber-200/60 bg-amber-100/10 text-amber-100 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5">
+                    <span data-testid="badge-batizado" title="Batizado(a) na Congregação Cristã no Brasil — pode orar na luta (↓ + Provocar)" className="ml-2 align-middle inline-flex items-center gap-1 border border-amber-200/60 bg-amber-100/10 text-amber-100 text-xs font-bold uppercase tracking-wider px-1.5 py-0.5">
                       <span aria-hidden>🕊️</span> {batizadoLabel(p1Spec.id)}
                     </span>
                   )}
                 </div>
               </div>
               {p1Locked && (
-                <span className="animate-confirm-stamp bg-amber-400 text-stone-950 text-[10px] font-extrabold px-2 py-0.5 uppercase tracking-wider flex items-center gap-1">
+                <span className="animate-confirm-stamp bg-amber-400 text-stone-950 text-xs font-extrabold px-2 py-0.5 uppercase tracking-wider flex items-center gap-1">
                   <Check className="w-3 h-3" /> Pronto
                 </span>
               )}
@@ -286,8 +269,8 @@ export function CharacterSelectScreen({
             <AnimatedFighterCanvas id={p1Spec.id} className="ff-character-animated" />
           </div>
 
-          <p className="ff-character-quote text-[11px] italic text-amber-200/90 mt-1 truncate">{p1Spec.quote}</p>
-          <div className="ff-character-specials mt-1 pt-1 border-t border-white/10 space-y-0.5 text-[11px] text-stone-300">
+          <p className="ff-character-quote text-xs italic text-amber-200/90 mt-1 truncate">{p1Spec.quote}</p>
+          <div className="ff-character-specials mt-1 pt-1 border-t border-white/10 space-y-0.5 text-xs text-stone-300">
             <div className="truncate">
               <strong className="text-amber-300">L ·</strong> {p1Spec.specialName}
             </div>
@@ -303,7 +286,7 @@ export function CharacterSelectScreen({
               <span>SELECIONE SEU LUTADOR</span>
               <span className="ff-character-roster-rule" />
             </div>
-            <div className="ff-character-roster-grid">
+            <div className="ff-character-roster-grid" data-ff-group="wrap">
               {FIGHTER_LIST.map((f) => {
                 const isP1 = p1Id === f.id;
                 const isP2 = p2Id === f.id;
@@ -312,7 +295,11 @@ export function CharacterSelectScreen({
                     key={f.id}
                     type="button"
                     data-fighter={f.id}
-                    onClick={() => handlePick(f.id, true)}
+                    data-ff-autofocus={(pickSlot === 'p1' ? isP1 : isP2) ? '' : undefined}
+                    onFocus={() => {
+                      if (document.documentElement.dataset.ffnav && f.id !== (pickSlot === 'p1' ? p1Id : p2Id)) handlePick(f.id, false);
+                    }}
+                    onClick={(e) => handlePick(f.id, true, e.detail === 0)}
                     aria-label={`Selecionar ${f.name}`}
                     aria-pressed={(pickSlot === 'p1' && isP1) || (pickSlot === 'p2' && isP2)}
                     className={`ff-character-roster-card ${
@@ -362,7 +349,7 @@ export function CharacterSelectScreen({
               : 'border-white/15 hover:border-white/35'
           }`}
         >
-          <div className="flex items-center justify-between text-[11px] font-mono-num font-bold">
+          <div className="flex items-center justify-between text-xs font-mono-num font-bold">
             <span className="text-stone-300">PODER {p2Spec.powerLevel}</span>
             <span className="text-sky-300">
               {gameMode === 'versus' ? '2P · RIVAL' : 'CPU · RIVAL'}
@@ -382,7 +369,7 @@ export function CharacterSelectScreen({
                   alt={`${p2Spec.name} ${p2Spec.alternatePortraitLabel ?? 'visual alternativo'}`}
                   className="h-10 w-8 rounded-sm object-cover object-top"
                 />
-                <span className="text-[9px] font-extrabold tracking-wide text-amber-200">
+                <span className="text-xs font-extrabold tracking-wide text-amber-200">
                   {p2Spec.alternatePortraitLabel}
                 </span>
               </div>
@@ -393,10 +380,10 @@ export function CharacterSelectScreen({
                 <h2 className="font-display font-extrabold text-3xl text-white leading-none">
                   {p2Spec.name}
                 </h2>
-                <div className="text-[11px] text-sky-200/90">{p2Spec.roleTitle}</div>
+                <div className="text-xs text-sky-200/90">{p2Spec.roleTitle}</div>
               </div>
               {p2Locked && (
-                <span className="animate-confirm-stamp bg-sky-400 text-stone-950 text-[10px] font-extrabold px-2 py-0.5 uppercase tracking-wider flex items-center gap-1">
+                <span className="animate-confirm-stamp bg-sky-400 text-stone-950 text-xs font-extrabold px-2 py-0.5 uppercase tracking-wider flex items-center gap-1">
                   <Check className="w-3 h-3" /> Pronto
                 </span>
               )}
@@ -407,8 +394,8 @@ export function CharacterSelectScreen({
             <AnimatedFighterCanvas id={p2Spec.id} mirror className="ff-character-animated" />
           </div>
 
-          <p className="ff-character-quote text-[11px] italic text-sky-200/90 mt-1 truncate">{p2Spec.quote}</p>
-          <div className="ff-character-specials mt-1 pt-1 border-t border-white/10 space-y-0.5 text-[11px] text-stone-300">
+          <p className="ff-character-quote text-xs italic text-sky-200/90 mt-1 truncate">{p2Spec.quote}</p>
+          <div className="ff-character-specials mt-1 pt-1 border-t border-white/10 space-y-0.5 text-xs text-stone-300">
             <div className="truncate">
               {p2Spec.specialName} <strong className="text-sky-300">· L</strong>
             </div>
@@ -483,7 +470,7 @@ export function CharacterSelectScreen({
 
               {/* Daniel Dog Support Quick Info (mobile/tablet) */}
               {showDanielDog && (
-                <div className="xl:hidden text-[11px] font-semibold text-pink-300">
+                <div className="xl:hidden text-xs font-semibold text-pink-300">
                   Suporte ativo: Cão do Daniel
                 </div>
               )}
@@ -492,7 +479,11 @@ export function CharacterSelectScreen({
             {/* Footer Action Row */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
               <div className="text-xs text-stone-400">
-                Clique em um lutador para confirmar o cursor atual ou use ←/→ e Enter.
+                {inputFamily === 'touch' ? (
+                  'Toque em um lutador para confirmar o cursor atual.'
+                ) : (
+                  <InputHints items={[['nav', 'Escolher'], ['confirm', 'Confirmar'], ['back', 'Voltar']]} />
+                )}
               </div>
 
               <button

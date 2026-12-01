@@ -35,6 +35,9 @@ import { onlineSession, OnlineFight } from './services/online';
 import type { PressAction } from './engine/GameEngine';
 import { platform, usePlatform } from './platform/platform';
 import { BootIntro, shouldShowBootIntro } from './components/menu/BootIntro';
+import { InputHints, useInputFamily } from './components/InputHints';
+import { buttonGlyph } from './data/commands';
+import { setFightProbe } from './input/uiNav';
 
 const platformState = () => platform.state;
 
@@ -74,6 +77,7 @@ export default function App() {
   const [storyChapter, setStoryChapter] = useState<number | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const pf = usePlatform();
+  const inputFamily = useInputFamily();
   // ---------- Online casual ----------
   const online = useSyncExternalStore(onlineSession.subscribe, onlineSession.getSnapshot, onlineSession.getSnapshot);
   const [inviteCode, setInviteCode] = useState<string | null>(readInviteCode);
@@ -132,6 +136,7 @@ export default function App() {
       onlineSession.relayHud(snapshot);
     });
     engineRef.current = engine;
+    setFightProbe(() => Boolean(engineRef.current?.inFightScreen));
     // online: o anfitrião aplica no 2P os comandos do convidado; o convidado desenha os retratos do anfitrião
     onlineSession.onWorld = (snap) => engineRef.current?.pushNetWorld(snap);
     onlineSession.onFx = (ev) => engineRef.current?.applyNetFx(ev);
@@ -489,6 +494,8 @@ export default function App() {
   const p2Spec = FIGHTERS[p2Id];
   const stageSpec = STAGES[stageId];
   const kb = settings.keyBindings;
+  const padLabel = (b: Parameters<typeof buttonGlyph>[0]) =>
+    buttonGlyph(b, inputFamily === 'playstation' ? 'playstation' : 'xbox');
 
   return (
     <div ref={containerRef} className="ff-app relative w-full h-full overflow-hidden bg-[#09070e]" data-screen={screen}>
@@ -663,7 +670,7 @@ export default function App() {
 
       {/* PAUSE MODAL */}
       {screen === 'fight' && paused && !settingsOpen && (
-        <div className="fixed inset-0 z-30 bg-black/75 flex items-center justify-center p-4 animate-screen-in">
+        <div data-ff-layer="2" className="fixed inset-0 z-30 bg-black/75 flex items-center justify-center p-4 animate-screen-in">
           <div className={`bg-[#100d18] border-2 border-amber-400/50 p-6 w-full shadow-2xl ff-chamfer max-h-[94vh] overflow-y-auto ${moveListOpen ? 'max-w-2xl' : 'max-w-md'}`}>
             <h2 className="font-display font-extrabold text-4xl text-white text-center leading-none">
               JOGO PAUSADO
@@ -678,9 +685,15 @@ export default function App() {
               </div>
             ) : (
             <div className="mt-4 bg-[#171222] border border-white/10 p-3 text-xs text-stone-300 space-y-1.5">
+              {inputFamily === 'xbox' || inputFamily === 'playstation' ? (
+                <div data-testid="pause-pad-controls">
+                  <strong className="text-amber-300">1P:</strong> Analógico/✚ Mover · {padLabel('jump')} Pular · {padLabel('light')} Leve · {padLabel('heavy')} Forte · {padLabel('special')} Especial · {padLabel('subSpecial')} Sub · {padLabel('grab')} Agarrar · {padLabel('guard')} Defesa
+                </div>
+              ) : (
               <div>
                 <strong className="text-amber-300">1P:</strong> {formatKeyCode(kb.left)}/{formatKeyCode(kb.right)} Mover · {formatKeyCode(kb.up)}/Espaço Pular · {formatKeyCode(kb.down)} Agachar · {formatKeyCode(kb.light)} Leve · {formatKeyCode(kb.heavy)} Forte · {formatKeyCode(kb.special)} Especial · ↓+{formatKeyCode(kb.special)} Sub · {formatKeyCode(kb.guard)} Defesa
               </div>
+              )}
               {gameMode === 'versus' && (
                 <div>
                   <strong className="text-sky-300">2P:</strong> ←/→ Mover · ↑ Pular · ↓ Agachar · U/Num1 Leve · P/Num2 Forte · Num3 Especial · O/Num4 Defesa
@@ -688,11 +701,14 @@ export default function App() {
               )}
             </div>
             )}
+            <InputHints className="mt-3 justify-center" items={[['nav', 'Navegar'], ['confirm', 'Escolher'], ['back', 'Continuar']]} />
 
             <div className="grid grid-cols-2 gap-2.5 mt-5">
               <button
                 type="button"
                 onClick={togglePause}
+                data-ff-autofocus
+                data-ff-back
                 className="col-span-2 py-2.5 min-h-[44px] bg-amber-400 hover:bg-amber-300 text-stone-950 font-bold text-sm cursor-pointer ff-chamfer-sm"
               >
                 Continuar Luta
@@ -742,12 +758,12 @@ export default function App() {
 
       {/* MENU DA LUTA ONLINE (não pausa: a luta segue para os dois) */}
       {onlineMenuOpen && (screen === 'fight' || screen === 'onlineGuest') && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
+        <div data-ff-layer="2" className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
           <div className="ff-chamfer w-full max-w-sm border-2 border-amber-400/50 bg-[#100d18] p-6 text-center">
             <h2 className="font-display text-3xl font-extrabold text-white">LUTA ONLINE</h2>
             <p className="mt-1 text-xs text-stone-400">O jogo não pausa no online — a luta continua enquanto este menu está aberto.</p>
             <div className="mt-5 grid gap-2.5">
-              <button type="button" onClick={() => setOnlineMenuOpen(false)} className="min-h-[44px] bg-amber-400 font-bold text-stone-950">
+              <button type="button" onClick={() => setOnlineMenuOpen(false)} data-ff-autofocus data-ff-back className="min-h-[44px] bg-amber-400 font-bold text-stone-950">
                 Voltar para a luta
               </button>
               <button type="button" onClick={leaveOnlineFight} className="min-h-[42px] border border-white/15 bg-[#1a1526] text-sm font-semibold">

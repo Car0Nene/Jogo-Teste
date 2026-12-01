@@ -1,3 +1,4 @@
+import { InputHints } from '../InputHints';
 import React, { useEffect } from 'react';
 import { assetUrl } from '../../assetUrl';
 import { ArrowLeft, Music, Sparkles, Swords } from 'lucide-react';
@@ -34,23 +35,13 @@ export function StageSelectScreen({
   const p2 = FIGHTERS[p2Id];
   const trackName = TRACK_LABELS[STAGE_MUSIC[stageId]] ?? 'Tema Original';
 
+  // Esc / B voltam. Setas e controle: navegação espacial (input/uiNav) — focar um cenário já o escolhe;
+  // Enter / A no cenário escolhido inicia o combate.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') {
-        e.preventDefault();
-        onBack();
-      } else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
-        e.preventDefault();
-        const idx = STAGE_LIST.findIndex((s) => s.id === stageId);
-        const step = e.code === 'ArrowRight' ? 1 : -1;
-        const next = STAGE_LIST[(idx + step + STAGE_LIST.length) % STAGE_LIST.length].id;
-        soundEngine.playUi('hover');
-        onSelectStage(next);
-      } else if (e.code === 'Enter' || e.code === 'Space') {
-        e.preventDefault();
-        soundEngine.playUi('select');
-        onStartMatch();
-      }
+      if (e.code !== 'Escape') return;
+      e.preventDefault();
+      onBack();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -74,7 +65,7 @@ export function StageSelectScreen({
           </button>
 
           <div className="border-l-2 border-amber-400 pl-3">
-            <div className="text-[10px] font-mono-num uppercase tracking-[0.2em] text-amber-300">
+            <div className="text-xs font-mono-num uppercase tracking-[0.2em] text-amber-300">
               PASSO 2 DE 2
             </div>
             <h1 className="font-display font-extrabold text-2xl md:text-3xl text-white leading-none">
@@ -145,14 +136,28 @@ export function StageSelectScreen({
         </div>
 
         {/* 5-Stage Selection Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5" data-ff-group="wrap">
           {STAGE_LIST.map((st) => {
             const active = st.id === stageId;
             return (
               <button
                 key={st.id}
                 type="button"
-                onClick={() => {
+                data-stage={st.id}
+                data-ff-autofocus={active ? '' : undefined}
+                onFocus={() => {
+                  if (document.documentElement.dataset.ffnav && !active) {
+                    soundEngine.playUi('hover');
+                    onSelectStage(st.id);
+                  }
+                }}
+                onClick={(e) => {
+                  // Enter / A (clique sem mouse) no cenário já escolhido: começa a luta
+                  if (e.detail === 0 && active) {
+                    soundEngine.playUi('select');
+                    onStartMatch();
+                    return;
+                  }
                   soundEngine.playUi('hover');
                   onSelectStage(st.id);
                 }}
@@ -178,7 +183,7 @@ export function StageSelectScreen({
                     {st.name}
                   </div>
                   <div
-                    className={`text-[11px] truncate mt-0.5 ${
+                    className={`text-xs truncate mt-0.5 ${
                       active ? 'text-stone-900 font-semibold' : 'text-stone-400'
                     }`}
                   >
@@ -192,7 +197,7 @@ export function StageSelectScreen({
       </main>
 
       <footer className="max-w-[1280px] w-full mx-auto text-xs text-stone-400 flex items-center justify-between">
-        <span>←/→ Alternar cenário · Enter Iniciar Combate</span>
+        <InputHints items={[['nav', 'Alternar cenário'], ['confirm', 'Iniciar combate'], ['back', 'Voltar']]} />
         <span>Todos os 5 cenários integrados em 2.5D</span>
       </footer>
     </div>

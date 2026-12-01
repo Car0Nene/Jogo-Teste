@@ -64,6 +64,8 @@ export function BootIntro({ onDone }: { onDone: () => void }) {
 
   return (
     <div
+      data-ff-nav="own"
+      data-ff-layer="9"
       className={`ff-boot ${phase === 'out' ? 'is-out' : ''}`}
       role="dialog"
       aria-label="Abertura do Família Fighter"

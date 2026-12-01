@@ -65,6 +65,7 @@ export function MatchIntroOverlay({
 
   return (
     <div
+      data-ff-nav="own"
       onClick={finish}
       role="dialog"
       aria-label="Apresentação da luta"
@@ -103,7 +104,7 @@ export function MatchIntroOverlay({
           </div>
           <div className="mt-3 flex items-end justify-between">
             <div>
-              <div className="text-[11px] font-mono-num font-bold text-amber-300">1P · DESAFIANTE</div>
+              <div className="text-xs font-mono-num font-bold text-amber-300">1P · DESAFIANTE</div>
               <div className="ff-intro-name font-display font-extrabold text-4xl text-white leading-none">
                 {p1.name}
               </div>
@@ -133,7 +134,7 @@ export function MatchIntroOverlay({
           </div>
           <div className="mt-3 flex items-end justify-between flex-row-reverse">
             <div>
-              <div className="text-[11px] font-mono-num font-bold text-sky-300">
+              <div className="text-xs font-mono-num font-bold text-sky-300">
                 {gameMode === 'versus' || gameMode === 'online' ? '2P · RIVAL' : 'CPU · RIVAL'}
               </div>
               <div className="ff-intro-name font-display font-extrabold text-4xl text-white leading-none">

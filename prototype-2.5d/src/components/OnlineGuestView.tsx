@@ -39,7 +39,7 @@ export function OnlineGuestView({ hud, settings, pingMs, rematch, hostNick, onTo
       {!hud && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-stone-200 [text-shadow:0_1px_3px_#000]">Sincronizando com {hostNick}…</div>
       )}
-      <div className="pointer-events-none absolute bottom-[86px] left-1/2 z-30 -translate-x-1/2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-stone-300">
+      <div className="pointer-events-none absolute bottom-[86px] left-1/2 z-30 -translate-x-1/2 rounded bg-black/60 px-2 py-0.5 text-xs text-stone-300">
         Online · {pingMs !== null ? `${pingMs} ms` : '—'}
       </div>
       {hud && (

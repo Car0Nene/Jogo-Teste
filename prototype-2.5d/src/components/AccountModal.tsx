@@ -59,7 +59,7 @@ export function AccountModal({ onClose }: AccountModalProps) {
   }, [tab, account.email, account.stats?.matchesPlayed]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -89,9 +89,9 @@ export function AccountModal({ onClose }: AccountModalProps) {
     </button>
   );
 
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="account-title">
+  return <div data-ff-layer="4" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="account-title">
     <section className="relative max-h-[92dvh] w-full max-w-xl overflow-y-auto border border-amber-400/50 bg-[#100d18] p-5 text-stone-100 shadow-2xl sm:p-7">
-      <button type="button" onClick={onClose} aria-label="Fechar" className="absolute right-3 top-3 rounded p-2 hover:bg-white/10"><X size={20}/></button>
+      <button type="button" onClick={onClose} aria-label="Fechar" data-ff-back className="absolute right-3 top-3 rounded p-2 hover:bg-white/10"><X size={20}/></button>
       <h2 id="account-title" className="pr-10 font-display text-3xl font-extrabold text-amber-300">Minha Conta</h2>
 
       {account.configured && (
@@ -151,9 +151,9 @@ export function AccountModal({ onClose }: AccountModalProps) {
               <FighterPortrait id={r.selected_fighter} size="sm"/>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-bold">{r.nickname}</div>
-                <div className="text-[11px] text-stone-400">{r.wins}V · {r.losses}D · online {r.online_wins}V/{r.online_losses}D</div>
+                <div className="text-xs text-stone-400">{r.wins}V · {r.losses}D · online {r.online_wins}V/{r.online_losses}D</div>
               </div>
-              <span className="font-display text-xl font-extrabold text-amber-200">{pts}<span className="ml-0.5 text-[10px] text-stone-400">pts</span></span>
+              <span className="font-display text-xl font-extrabold text-amber-200">{pts}<span className="ml-0.5 text-xs text-stone-400">pts</span></span>
             </li>;
           })}
         </ol>}
@@ -167,11 +167,11 @@ export function AccountModal({ onClose }: AccountModalProps) {
             <FighterPortrait id={m.selected_fighter} size="sm"/>
             <div className="min-w-0 flex-1">
               <div><strong className={OUTCOME[m.outcome].cls}>{OUTCOME[m.outcome].label}</strong> <span className="text-stone-400">· {MODE_LABEL[m.mode] ?? m.mode}</span></div>
-              <div className="truncate text-[11px] text-stone-400">
+              <div className="truncate text-xs text-stone-400">
                 {FIGHTERS[m.selected_fighter]?.name}{m.opponent_fighter ? ` × ${FIGHTERS[m.opponent_fighter]?.name}` : ''}{m.opponent_name ? ` (${m.opponent_name})` : ''}
               </div>
             </div>
-            <span className="text-[11px] text-stone-500">{when(m.created_at)}</span>
+            <span className="text-xs text-stone-500">{when(m.created_at)}</span>
           </li>)}
         </ul>}
       </div>}
@@ -186,6 +186,6 @@ export function AccountModal({ onClose }: AccountModalProps) {
 function Stat({ n, label, cls = 'text-white' }: { n: number | string; label: string; cls?: string }) {
   return <div className="border border-white/10 bg-black/30 px-1 py-1">
     <div className={`font-display text-xl font-extrabold leading-none ${cls}`}>{n}</div>
-    <div className="text-[10px] text-stone-400">{label}</div>
+    <div className="text-xs text-stone-400">{label}</div>
   </div>;
 }

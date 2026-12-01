@@ -234,5 +234,8 @@ export function commandText(entry: CommandEntry, platform: GlyphPlatform, kb?: P
 export function detectPadFamily(): 'xbox' | 'playstation' {
   if (typeof navigator === 'undefined' || !navigator.getGamepads) return 'xbox';
   const gp = Array.from(navigator.getGamepads()).find(Boolean);
-  return gp && /054c|playstation|dualsense|dualshock|wireless controller/i.test(gp.id) ? 'playstation' : 'xbox';
+  if (!gp) return 'xbox';
+  // "Xbox Wireless Controller" também contém "wireless controller": Xbox é checado antes
+  if (/xbox|xinput|045e/i.test(gp.id)) return 'xbox';
+  return /054c|playstation|dualsense|dualshock|wireless controller/i.test(gp.id) ? 'playstation' : 'xbox';
 }

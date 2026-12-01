@@ -29,12 +29,12 @@ export function DanielVictoryScene() {
             <source src={assetUrl('/assets/videos/daniel-victory-imagined.mp4')} type="video/mp4" />
           </video>
         )}
-        <div className="pointer-events-none absolute left-2 top-2 rounded-md border border-pink-300/40 bg-stone-950/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-pink-200 sm:left-3 sm:top-3 sm:text-xs">
+        <div className="pointer-events-none absolute left-2 top-2 rounded-md border border-pink-300/40 bg-stone-950/85 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-pink-200 sm:left-3 sm:top-3 sm:text-xs">
           Na imaginação do Daniel
         </div>
       </div>
       <div className="mt-2 flex min-h-8 items-center justify-between gap-2">
-        <p className="text-left text-[10px] text-stone-400 sm:text-xs">
+        <p className="text-left text-xs text-stone-400 sm:text-xs">
           {videoUnavailable ? 'Exibindo o retrato enquanto o vídeo não carrega.' : 'Cena especial de vitória'}
         </p>
         {!videoUnavailable && (
@@ -42,7 +42,7 @@ export function DanielVictoryScene() {
             type="button"
             aria-label={muted ? 'Ativar áudio do vídeo' : 'Silenciar vídeo'}
             onClick={() => setMuted((value) => !value)}
-            className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-stone-900 px-2.5 text-[10px] font-semibold text-stone-100 hover:border-pink-300/60 sm:text-xs"
+            className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-stone-900 px-2.5 text-xs font-semibold text-stone-100 hover:border-pink-300/60 sm:text-xs"
           >
             {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             {muted ? 'Ativar som' : 'Silenciar'}

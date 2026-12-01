@@ -37,6 +37,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
         <div className="flex items-center gap-3">
           <button
             type="button"
+            data-ff-back
             onClick={() => {
               soundEngine.playUi('hover');
               onBack();
@@ -48,7 +49,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
           </button>
 
           <div className="border-l-2 border-amber-400 pl-3">
-            <div className="text-[10px] font-mono-num uppercase tracking-[0.2em] text-amber-300">
+            <div className="text-xs font-mono-num uppercase tracking-[0.2em] text-amber-300">
               ARQUIVO DA FAMÍLIA
             </div>
             <h1 className="font-display font-extrabold text-3xl text-white leading-none">
@@ -108,7 +109,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
                     <div className="font-display font-extrabold text-lg leading-none">
                       {f.name}
                     </div>
-                    <div className="text-[11px] text-stone-400 truncate mt-0.5">{f.roleTitle}</div>
+                    <div className="text-xs text-stone-400 truncate mt-0.5">{f.roleTitle}</div>
                   </div>
                 </button>
               ))}
@@ -148,7 +149,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
                     {fighter.name}
                   </h2>
                   {isBatizado(fighter.id) && (
-                    <span data-testid="badge-batizado" title="Batizado(a) na Congregação Cristã no Brasil — pode orar na luta (↓ + Provocar)" className="mt-1.5 inline-flex items-center gap-1 border border-amber-200/60 bg-amber-100/10 text-amber-100 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5">
+                    <span data-testid="badge-batizado" title="Batizado(a) na Congregação Cristã no Brasil — pode orar na luta (↓ + Provocar)" className="mt-1.5 inline-flex items-center gap-1 border border-amber-200/60 bg-amber-100/10 text-amber-100 text-xs font-bold uppercase tracking-wider px-1.5 py-0.5">
                       <span aria-hidden>🕊️</span> {batizadoLabel(fighter.id)}
                     </span>
                   )}
@@ -205,7 +206,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div className="bg-[#120e1b] border-2 border-pink-400/50 p-5 ff-chamfer flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-mono-num uppercase tracking-wider text-pink-300 font-bold">
+                <div className="text-xs font-mono-num uppercase tracking-wider text-pink-300 font-bold">
                   SUPORTE EXCLUSIVO · DANIEL
                 </div>
                 <h2 className="font-display font-extrabold text-3xl text-white mt-1">
@@ -230,7 +231,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
 
             <div className="bg-[#120e1b] border border-white/15 p-5 ff-chamfer flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-mono-num uppercase tracking-wider text-amber-300 font-bold">
+                <div className="text-xs font-mono-num uppercase tracking-wider text-amber-300 font-bold">
                   PARTICIPAÇÃO ESPECIAL · JURACI
                 </div>
                 <h2 className="font-display font-extrabold text-3xl text-white mt-1">
@@ -260,7 +261,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
 
             <div className="bg-[#120e1b] border border-white/15 p-5 ff-chamfer flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-mono-num uppercase tracking-wider text-sky-300 font-bold">
+                <div className="text-xs font-mono-num uppercase tracking-wider text-sky-300 font-bold">
                   PARTICIPAÇÃO ESPECIAL · TAINARA
                 </div>
                 <h2 className="font-display font-extrabold text-3xl text-white mt-1">
@@ -300,7 +301,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
                   />
                 </div>
                 <div className="p-4">
-                  <div className="text-[11px] font-mono-num uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <div className="text-xs font-mono-num uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
                     {st.timeOfDay}
                   </div>
