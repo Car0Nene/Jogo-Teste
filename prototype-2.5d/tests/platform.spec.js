@@ -19,7 +19,7 @@ test('loads the game and accepts fight controls at this viewport', async ({ page
   const expectedProfile = testInfo.project.name.startsWith('mobile') ? 'mobile' : 'desktop';
   await expect(page.locator('html')).toHaveAttribute('data-platform', expectedProfile);
 
-  await page.getByRole('button', { name: /ARCADE/ }).click();
+  await page.getByRole('button', { name: /VERSUS/ }).click();
 
   const characterScreen = page.locator('.ff-character-select-screen');
   await expect(characterScreen).toBeVisible();

@@ -28,6 +28,8 @@ interface FightHudProps {
   onBackToSelect: () => void;
   onTrainingOptions?: (o: Partial<TrainingOptions>) => void;
   onTrainingReset?: (clearStats?: boolean) => void;
+  /** tutorial guiado na tela: o painel de treino fica enxuto (sem dados e desafios) */
+  tutorialActive?: boolean;
   /** online: de qual lado está quem olha esta tela (o convidado é o 2P) */
   meSlot?: 'p1' | 'p2';
   /** online: quem já pediu revanche */
@@ -256,6 +258,7 @@ export function FightHud({
   onBackToSelect,
   onTrainingOptions,
   onTrainingReset,
+  tutorialActive,
   meSlot = 'p1',
   rematchState,
 }: FightHudProps) {
@@ -319,6 +322,7 @@ export function FightHud({
           compact={compact}
           onOptions={(o) => onTrainingOptions?.(o)}
           onReset={(c) => onTrainingReset?.(c)}
+          tutorial={tutorialActive}
         />
       )}
 

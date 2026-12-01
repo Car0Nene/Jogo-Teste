@@ -1,0 +1,183 @@
+/**
+ * Progressão: transforma os acontecimentos da luta (GameEngine.onGameEvent) em estatísticas,
+ * conquistas e desafios de combo concluídos — tudo gravado no salvo (services/save.ts).
+ *
+ * Regra das estatísticas: contam as lutas do Jogador 1 contra a CPU (duelo, Arcade, História) e as
+ * online. Versus local e Treino não contam vitórias (mas combos, especiais e desafios contam).
+ */
+import type { GameEvent, GameMode } from '../engine/GameEngine';
+import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID, type Achievement } from '../data/progression';
+import { FIGHTER_LIST, type FighterId } from '../data/fighters';
+import { TRIALS, trialKey } from '../data/trials';
+import { saveStore } from './save';
+
+type UnlockListener = (a: Achievement) => void;
+const unlockListeners = new Set<UnlockListener>();
+type TrialListener = (fighter: FighterId, index: number) => void;
+const trialListeners = new Set<TrialListener>();
+
+export function onAchievement(fn: UnlockListener) {
+  unlockListeners.add(fn);
+  return () => {
+    unlockListeners.delete(fn);
+  };
+}
+
+export function onTrialComplete(fn: TrialListener) {
+  trialListeners.add(fn);
+  return () => {
+    trialListeners.delete(fn);
+  };
+}
+
+export function hasAchievement(id: string): boolean {
+  return id in saveStore.data.achievements;
+}
+
+/** Libera a conquista (uma vez só) e avisa a tela. */
+export function unlock(id: string) {
+  if (hasAchievement(id) || !ACHIEVEMENT_BY_ID[id]) return;
+  saveStore.update((d) => {
+    d.achievements[id] = Date.now();
+  });
+  const a = ACHIEVEMENT_BY_ID[id];
+  unlockListeners.forEach((fn) => fn(a));
+}
+
+export function achievementProgress(): { done: number; total: number } {
+  return { done: ACHIEVEMENTS.filter((a) => a.id in saveStore.data.achievements).length, total: ACHIEVEMENTS.length };
+}
+
+// --------------------------------------------------------------------------------------------
+// Contexto da luta atual (o App informa)
+// --------------------------------------------------------------------------------------------
+export interface MatchContext {
+  mode: GameMode;
+  /** luta da escada do Arcade / da História */
+  arcade: boolean;
+  story: boolean;
+  /** convidado online não recebe eventos do motor (só a imagem): registra pelo App */
+  onlineRole: 'host' | 'guest' | null;
+}
+
+let ctx: MatchContext = { mode: 'cpu', arcade: false, story: false, onlineRole: null };
+let tauntsThisSession = 0;
+
+export function setMatchContext(next: Partial<MatchContext>) {
+  ctx = { ...ctx, ...next };
+}
+
+function countsStats(): boolean {
+  return ctx.mode === 'cpu' || ctx.mode === 'online';
+}
+
+function checkTrials(fighter: FighterId, chain: string[]) {
+  const list = TRIALS[fighter];
+  if (!list) return;
+  list.forEach((t, i) => {
+    const key = trialKey(fighter, i);
+    if (key in saveStore.data.trials) return;
+    if (chain.length < t.seq.length) return;
+    const tail = chain.slice(-t.seq.length);
+    if (tail.every((id, k) => id === t.seq[k])) {
+      saveStore.update((d) => {
+        d.trials[key] = Date.now();
+      });
+      trialListeners.forEach((fn) => fn(fighter, i));
+      unlock('desafio1');
+      if (list.every((_, j) => trialKey(fighter, j) in saveStore.data.trials)) unlock('desafios_lutador');
+      const all = FIGHTER_LIST.every((f) => (TRIALS[f.id] ?? []).every((_, j) => trialKey(f.id, j) in saveStore.data.trials));
+      if (all) unlock('desafios_todos');
+    }
+  });
+}
+
+/** Recebe cada acontecimento do motor. */
+export function handleGameEvent(ev: GameEvent) {
+  switch (ev.type) {
+    case 'hit':
+      if (ev.attacker !== 0 || ev.blocked) return;
+      if (ev.counter) unlock('contra');
+      if (ev.combo >= 5) unlock('combo5');
+      if (ev.combo > saveStore.data.stats.bestCombo) {
+        const best = ev.combo;
+        saveStore.update((d) => {
+          d.stats.bestCombo = Math.max(d.stats.bestCombo, best);
+        });
+      }
+      if (ctx.mode === 'training') checkTrials(ev.fighter, ev.chain);
+      return;
+    case 'special':
+      if (ev.who !== 0) return;
+      saveStore.update((d) => {
+        if (ev.sub) d.stats.specials++;
+        else d.stats.supers++;
+      });
+      if (saveStore.data.stats.specials + saveStore.data.stats.supers >= 10) unlock('especial10');
+      return;
+    case 'pray':
+      if (ev.who !== 0) return;
+      saveStore.update((d) => {
+        d.stats.prayers++;
+      });
+      unlock('oracao');
+      return;
+    case 'taunt':
+      if (ev.who !== 0) return;
+      tauntsThisSession++;
+      if (tauntsThisSession >= 10) unlock('provocador');
+      return;
+    case 'grabTech':
+      if (ev.who === 0) unlock('escapou');
+      return;
+    case 'humiliation':
+      if (ev.winner === 0 && ctx.mode !== 'training') unlock('humilhacao');
+      return;
+    case 'round':
+      if (ev.winner === 0 && ev.perfect && ctx.mode !== 'training') {
+        saveStore.update((d) => {
+          d.stats.perfects++;
+        });
+        unlock('perfeito');
+      }
+      return;
+    case 'match':
+      if (!countsStats()) return;
+      recordResult(ev.p1, ev.winner === 0, ctx.mode === 'online');
+      return;
+  }
+}
+
+/** Resultado de uma luta do jogador (também chamado pelo convidado online). */
+export function recordResult(fighter: FighterId, won: boolean, online: boolean) {
+  saveStore.update((d) => {
+    d.stats.fights++;
+    if (won) d.stats.wins++;
+    if (won && online) d.stats.onlineWins++;
+    const rec = d.stats.perFighter[fighter] ?? { fights: 0, wins: 0, arcadeClears: 0 };
+    rec.fights++;
+    if (won) rec.wins++;
+    d.stats.perFighter[fighter] = rec;
+  });
+  const s = saveStore.data.stats;
+  if (won) unlock('primeira_vitoria');
+  if (won && online) unlock('online');
+  if (s.fights >= 50) unlock('veterano');
+  if (FIGHTER_LIST.every((f) => (s.perFighter[f.id]?.wins ?? 0) > 0)) unlock('todos_venceram');
+}
+
+/** Terminou a escada do Arcade. */
+export function recordArcadeClear(fighter: FighterId, difficulty: string) {
+  saveStore.update((d) => {
+    const rec = d.stats.perFighter[fighter] ?? { fights: 0, wins: 0, arcadeClears: 0 };
+    rec.arcadeClears++;
+    d.stats.perFighter[fighter] = rec;
+    const key = `final_${fighter}`;
+    if (!d.unlocks.includes(key)) d.unlocks.push(key);
+    d.arcade = null;
+  });
+  unlock('arcade');
+  if (difficulty === 'hard') unlock('arcade_dificil');
+  const per = saveStore.data.stats.perFighter;
+  if (FIGHTER_LIST.every((f) => (per[f.id]?.arcadeClears ?? 0) > 0)) unlock('arcade_todos');
+}

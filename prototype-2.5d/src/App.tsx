@@ -1,6 +1,6 @@
 import { Diagnostics } from './engine/diagnostics';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { FIGHTERS, FighterId } from './data/fighters';
+import { FIGHTERS, FIGHTER_LIST, FighterId } from './data/fighters';
 import {
   formatKeyCode,
   GameSettings,
@@ -38,7 +38,11 @@ import { BootIntro, shouldShowBootIntro } from './components/menu/BootIntro';
 import { InputHints, useInputFamily } from './components/InputHints';
 import { buttonGlyph } from './data/commands';
 import { setFightProbe } from './input/uiNav';
-import { saveStore } from './services/save';
+import { saveStore, useSave } from './services/save';
+import { handleGameEvent, recordArcadeClear, recordResult, setMatchContext, unlock } from './services/progression';
+import { buildArcadeLadder, HOME_STAGE, LESSONS, TUTORIAL_FIGHTER, TUTORIAL_OPPONENT } from './data/progression';
+import { AchievementToasts, ArcadeEndingScreen, ArcadeLadderScreen } from './components/ProgressUI';
+import { TutorialDone, TutorialOverlay } from './components/TutorialOverlay';
 
 const platformState = () => platform.state;
 
@@ -83,7 +87,16 @@ function RecoveryOverlay({ kind, since, onMenu }: { kind: 'graphics' | 'fatal'; 
   );
 }
 
-type AppScreen = 'title' | 'modes' | 'select' | 'stage' | 'vs' | 'fight' | 'extras' | 'story' | 'online' | 'onlineGuest';
+type AppScreen = 'title' | 'modes' | 'select' | 'stage' | 'vs' | 'fight' | 'extras' | 'story' | 'online' | 'onlineGuest' | 'arcade' | 'arcadeEnd';
+
+interface ArcadeRun {
+  player: FighterId;
+  ladder: FighterId[];
+  index: number;
+  difficulty: CpuDifficulty;
+}
+
+const bumpDifficulty = (d: CpuDifficulty): CpuDifficulty => (d === 'easy' ? 'normal' : 'hard');
 
 const readInviteCode = (): string | null => {
   try {
@@ -120,9 +133,15 @@ export default function App() {
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   /** gráficos perdidos (GPU reiniciou) e falha seguida do motor */
   const [graphicsLost, setGraphicsLost] = useState<number | null>(null);
+  /** Arcade: escada de lutas em andamento; escolhendo o lutador do Arcade */
+  const [arcadeRun, setArcadeRun] = useState<ArcadeRun | null>(null);
+  const [arcadePick, setArcadePick] = useState(false);
+  /** tutorial guiado: em andamento ou concluído (tela de parabéns) */
+  const [tutorial, setTutorial] = useState<'active' | 'done' | null>(null);
   const [engineFatal, setEngineFatal] = useState(false);
   const pf = usePlatform();
   const inputFamily = useInputFamily();
+  const saveData = useSave();
   // ---------- Online casual ----------
   const online = useSyncExternalStore(onlineSession.subscribe, onlineSession.getSnapshot, onlineSession.getSnapshot);
   const [inviteCode, setInviteCode] = useState<string | null>(readInviteCode);
@@ -184,6 +203,7 @@ export default function App() {
     setFightProbe(() => Boolean(engineRef.current?.inFightScreen));
     engine.onGraphicsLost = (lost) => setGraphicsLost(lost ? Date.now() : null);
     engine.onFatal = () => setEngineFatal(true);
+    engine.onGameEvent = handleGameEvent;
     // online: o anfitrião aplica no 2P os comandos do convidado; o convidado desenha os retratos do anfitrião
     onlineSession.onWorld = (snap) => engineRef.current?.pushNetWorld(snap);
     onlineSession.onFx = (ev) => engineRef.current?.applyNetFx(ev);
@@ -268,6 +288,9 @@ export default function App() {
   }, [showcaseOrbit]);
 
   const openTitle = useCallback(() => {
+    setArcadeRun(null);
+    setArcadePick(false);
+    setTutorial(null);
     setStoryChapter(null);
     setShowcaseOrbit(false);
     setPaused(false);
@@ -275,7 +298,10 @@ export default function App() {
     engineRef.current?.setScreenMode('title');
   }, []);
 
-  const goToSelect = useCallback((mode: GameMode = 'cpu') => {
+  const goToSelect = useCallback((mode: GameMode = 'cpu', arcade = false) => {
+    setArcadePick(arcade && mode === 'cpu');
+    setArcadeRun(null);
+    setTutorial(null);
     // celular/tablet: entrar em tela cheia no toque do jogador (o navegador só permite com gesto)
     const st = platform.state;
     if (st.profile.ui === 'touch' && !st.standalone && !document.fullscreenElement) {
@@ -308,8 +334,75 @@ export default function App() {
     setShowcaseOrbit(false);
     setPaused(false);
     setScreen('fight');
-    engineRef.current?.startMatch(p1Id, p2Id, stageId, gameMode, difficulty);
-  }, [p1Id, p2Id, stageId, gameMode, difficulty]);
+    const diff = arcadeRun ? (arcadeRun.index === arcadeRun.ladder.length - 1 ? bumpDifficulty(arcadeRun.difficulty) : arcadeRun.difficulty) : difficulty;
+    setMatchContext({ mode: gameMode, arcade: Boolean(arcadeRun), story: false, onlineRole: gameMode === 'online' ? 'host' : null });
+    engineRef.current?.startMatch(p1Id, p2Id, stageId, gameMode, diff);
+  }, [p1Id, p2Id, stageId, gameMode, difficulty, arcadeRun]);
+
+  // ---------- Arcade (escada de 5 lutas + final do lutador) ----------
+  const startArcade = useCallback((player: FighterId) => {
+    const ladder = buildArcadeLadder(player, FIGHTER_LIST.map((f) => f.id));
+    setArcadePick(false);
+    setArcadeRun({ player, ladder, index: 0, difficulty });
+    setP1Id(player);
+    setGameMode('cpu');
+    setShowcaseOrbit(false);
+    setScreen('arcade');
+    engineRef.current?.setScreenMode('select');
+  }, [difficulty]);
+
+  const arcadeFight = useCallback(() => {
+    if (!arcadeRun) return;
+    const opp = arcadeRun.ladder[arcadeRun.index];
+    setP1Id(arcadeRun.player);
+    setP2Id(opp);
+    setStageId(HOME_STAGE[opp]);
+    soundEngine.preloadFighterVoices([arcadeRun.player, opp, 'narrator']);
+    setScreen('vs');
+  }, [arcadeRun]);
+
+  // venceu a luta da escada: próxima luta ou final
+  useEffect(() => {
+    if (!arcadeRun || screen !== 'fight' || hud?.phase !== 'matchOver' || hud.winnerIndex !== 0) return;
+    const t = window.setTimeout(() => {
+      const next = arcadeRun.index + 1;
+      if (next >= arcadeRun.ladder.length) {
+        recordArcadeClear(arcadeRun.player, arcadeRun.difficulty);
+        engineRef.current?.setScreenMode('title');
+        setScreen('arcadeEnd');
+      } else {
+        setArcadeRun({ ...arcadeRun, index: next });
+        engineRef.current?.setScreenMode('select');
+        setScreen('arcade');
+      }
+    }, 3600);
+    return () => window.clearTimeout(t);
+  }, [arcadeRun, screen, hud?.phase, hud?.winnerIndex]);
+
+  // ---------- Tutorial guiado ----------
+  const startTutorial = useCallback(() => {
+    setArcadeRun(null);
+    setArcadePick(false);
+    setStoryChapter(null);
+    setP1Id(TUTORIAL_FIGHTER);
+    setP2Id(TUTORIAL_OPPONENT);
+    setStageId('padaria');
+    setGameMode('training');
+    setPaused(false);
+    setTutorial('active');
+    setScreen('fight');
+    setMatchContext({ mode: 'training', arcade: false, story: false, onlineRole: null });
+    engineRef.current?.startMatch(TUTORIAL_FIGHTER, TUTORIAL_OPPONENT, 'padaria', 'training', 'normal');
+  }, []);
+
+  const finishTutorial = useCallback(() => {
+    saveStore.update((d) => {
+      d.tutorial.done = true;
+      d.tutorial.best = Math.max(d.tutorial.best, LESSONS.length);
+    });
+    unlock('tutorial');
+    setTutorial('done');
+  }, []);
 
   // ---------- Modo História ----------
   const startStory = useCallback((chapter?: number) => {
@@ -327,6 +420,7 @@ export default function App() {
     const ch = STORY[storyChapter];
     if (!ch.fight) {
       // epílogo: história concluída, volta ao começo da próxima vez
+      unlock('historia');
       saveStoryProgress(0);
       openTitle();
       return;
@@ -338,6 +432,7 @@ export default function App() {
     setStageId(stage);
     setGameMode('cpu');
     recordedMatchRef.current = 'story';
+    setMatchContext({ mode: 'cpu', arcade: false, story: true, onlineRole: null });
     setScreen('fight');
     engineRef.current?.startMatch(p1, p2, stage, 'cpu', difficulty);
   }, [storyChapter, difficulty, openTitle]);
@@ -381,6 +476,7 @@ export default function App() {
     setOnlineMenuOpen(false);
     setPaused(false);
     setScreen('fight');
+    setMatchContext({ mode: 'online', arcade: false, story: false, onlineRole: 'host' });
     engineRef.current?.startMatch(f.p1, f.p2, f.stage, 'online', 'normal');
   }, []);
 
@@ -463,6 +559,7 @@ export default function App() {
     const f = online.fight;
     if (online.role !== 'guest' || !f || h?.phase !== 'matchOver' || guestRecordedRef.current === f.seq) return;
     guestRecordedRef.current = f.seq;
+    if (h.winnerIndex !== null) recordResult(f.p2, h.winnerIndex === 1, true);
     void accountService.recordMatch(h.winnerIndex === 1 ? 'win' : h.winnerIndex === 0 ? 'loss' : 'draw', f.p2, {
       mode: 'online',
       opponentFighter: f.p1,
@@ -566,7 +663,9 @@ export default function App() {
           onToggleMute={toggleMute}
           isFullscreen={isFullscreen}
           onToggleFullscreen={toggleFullscreen}
-          onStartMode={goToSelect}
+          onStartMode={(m) => goToSelect(m, m === 'cpu')}
+          onStartTutorial={startTutorial}
+          tutorialDone={saveData.tutorial.done}
           onOpenModes={() => setScreen('modes')}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenExtras={() => setScreen('extras')}
@@ -613,7 +712,8 @@ export default function App() {
       {screen === 'modes' && !settingsOpen && (
         <ModeSelectScreen
           onBack={openTitle}
-          onSelectMode={goToSelect}
+          onSelectMode={(m) => goToSelect(m, m === 'cpu')}
+          onStartTutorial={startTutorial}
           onOpenExtras={() => setScreen('extras')}
           onStartStory={() => startStory()}
         />
@@ -637,6 +737,9 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
           onBack={openTitle}
           onProceedToStages={goToStages}
+          arcadeLadder={arcadePick && gameMode === 'cpu'}
+          onArcadeStart={startArcade}
+          onChangeArcade={setArcadePick}
         />
       )}
 
@@ -712,8 +815,44 @@ export default function App() {
           onBackToSelect={gameMode === 'online' ? () => onlineSession.endFight('') : storyChapter !== null ? openTitle : () => goToSelect(gameMode)}
           onTrainingOptions={(o) => engineRef.current?.setTrainingOptions(o)}
           onTrainingReset={(c) => engineRef.current?.resetTraining(c)}
+          tutorialActive={tutorial === 'active'}
         />
       )}
+
+      {/* TUTORIAL GUIADO */}
+      {screen === 'fight' && tutorial === 'active' && hud?.training && hud.phase === 'fighting' && !paused && (
+        <TutorialOverlay
+          training={hud.training}
+          keyBindings={settings.keyBindings}
+          onOptions={(o) => engineRef.current?.setTrainingOptions(o)}
+          onReset={(c) => engineRef.current?.resetTraining(c)}
+          onFinish={finishTutorial}
+          onExit={openTitle}
+        />
+      )}
+      {tutorial === 'done' && (
+        <TutorialDone
+          onArcade={() => goToSelect('cpu', true)}
+          onTraining={() => {
+            setTutorial(null);
+            goToSelect('training');
+          }}
+          onMenu={openTitle}
+        />
+      )}
+
+      {/* ARCADE: escada entre as lutas e final */}
+      {screen === 'arcade' && arcadeRun && (
+        <ArcadeLadderScreen
+          player={arcadeRun.player}
+          ladder={arcadeRun.ladder}
+          index={arcadeRun.index}
+          difficulty={arcadeRun.difficulty}
+          onContinue={arcadeFight}
+          onQuit={openTitle}
+        />
+      )}
+      {screen === 'arcadeEnd' && arcadeRun && <ArcadeEndingScreen fighter={arcadeRun.player} onDone={openTitle} />}
 
       {/* PAUSE MODAL */}
       {screen === 'fight' && paused && !settingsOpen && (
@@ -835,6 +974,7 @@ export default function App() {
         />
       )}
       {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
+      <AchievementToasts />
       {(graphicsLost !== null || engineFatal) && (
         <RecoveryOverlay
           kind={engineFatal ? 'fatal' : 'graphics'}

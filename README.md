@@ -43,6 +43,12 @@ Teclas remapeáveis em **Ajustes**. No Versus local, o 2º controle é o Jogador
 movem o foco, **A / ✕ / Enter** confirmam, **B / ○ / Esc** voltam e **LB RB / L1 R1 / PgUp PgDn** trocam de aba
 nos Ajustes. Os ícones no rodapé mudam sozinhos para o que você está usando (teclado, Xbox ou PlayStation).
 
+**Modos e progressão:**
+- **Arcade:** escada de 5 lutas (a Vó Juraci é a chefe; jogando com ela, é o Pedro) e um final próprio para cada lutador.
+- **Tutorial:** 11 lições guiadas, com os botões do teclado, controle ou toque.
+- **Treino:** dados de frame e desafios de combo por lutador (combos de verdade, conferidos pelo motor).
+- **Conquistas:** 20 conquistas, galeria de finais e estatísticas em Extras.
+
 **Progresso salvo:** história, conquistas e desafios ficam no aparelho (com cópia reserva contra corrupção) e,
 para quem entra em **Minha conta**, também na nuvem — os dois se somam, nada se perde. Em **Ajustes → Sistema**
 dá para ver a versão do jogo, exportar/importar o progresso por um código e copiar o relatório de erros.

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BookOpen,
   Dumbbell,
+  GraduationCap,
   Lock,
   Swords,
   Users,
@@ -15,6 +16,7 @@ interface ModeSelectScreenProps {
   onSelectMode: (mode: GameMode) => void;
   onOpenExtras: () => void;
   onStartStory?: () => void;
+  onStartTutorial?: () => void;
 }
 
 export function ModeSelectScreen({
@@ -22,6 +24,7 @@ export function ModeSelectScreen({
   onSelectMode,
   onOpenExtras,
   onStartStory,
+  onStartTutorial,
 }: ModeSelectScreenProps) {
   const [storyNotice, setStoryNotice] = React.useState(false);
 
@@ -32,8 +35,8 @@ export function ModeSelectScreen({
       tag: '1P × CPU',
       accent: 'border-amber-400/50 hover:border-amber-400',
       badgeColor: 'text-amber-300',
-      desc: 'Enfrente a família controlada pela CPU com 3 níveis de dificuldade e diálogos clássicos pré-luta.',
-      cta: 'Escolher Lutadores',
+      desc: 'Escada de 5 lutas contra a família, chefe no final e um final próprio para cada lutador.',
+      cta: 'Escolher Lutador',
       available: true,
       icon: <Swords className="w-7 h-7 text-amber-400" />,
       onClick: () => {
@@ -77,13 +80,28 @@ export function ModeSelectScreen({
       tag: 'PRÁTICA LIVRE',
       accent: 'border-emerald-400/50 hover:border-emerald-400',
       badgeColor: 'text-emerald-300',
-      desc: 'Pratique combos, encadeamentos e especiais com regeneração contínua de energia e barra especial.',
+      desc: 'Prática livre com dados de frame e os desafios de combo de cada lutador.',
       cta: 'Entrar no Treino',
       available: true,
       icon: <Dumbbell className="w-7 h-7 text-emerald-400" />,
       onClick: () => {
         soundEngine.playUi('select');
         onSelectMode('training');
+      },
+    },
+    {
+      id: 'tutorial',
+      title: 'TUTORIAL',
+      tag: 'APRENDA A LUTAR',
+      accent: 'border-emerald-400/50 hover:border-emerald-400',
+      badgeColor: 'text-emerald-300',
+      desc: '11 lições rápidas: andar, defender, golpes, sequência, agarrão, especial e contra-ataque.',
+      cta: 'Começar Tutorial',
+      available: true,
+      icon: <GraduationCap className="w-7 h-7 text-emerald-300" />,
+      onClick: () => {
+        soundEngine.playUi('select');
+        onStartTutorial?.();
       },
     },
     {

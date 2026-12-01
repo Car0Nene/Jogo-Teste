@@ -121,6 +121,17 @@ export interface TrainingSnapshot {
   done: string[];
 }
 
+/** Acontecimentos da luta, para progressão (conquistas, estatísticas), tutorial e desafios. */
+export type GameEvent =
+  | { type: 'hit'; attacker: 0 | 1; fighter: FighterId; blocked: boolean; counter: boolean; combo: number; command: string | null; low: boolean; damage: number; chain: string[] }
+  | { type: 'special'; who: 0 | 1; fighter: FighterId; sub: boolean }
+  | { type: 'pray'; who: 0 | 1; fighter: FighterId }
+  | { type: 'taunt'; who: 0 | 1; fighter: FighterId }
+  | { type: 'grabTech'; who: 0 | 1 }
+  | { type: 'humiliation'; winner: 0 | 1 }
+  | { type: 'round'; winner: 0 | 1 | null; perfect: boolean; timeout: boolean }
+  | { type: 'match'; winner: 0 | 1; p1: FighterId; p2: FighterId; mode: GameMode; difficulty: CpuDifficulty; perfectRounds: number };
+
 export interface HudSnapshot {
   phase: 'intro' | 'banner' | 'fighting' | 'ko' | 'matchOver';
   bannerText: string;
@@ -182,6 +193,10 @@ interface FighterRuntime {
   noGuardTimer: number;
   tauntCooldown: number;
   lowHpSaid: boolean;
+  /** golpes do combo atual (só os que entraram com o adversário atordoado), para os desafios */
+  chainIds?: string[];
+  /** último especial (para os desafios reconhecerem o acerto do especial, mesmo por projétil) */
+  specialTag?: { id: 'special' | 'subSpecial'; until: number };
   lastFunKey?: string;
   /** duração do atordoamento atual (vem do golpe que acertou) */
   stunDuration: number;
@@ -578,6 +593,17 @@ export class GameEngine {
     this.onGraphicsLost?.(false);
   };
 
+  /** acontecimentos da luta (progressão, tutorial, desafios) */
+  public onGameEvent: ((ev: GameEvent) => void) | null = null;
+  private perfectRounds = 0;
+  private emitGame(ev: GameEvent) {
+    if (this.mirror) return;
+    try {
+      this.onGameEvent?.(ev);
+    } catch (err) {
+      reportError('engine', err, `evento ${ev.type}`);
+    }
+  }
   /** gráficos perdidos (true) / recuperados (false) — o App mostra um aviso */
   public onGraphicsLost: ((lost: boolean) => void) | null = null;
   /** o laço falhou seguidamente: o App oferece voltar ao menu */
@@ -787,6 +813,7 @@ export class GameEngine {
     this.gameMode = mode;
     this.difficulty = difficulty;
     this.setMirror(false);
+    this.perfectRounds = 0;
     // IA nova a cada partida (os hábitos aprendidos valem só para a luta em curso)
     this.cpuAi = null;
     this.cpuAiFor = null;
@@ -1255,6 +1282,7 @@ export class GameEngine {
     }
     f.tauntCooldown = 3.5;
     if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add('taunt');
+    this.emitGame({ type: 'taunt', who: f.index, fighter: f.id });
     this.startAttackMove(f, {
       id: 'combo', label: 'Provocar', startup: 0.1, active: 0.1, recovery: 0.95,
       damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0, anim: 'win',
@@ -1296,6 +1324,7 @@ export class GameEngine {
     f.prayUsed = true;
     f.tauntCooldown = 3.5;
     if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add('pray');
+    this.emitGame({ type: 'pray', who: f.index, fighter: f.id });
     this.startAttackMove(
       f,
       {
@@ -1540,6 +1569,7 @@ export class GameEngine {
     this.spawnPop('ESCAPOU!', (att.x + def.x) / 2, def.y + 2.0, '#93c5fd');
     soundEngine.playHit(false, true);
     if (def.index === 0 && this.gameMode === 'training') this.trainingStats.done.add('grabTech');
+    this.emitGame({ type: 'grabTech', who: def.index });
   }
 
   /**
@@ -1548,6 +1578,7 @@ export class GameEngine {
    */
   /** Fecha o TERMINA ELE!: com golpe cômico vira HUMILHAÇÃO!, senão é um nocaute normal. */
   private endFinish(humiliation: boolean) {
+    if (humiliation && this.finishWinner !== null) this.emitGame({ type: 'humiliation', winner: this.finishWinner });
     if (!this.fighters || this.finishWinner === null) return;
     const winner = this.fighters[this.finishWinner];
     const loser = this.fighters[this.finishWinner === 0 ? 1 : 0];
@@ -1785,6 +1816,8 @@ export class GameEngine {
       f.meter -= cost;
       f.daviSpecialCooldown = 1.2;
       if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add(isSub ? 'subSpecial' : 'special');
+      this.emitGame({ type: 'special', who: f.index, fighter: f.id, sub: isSub });
+      f.specialTag = { id: isSub ? 'subSpecial' : 'special', until: this.worldTime + 2.5 };
       this.beginSuperCutin(f, !isSub);
       if (isSub) {
         soundEngine.playDaviSpecial('purple');
@@ -1829,6 +1862,8 @@ export class GameEngine {
 
     f.meter = Math.max(0, f.meter - (actualSub ? 50 : 100));
     if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add(actualSub ? 'subSpecial' : 'special');
+    this.emitGame({ type: 'special', who: f.index, fighter: f.id, sub: actualSub });
+    f.specialTag = { id: actualSub ? 'subSpecial' : 'special', until: this.worldTime + 2.5 };
     soundEngine.playSpecial();
     this.beginSuperCutin(f, !actualSub);
     let moveAnim: string | undefined;
@@ -2991,7 +3026,11 @@ export class GameEngine {
 
       if (f.y <= 0.02) f.vx *= Math.exp(-10 * dt);
 
-      if (f.moveElapsed >= total) {
+      // cancelamento no acerto (padrão dos jogos de luta): com a sequência já apertada, o próximo golpe
+      // sai assim que os quadros ativos acabam, cortando a recuperação — a sequência vira combo de
+      // verdade (o adversário ainda está atordoado quando o golpe seguinte entra)
+      const chainCancel = Boolean(f.bufferedAttack) && f.moveHitConnected && f.moveElapsed >= activeEnd;
+      if (f.moveElapsed >= total || chainCancel) {
         if (f.bufferedAttack) {
           const next = f.bufferedAttack;
           f.bufferedAttack = null;
@@ -3100,6 +3139,8 @@ export class GameEngine {
       move
     );
     const isBlocking = guard.blocked && !move?.grab;
+    // combo de verdade: o adversário ainda estava atordoado quando este golpe entrou
+    const freshHit = !['hitstun', 'knockdown'].includes(def.state);
     def.lowGuard = guard.lowGuard;
     def.stunDuration = stunDuration(isBlocking, move);
     // contra-ataque: acertou o adversário no começo do golpe dele
@@ -3161,6 +3202,23 @@ export class GameEngine {
       this.funSay(def, 'lowHp', att, 350);
     }
 
+    if (!isBlocking) {
+      const tag = att.specialTag && this.worldTime < att.specialTag.until ? att.specialTag.id : null;
+      const id = tag && (!move || move.id === 'special' || !att.commandId) ? tag : att.commandId ?? move?.id ?? 'hit';
+      att.chainIds = freshHit || !att.chainIds ? [id] : [...att.chainIds, id].slice(-12);
+    }
+    this.emitGame({
+      type: 'hit',
+      attacker: att.index,
+      fighter: att.id,
+      blocked: isBlocking,
+      counter,
+      combo: isBlocking ? 0 : att.comboCount,
+      command: att.commandId ?? null,
+      low: Boolean(move?.low),
+      damage: dmg,
+      chain: isBlocking ? [] : [...(att.chainIds ?? [])],
+    });
     if (this.gameMode === 'training') this.noteTrainingHit(att, def, dmg, isBlocking, move);
 
     if (def.hp <= 0 && this.gameMode !== 'training') {
@@ -3266,7 +3324,12 @@ export class GameEngine {
       f1.hp = f1.maxHp;
       f2.hp = f2.maxHp;
     }
+    const doneBefore = this.trainingStats.done.size;
     if (f1.state === 'guard' || f1.state === 'blockstun') this.trainingStats.done.add('guard');
+    if (f1.state === 'move') this.trainingStats.done.add('walk');
+    if (f1.state === 'crouch') this.trainingStats.done.add('crouch');
+    // tutorial e lista de golpes acompanham na hora (o HUD não é redesenhado a cada quadro)
+    if (this.trainingStats.done.size !== doneBefore) this.emitHud();
     if (f1.y > 0.3) this.trainingStats.done.add('jump');
   }
 
@@ -3416,6 +3479,9 @@ export class GameEngine {
 
   private triggerKO(winner: FighterRuntime, loser: FighterRuntime) {
     // nocaute que decide a partida: TERMINA ELE! (o perdedor fica tonto e o vencedor pode humilhar)
+    const perfect = winner.hp >= winner.maxHp - 0.5;
+    if (perfect) this.perfectRounds += winner.index === 0 ? 1 : 0;
+    this.emitGame({ type: 'round', winner: winner.index, perfect, timeout: false });
     if (this.finishWinner === null && winner.roundsWon + 1 >= 2 && this.gameMode !== 'training') {
       winner.roundsWon++;
       this.finishWinner = winner.index;
@@ -3470,6 +3536,7 @@ export class GameEngine {
     this.matchPhase = 'ko';
     this.phaseTimer = 2.1;
     if (!isTie) winner.roundsWon++;
+    this.emitGame({ type: 'round', winner: isTie ? null : winner.index, perfect: false, timeout: true });
     winner.state = 'victory';
     this.setBark(winner, 'win');
     if (winner.id === 'davi') winner.bark = 'Vamos jogar videogame.';
@@ -3487,6 +3554,7 @@ export class GameEngine {
       this.winnerIndex = f1.roundsWon >= 2 ? 0 : 1;
       const winId = this.fighters[this.winnerIndex].id;
       this.bannerText = `${FIGHTERS[winId].name} VENCEU!`;
+      this.emitGame({ type: 'match', winner: this.winnerIndex, p1: f1.id, p2: f2.id, mode: this.gameMode, difficulty: this.difficulty, perfectRounds: this.perfectRounds });
       soundEngine.playVictory();
       soundEngine.playAnnouncer(this.winnerIndex === 0 ? 'you_win' : 'you_lose');
       const winClips: Partial<Record<FighterId, string>> = {

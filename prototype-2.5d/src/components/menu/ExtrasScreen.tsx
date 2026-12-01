@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { assetUrl } from '../../assetUrl';
-import { ArrowLeft, Map, Shield, Sparkles, Swords, Volume2 } from 'lucide-react';
+import { ArrowLeft, Map, Shield, Sparkles, Swords, Trophy, Volume2 } from 'lucide-react';
+import { AchievementsGallery, EndingsGallery } from '../ProgressUI';
 import { FIGHTERS, FIGHTER_LIST, FighterId } from '../../data/fighters';
 import { STAGE_LIST } from '../../data/stages';
 import { soundEngine } from '../../engine/audio';
@@ -12,7 +13,7 @@ interface ExtrasScreenProps {
   onBack: () => void;
 }
 
-type ExtrasTab = 'fighters' | 'support' | 'stages';
+type ExtrasTab = 'fighters' | 'support' | 'stages' | 'achievements' | 'endings';
 
 const SAMPLE_CLIP: Record<FighterId, { key: string; label: string }> = {
   juraci: { key: 'cozinha', label: 'Ouvir Fala da Cozinha' },
@@ -64,6 +65,8 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
               { id: 'fighters', label: 'Lutadores & Golpes', icon: <Swords className="w-4 h-4" /> },
               { id: 'support', label: 'Suporte (Cão do Daniel)', icon: <Shield className="w-4 h-4" /> },
               { id: 'stages', label: 'Cenários HD', icon: <Map className="w-4 h-4" /> },
+              { id: 'achievements', label: 'Conquistas', icon: <Trophy className="w-4 h-4" /> },
+              { id: 'endings', label: 'Finais', icon: <Sparkles className="w-4 h-4" /> },
             ] as const
           ).map((t) => (
             <button
@@ -286,6 +289,8 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
           </div>
         )}
 
+        {tab === 'achievements' && <AchievementsGallery />}
+        {tab === 'endings' && <EndingsGallery />}
         {tab === 'stages' && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {STAGE_LIST.map((st) => (

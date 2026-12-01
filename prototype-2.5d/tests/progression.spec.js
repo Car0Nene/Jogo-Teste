@@ -1,0 +1,223 @@
+// Conteúdo e progressão: tutorial, desafios de combo (combos de verdade), escada do Arcade e conquistas.
+import { test, expect } from '@playwright/test';
+
+async function boot(page) {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('ff-prog-clean')) return;
+    sessionStorage.setItem('ff-prog-clean', '1');
+    for (const k of ['ff-save-v1', 'ff-save-v1-bak', 'ff-story-progress']) localStorage.removeItem(k);
+  });
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+}
+
+/** espera tempo de JOGO (o CI desenha sem GPU e roda devagar) */
+const gameWait = (page, s) =>
+  page.evaluate(async (sec) => {
+    const e = window.__ffEngine;
+    const t0 = e.worldTime;
+    while (e.worldTime - t0 < sec) await new Promise((r) => setTimeout(r, 10));
+  }, s);
+
+test('desafios: as sequências de cada padrão entram como combo de verdade e ficam salvas', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(300000);
+  await boot(page);
+  const result = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    const { TRIALS, trialKey } = await import('/src/data/trials.ts');
+    const { handleGameEvent, setMatchContext } = await import('/src/services/progression.ts');
+    const { saveStore } = await import('/src/services/save.ts');
+    const gt = () => e.worldTime;
+    const wait = async (s) => {
+      const t0 = gt();
+      while (gt() - t0 < s) await new Promise((r) => setTimeout(r, 10));
+    };
+    const out = {};
+    for (const fighter of ['carlos', 'juraci', 'tainara']) {
+      e.startMatch(fighter, 'juraci', 'padaria', 'training', 'normal');
+      e.skipIntro();
+      for (let i = 0; i < 400 && !(e.matchPhase === 'fighting' && e.fighters[0].state === 'idle'); i++) await new Promise((r) => setTimeout(r, 25));
+      setMatchContext({ mode: 'training', arcade: false, story: false, onlineRole: null });
+      e.onGameEvent = handleGameEvent;
+      const trials = TRIALS[fighter];
+      for (let t = 0; t < trials.length; t++) {
+        for (let attempt = 0; attempt < 3 && !(trialKey(fighter, t) in saveStore.data.trials); attempt++) {
+          e.resetTraining();
+          await wait(0.5);
+          const [a, d] = e.fighters;
+          a.x = -0.6;
+          d.x = 0.35;
+          a.facing = 1;
+          d.facing = -1;
+          a.meter = 100;
+          let hits = 0;
+          const prev = e.onGameEvent;
+          e.onGameEvent = (ev) => {
+            if (ev.type === 'hit' && ev.attacker === 0 && !ev.blocked) hits++;
+            prev(ev);
+          };
+          for (const id of trials[t].seq) {
+            const before = hits;
+            if (id === 'lowLight') {
+              e.triggerVirtualHold(0, 'down', true);
+              e.triggerVirtualPress(0, 'light');
+            } else if (id === 'chainMedium' || id === 'light') e.triggerVirtualPress(0, 'light');
+            else if (id === 'chainHeavy' || id === 'heavy') e.triggerVirtualPress(0, 'heavy');
+            else e.triggerVirtualPress(0, id);
+            const t0 = gt();
+            while (hits === before && gt() - t0 < 1.4) await new Promise((r) => setTimeout(r, 10));
+            if (id === 'lowLight') e.triggerVirtualHold(0, 'down', false);
+            if (hits === before) break;
+            await wait(0.02);
+          }
+          await wait(0.8);
+          e.onGameEvent = prev;
+        }
+        out[`${fighter}:${t}`] = trialKey(fighter, t) in saveStore.data.trials;
+      }
+    }
+    return out;
+  });
+  for (const [k, ok] of Object.entries(result)) expect(ok, `desafio ${k}`).toBe(true);
+  // conquista do primeiro desafio e do lutador completo
+  const ach = await page.evaluate(async () => Object.keys((await import('/src/services/save.ts')).saveStore.data.achievements));
+  expect(ach).toContain('desafio1');
+  expect(ach).toContain('desafios_lutador');
+});
+
+test('arcade: escada de 5 lutas, chefe no fim, final liberado e conquista', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(420000);
+  await boot(page);
+  const ladder = await page.evaluate(async () => {
+    const { buildArcadeLadder, arcadeBoss } = await import('/src/data/progression.ts');
+    const all = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi'];
+    const l = buildArcadeLadder('carlos', all);
+    return { l, boss: arcadeBoss('carlos'), bossJ: arcadeBoss('juraci') };
+  });
+  expect(ladder.l).toHaveLength(5);
+  expect(new Set(ladder.l).size).toBe(5);
+  expect(ladder.l).not.toContain('carlos');
+  expect(ladder.l[4]).toBe('juraci');
+  expect(ladder.bossJ).toBe('pedro');
+
+  await page.getByRole('button', { name: /ARCADE/ }).click();
+  await page.locator('[data-fighter="carlos"]').click();
+  for (let fight = 0; fight < 5; fight++) {
+    await expect(page.getByTestId('arcade-ladder')).toBeVisible({ timeout: 60000 });
+    await expect(page.getByTestId('arcade-ladder')).toContainText(fight === 4 ? 'LUTA FINAL' : `LUTA ${fight + 1} DE 5`);
+    // a escada segue sozinha em 3,5 s; se ainda estiver na tela, aperta LUTAR
+    await page.getByRole('button', { name: 'LUTAR!' }).click({ timeout: 2000 }).catch(() => {});
+    await page.waitForFunction(() => document.querySelector('.ff-app')?.dataset.screen === 'fight', null, { timeout: 60000 });
+    // vence a luta na marra (o teste é da escada, não do combate): dois nocautes do 1P
+    for (let round = 0; round < 2; round++) {
+      await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting' || window.__ffEngine.matchPhase === 'intro', null, { timeout: 90000 });
+      await page.evaluate(() => window.__ffEngine.skipIntro());
+      await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting', null, { timeout: 90000 });
+      await page.evaluate(() => {
+        const e = window.__ffEngine;
+        e.fighters[1].hp = 0;
+        e.triggerKO(e.fighters[0], e.fighters[1]);
+      });
+      if (round === 0) await page.waitForFunction(() => window.__ffEngine.matchPhase !== 'fighting' || window.__ffEngine.fighters[0].roundsWon === 1, null, { timeout: 60000 });
+      await gameWait(page, 0.5);
+    }
+    await page.waitForFunction(() => window.__ffEngine.matchPhase === 'matchOver', null, { timeout: 120000 });
+  }
+  await expect(page.getByTestId('arcade-ending')).toBeVisible({ timeout: 60000 });
+  await expect(page.getByTestId('arcade-ending')).toContainText('O genro campeão');
+  const save = await page.evaluate(async () => (await import('/src/services/save.ts')).saveStore.data);
+  expect(save.unlocks).toContain('final_carlos');
+  expect(Object.keys(save.achievements)).toContain('arcade');
+  expect(save.stats.perFighter.carlos.arcadeClears).toBe(1);
+  expect(save.stats.wins).toBeGreaterThanOrEqual(5);
+});
+
+test('tutorial: lições conferidas pelo motor, tela final e conquista', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(300000);
+  await boot(page);
+  await page.getByTestId('menu-tutorial').click();
+  const tut = page.getByTestId('tutorial');
+  await expect(tut).toBeVisible({ timeout: 90000 });
+  const lesson = () => tut.getAttribute('data-lesson');
+  const act = async (fn) => page.evaluate(fn);
+  const hold = (k) => act(`window.__ffEngine.triggerVirtualHold(0,'${k}',true)`);
+  const release = (k) => act(`window.__ffEngine.triggerVirtualHold(0,'${k}',false)`);
+  const press = (k) => act(`window.__ffEngine.triggerVirtualPress(0,'${k}')`);
+  const close = () =>
+    act(() => {
+      const [a, d] = window.__ffEngine.fighters;
+      a.x = -0.6;
+      d.x = 0.35;
+    });
+  const until = async (id) => expect.poll(lesson, { timeout: 60000 }).not.toBe(id);
+
+  expect(await lesson()).toBe('walk');
+  await hold('right');
+  await until('walk');
+  await release('right');
+  expect(await lesson()).toBe('jump');
+  await press('jump');
+  await until('jump');
+  await hold('down');
+  await until('crouch');
+  await release('down');
+  await hold('guard');
+  await until('guard');
+  await release('guard');
+  for (const [id, fn] of [
+    ['light', async () => press('light')],
+    ['heavy', async () => press('heavy')],
+    [
+      'low',
+      async () => {
+        await hold('down');
+        await press('light');
+        await gameWait(page, 0.4);
+        await release('down');
+      },
+    ],
+    [
+      'chain',
+      async () => {
+        await press('light');
+        await gameWait(page, 0.15);
+        await press('light');
+        await gameWait(page, 0.2);
+        await press('heavy');
+      },
+    ],
+    ['grab', async () => press('grab')],
+    ['special', async () => press('special')],
+  ]) {
+    await expect.poll(lesson, { timeout: 60000 }).toBe(id);
+    for (let i = 0; i < 6 && (await lesson()) === id; i++) {
+      await page.evaluate(() => window.__ffEngine.resetTraining());
+      await gameWait(page, 0.4);
+      await close();
+      await fn();
+      await gameWait(page, 1.2);
+    }
+  }
+  // contra-ataque é opcional: pula
+  await expect.poll(lesson, { timeout: 60000 }).toBe('counter');
+  await tut.getByRole('button', { name: /Pular esta lição/ }).click();
+  await expect(page.getByTestId('tutorial-done')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('achievement-toast')).toContainText('Aluno aplicado');
+  const save = await page.evaluate(async () => (await import('/src/services/save.ts')).saveStore.data);
+  expect(save.tutorial.done).toBe(true);
+  expect(Object.keys(save.achievements)).toContain('tutorial');
+});
+
+test('extras: galerias de conquistas e finais', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  await boot(page);
+  await page.getByRole('button', { name: /EXTRAS/ }).click();
+  await page.getByRole('button', { name: /Conquistas/ }).click();
+  await expect(page.getByTestId('achievements-gallery')).toContainText('de 20 liberadas');
+  await page.getByRole('button', { name: /Finais/ }).click();
+  await expect(page.getByTestId('endings-gallery')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Final de Carlos bloqueado/i })).toBeDisabled();
+});

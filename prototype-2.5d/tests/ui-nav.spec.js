@@ -54,6 +54,7 @@ test('controle Xbox navega do menu até a luta, volta com B e mostra os ícones 
   expect(await focusedText(page)).toContain('VERSUS');
   await tap(page, BTN.UP);
   expect(await focusedText(page)).toContain('ARCADE');
+  await tap(page, BTN.DOWN); // VERSUS: escolhe 1P e 2P (o Arcade só escolhe o 1P)
 
   // ícones de Xbox no rodapé (e não os de PlayStation: o nome tem "Wireless Controller")
   await expect(page.getByTestId('input-hints').first()).toHaveAttribute('data-family', 'xbox');
@@ -77,7 +78,8 @@ test('controle Xbox navega do menu até a luta, volta com B e mostra os ícones 
   await tap(page, BTN.B);
   await expect.poll(() => screen(page)).toBe('title');
 
-  // de novo até a luta: A (arcade) · A (1P) · A (rival → cenário) · A (cenário → apresentação)
+  // de novo até a luta: ↓ A (versus) · A (1P) · A (rival → cenário) · A (cenário → apresentação)
+  await tap(page, BTN.DOWN);
   await tap(page, BTN.A);
   await expect.poll(() => screen(page)).toBe('select');
   await tap(page, BTN.A);
@@ -132,7 +134,7 @@ test('pausa pelo controle: Start pausa, menu navegável, B continua a luta', asy
   await page.goto('/?local=1');
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
   // entra na luta pelo próprio menu (o App precisa estar na tela de luta)
-  await page.getByRole('button', { name: /ARCADE/ }).click();
+  await page.getByRole('button', { name: /VERSUS/ }).click();
   await page.locator('[data-fighter="carlos"]').click();
   await page.locator('[data-fighter="juraci"]').click();
   await page.getByRole('button', { name: /ESCOLHER CENÁRIO/ }).click();

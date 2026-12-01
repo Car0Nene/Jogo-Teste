@@ -5,6 +5,84 @@ import type { Player1KeyBindings } from '../data/settings';
 import { buttonGlyph } from '../data/commands';
 import type { PressAction, TrainingDummy, TrainingOptions, TrainingSnapshot } from '../engine/GameEngine';
 import { MoveList, useGlyphPlatform } from './MoveList';
+import { STEP_INPUT, TRIALS, trialKey, type ChainId } from '../data/trials';
+import { useSave } from '../services/save';
+
+/** Passos do desafio com os ícones da entrada atual (ex.: J › J › K, A › A › X). */
+function TrialSteps({ seq, glyph }: { seq: ChainId[]; glyph: (b: PressAction) => string }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {seq.map((id, i) => {
+        const s = STEP_INPUT[id];
+        const b = (s.button === 'special' && s.dir === 'down' ? 'subSpecial' : s.button) as PressAction;
+        const label = s.dir === 'down' && b !== 'subSpecial' ? `↓+${glyph(b)}` : glyph(b);
+        return (
+          <React.Fragment key={i}>
+            {i > 0 && <span className="text-stone-500">›</span>}
+            <kbd className="ff-glyph">{label}</kbd>
+          </React.Fragment>
+        );
+      })}
+    </span>
+  );
+}
+
+/** Próximo desafio de combo do lutador (canto da tela no Treino). */
+function TrialsBlock({ fighterId, glyph, compact }: { fighterId: FighterId; glyph: (b: PressAction) => string; compact: boolean }) {
+  const save = useSave();
+  const list = TRIALS[fighterId] ?? [];
+  const idx = list.findIndex((_, i) => !(trialKey(fighterId, i) in save.trials));
+  const doneCount = list.filter((_, i) => trialKey(fighterId, i) in save.trials).length;
+  if (!list.length) return null;
+  return (
+    <aside
+      className="ff-trials pointer-events-none fixed z-20 bg-stone-950/85 border border-amber-400/40 rounded-lg px-3 py-2 text-xs text-stone-100"
+      style={{ bottom: compact ? 150 : 96, left: '50%', transform: 'translateX(-50%)', maxWidth: 'min(520px, 92vw)' }}
+      aria-label="Desafio de combo"
+      data-testid="trial-block"
+    >
+      {idx === -1 ? (
+        <div className="font-bold text-amber-300">🏅 Todos os {list.length} desafios concluídos com este lutador!</div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-bold uppercase tracking-wider text-amber-300">
+              Desafio {idx + 1}/{list.length}: {list[idx].name}
+            </span>
+            <span className="text-stone-400">{doneCount} feitos</span>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <TrialSteps seq={list[idx].seq} glyph={glyph} />
+            {!compact && <span className="text-stone-400">{list[idx].tip}</span>}
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}
+
+/** Lista de desafios do lutador (dentro das opções do treino). */
+function TrialsList({ fighterId, glyph }: { fighterId: FighterId; glyph: (b: PressAction) => string }) {
+  const save = useSave();
+  const list = TRIALS[fighterId] ?? [];
+  return (
+    <section aria-label="Desafios de combo" data-testid="trials-list">
+      <h3 className="text-xs uppercase tracking-wider font-bold text-amber-300 mb-1">Desafios de combo</h3>
+      <ol className="space-y-1">
+        {list.map((t, i) => {
+          const done = trialKey(fighterId, i) in save.trials;
+          return (
+            <li key={i} className={`flex flex-wrap items-center gap-2 border px-2 py-1.5 text-xs ${done ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-white/10'}`}>
+              <span className="w-4">{done ? '✓' : `${i + 1}.`}</span>
+              <span className="font-semibold text-white">{t.name}</span>
+              <TrialSteps seq={t.seq} glyph={glyph} />
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 const DUMMY_LABEL: Record<TrainingDummy, string> = {
   stand: 'Parado em pé',
@@ -29,6 +107,7 @@ export function TrainingPanel({
   compact,
   onOptions,
   onReset,
+  tutorial,
 }: {
   t: TrainingSnapshot;
   fighterId: FighterId;
@@ -36,6 +115,7 @@ export function TrainingPanel({
   compact: boolean;
   onOptions: (o: Partial<TrainingOptions>) => void;
   onReset: (clearStats?: boolean) => void;
+  tutorial?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [platformId] = useGlyphPlatform();
@@ -64,7 +144,8 @@ export function TrainingPanel({
         </button>
       </div>
 
-      {o.showData && (
+      {!tutorial && <TrialsBlock fighterId={fighterId} glyph={glyph} compact={compact} />}
+      {o.showData && !tutorial && (
         <aside
           className="ff-training-data pointer-events-none fixed z-20 bg-stone-950/80 border border-white/10 rounded-lg p-2 text-xs text-stone-200 font-mono"
           style={{ top: compact ? 72 : 118, left: 12, width: compact ? 150 : 190 }}
@@ -109,11 +190,11 @@ export function TrainingPanel({
       )}
 
       {open && (
-        <div className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center p-3 pointer-events-auto" role="dialog" aria-label="Opções do treino">
+        <div data-ff-layer="2" className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center p-3 pointer-events-auto" role="dialog" aria-label="Opções do treino">
           <div className="bg-[#100d18] border-2 border-amber-400/50 p-4 w-full max-w-2xl ff-chamfer max-h-[94vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="font-display font-extrabold text-2xl text-white">Treino</h2>
-              <button type="button" onClick={() => setOpen(false)} className="w-9 h-9 flex items-center justify-center text-stone-300 hover:text-white cursor-pointer" aria-label="Fechar">
+              <button type="button" data-ff-back onClick={() => setOpen(false)} className="w-9 h-9 flex items-center justify-center text-stone-300 hover:text-white cursor-pointer" aria-label="Fechar">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -154,7 +235,10 @@ export function TrainingPanel({
                   </button>
                 </div>
               </div>
-              <MoveList fighterId={fighterId} keyBindings={keyBindings} done={t.done} compact />
+              <div className="space-y-3">
+                <TrialsList fighterId={fighterId} glyph={glyph} />
+                <MoveList fighterId={fighterId} keyBindings={keyBindings} done={t.done} compact />
+              </div>
             </div>
           </div>
         </div>

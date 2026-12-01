@@ -127,7 +127,7 @@ test('toque: analógico flutuante (base vai até o polegar) e botão Agarrar', a
   test.skip(testInfo.project.name !== 'mobile-chromium');
   test.setTimeout(150000);
   await page.goto('/');
-  await page.getByRole('button', { name: /ARCADE/ }).click();
+  await page.getByRole('button', { name: /VERSUS/ }).click();
   await page.getByRole('button', { name: /ESCOLHER CEN/ }).click();
   await page.getByRole('button', { name: /INICIAR COMBATE/ }).click();
   if (await page.locator('.ff-match-intro').count()) await page.keyboard.press('Enter');

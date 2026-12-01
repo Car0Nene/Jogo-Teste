@@ -35,6 +35,10 @@ interface CharacterSelectScreenProps {
   onOpenSettings: () => void;
   onBack: () => void;
   onProceedToStages: () => void;
+  /** Arcade: só escolhe o 1P; os adversários vêm da escada */
+  arcadeLadder?: boolean;
+  onArcadeStart?: (player: FighterId) => void;
+  onChangeArcade?: (on: boolean) => void;
 }
 
 /** Fala de seleção: a original de cada um (as gravações da família) tem prioridade. */
@@ -67,6 +71,9 @@ export function CharacterSelectScreen({
   onOpenSettings,
   onBack,
   onProceedToStages,
+  arcadeLadder,
+  onArcadeStart,
+  onChangeArcade,
 }: CharacterSelectScreenProps) {
   const [pickSlot, setPickSlot] = useState<'p1' | 'p2'>('p1');
   const inputFamily = useInputFamily();
@@ -81,6 +88,11 @@ export function CharacterSelectScreen({
     soundEngine.playUi(autoConfirm ? 'select' : 'hover');
     if (pickSlot === 'p1') {
       onSelectP1(id);
+      if (autoConfirm && arcadeLadder) {
+        soundEngine.playClip(id, selectClip(id), 250, true);
+        onArcadeStart?.(id);
+        return;
+      }
       if (autoConfirm) {
         setP1Locked(true);
         soundEngine.playClip(id, selectClip(id), 250, true);
@@ -153,23 +165,31 @@ export function CharacterSelectScreen({
 
         {/* Mode Switcher */}
         <div className="flex items-center gap-1 bg-[#100d18]/95 border border-white/15 p-1 ff-chamfer-sm">
-          {(['cpu', 'versus', 'training'] as GameMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => {
-                soundEngine.playUi('hover');
-                onChangeGameMode(m);
-              }}
-              className={`px-3 py-1.5 min-h-[36px] text-xs font-bold uppercase tracking-wide transition-colors whitespace-nowrap cursor-pointer ${
-                gameMode === m
-                  ? 'bg-amber-400 text-stone-950'
-                  : 'text-stone-300 hover:text-white'
-              }`}
-            >
-              {m === 'cpu' ? 'Arcade' : m === 'versus' ? '1P × 2P' : 'Treino'}
-            </button>
-          ))}
+          {([
+            ['arcade', 'cpu', 'Arcade'],
+            ['duel', 'cpu', 'Duelo'],
+            ['versus', 'versus', '1P × 2P'],
+            ['training', 'training', 'Treino'],
+          ] as const).map(([key, m, label]) => {
+            const on = key === 'arcade' ? gameMode === 'cpu' && arcadeLadder : key === 'duel' ? gameMode === 'cpu' && !arcadeLadder : gameMode === m;
+            return (
+              <button
+                key={key}
+                type="button"
+                data-mode={key}
+                onClick={() => {
+                  soundEngine.playUi('hover');
+                  onChangeGameMode(m);
+                  onChangeArcade?.(key === 'arcade');
+                }}
+                className={`px-3 py-1.5 min-h-[36px] text-xs font-bold uppercase tracking-wide transition-colors whitespace-nowrap cursor-pointer ${
+                  on ? 'bg-amber-400 text-stone-950' : 'text-stone-300 hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-2">
@@ -488,13 +508,15 @@ export function CharacterSelectScreen({
 
               <button
                 type="button"
+                data-testid="select-proceed"
                 onClick={() => {
                   soundEngine.playUi('select');
-                  onProceedToStages();
+                  if (arcadeLadder) onArcadeStart?.(p1Id);
+                  else onProceedToStages();
                 }}
                 className="px-7 py-2.5 min-h-[46px] bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-stone-950 font-display font-extrabold text-xl tracking-wider shadow-[0_6px_22px_rgba(251,191,36,0.35)] transition-transform active:scale-95 cursor-pointer flex items-center gap-2 ml-auto ff-chamfer-sm"
               >
-                ESCOLHER CENÁRIO
+                {arcadeLadder ? 'COMEÇAR ARCADE' : 'ESCOLHER CENÁRIO'}
                 <ArrowRight className="w-5 h-5" />
               </button>
             </div>

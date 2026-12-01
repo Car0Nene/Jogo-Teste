@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronRight,
   Compass,
+  GraduationCap,
   Download,
   Dumbbell,
   Gamepad2,
@@ -58,6 +59,9 @@ interface MainMenuProps {
   onStartStory?: () => void;
   onOpenAccount: () => void;
   onOpenOnline?: () => void;
+  onStartTutorial?: () => void;
+  /** já fez o tutorial (some o selo "Novo") */
+  tutorialDone?: boolean;
 }
 
 export function MainMenu({
@@ -74,6 +78,8 @@ export function MainMenu({
   onStartStory,
   onOpenAccount,
   onOpenOnline,
+  onStartTutorial,
+  tutorialDone,
 }: MainMenuProps) {
   const [focusedIdx, setFocusedIdx] = useState(0);
   const [featuredIdx, setFeaturedIdx] = useState(2); // Pedro featured initially
@@ -94,7 +100,7 @@ export function MainMenu({
     {
       id: 'arcade',
       label: 'ARCADE',
-      sublabel: '1P × CPU · Duelo clássico',
+      sublabel: 'Escada de 5 lutas · Final de cada um',
       available: true,
       icon: <Swords className="w-5 h-5" />,
       action: () => {
@@ -139,7 +145,7 @@ export function MainMenu({
     {
       id: 'training',
       label: 'TREINO',
-      sublabel: 'Treino livre · Vida e barra contínuas',
+      sublabel: 'Treino livre · Desafios de combo',
       available: true,
       icon: <Dumbbell className="w-5 h-5" />,
       action: () => {
@@ -231,6 +237,21 @@ export function MainMenu({
             <Compass className="w-4 h-4 text-amber-400" />
             Modos de Jogo
           </button>
+          {onStartTutorial && (
+            <button
+              type="button"
+              data-testid="menu-tutorial"
+              onClick={() => {
+                soundEngine.playUi('confirm');
+                onStartTutorial();
+              }}
+              className="hidden sm:flex items-center gap-2 ml-2 px-3 py-2 min-h-[44px] bg-[#161220] hover:bg-[#221b30] border border-emerald-400/40 text-xs font-bold tracking-wider uppercase text-emerald-200 transition-colors cursor-pointer ff-chamfer-sm"
+            >
+              <GraduationCap className="w-4 h-4 text-emerald-300" />
+              Tutorial
+              {!tutorialDone && <span className="ml-1 bg-emerald-400 px-1.5 py-0.5 text-[0.7rem] font-extrabold text-stone-950">NOVO</span>}
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2 pointer-events-auto">
