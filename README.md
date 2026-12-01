@@ -43,6 +43,10 @@ Teclas remapeáveis em **Ajustes**. No Versus local, o 2º controle é o Jogador
 movem o foco, **A / ✕ / Enter** confirmam, **B / ○ / Esc** voltam e **LB RB / L1 R1 / PgUp PgDn** trocam de aba
 nos Ajustes. Os ícones no rodapé mudam sozinhos para o que você está usando (teclado, Xbox ou PlayStation).
 
+**Progresso salvo:** história, conquistas e desafios ficam no aparelho (com cópia reserva contra corrupção) e,
+para quem entra em **Minha conta**, também na nuvem — os dois se somam, nada se perde. Em **Ajustes → Sistema**
+dá para ver a versão do jogo, exportar/importar o progresso por um código e copiar o relatório de erros.
+
 ## Estrutura do repositório
 
 | Pasta / arquivo | O que é |

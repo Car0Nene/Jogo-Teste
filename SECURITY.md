@@ -26,3 +26,10 @@
 ## Encontrou um problema?
 
 Abra uma *issue* sem detalhes sensíveis ou fale direto com o mantenedor (Carlos).
+
+## Dados guardados no Supabase
+
+- `family_fighter_profiles` e `family_fighter_match_events`: apelido, lutador e resultados das lutas.
+- `family_fighter_saves`: progresso do jogo (JSON até 64 KB) — cada jogador só lê o próprio registro (RLS)
+  e só grava pelo `save_family_fighter_progress`, que usa o usuário do token, nunca um parâmetro.
+- O relatório de erros fica só no aparelho; nada é enviado sem o jogador copiar.

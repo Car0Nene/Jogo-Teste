@@ -49,6 +49,7 @@ import {
 import { BuiltStage, buildStage } from './stageBuilder';
 import { AiWorld, FighterAI, HoldAction } from './ai/FighterAI';
 import { PadReader, connectedPads } from '../input/gamepad';
+import { reportError } from '../services/errorLog';
 import { HitEffects } from './fx/HitEffects';
 import { frameFight } from './camera/fightCamera';
 import { FxEvent, NetFighter, SnapshotBuffer, WorldSnap, packFighter } from './net/worldSync';
@@ -567,8 +568,21 @@ export class GameEngine {
   };
 
   private handleContextLost = (e: Event) => {
+    // impede o navegador de descartar o contexto de vez: o three.js recria tudo quando ele volta
     e.preventDefault();
+    reportError('engine', new Error('contexto WebGL perdido (GPU reiniciou ou memória acabou)'));
+    this.onGraphicsLost?.(true);
   };
+
+  private handleContextRestored = () => {
+    this.onGraphicsLost?.(false);
+  };
+
+  /** gráficos perdidos (true) / recuperados (false) — o App mostra um aviso */
+  public onGraphicsLost: ((lost: boolean) => void) | null = null;
+  /** o laço falhou seguidamente: o App oferece voltar ao menu */
+  public onFatal: ((err: unknown) => void) | null = null;
+  private loopErrors = 0;
 
   private bindEvents() {
     window.addEventListener('resize', this.handleResize);
@@ -580,6 +594,7 @@ export class GameEngine {
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
   }
 
   public applyGraphicsSettings(quality: GraphicsQuality, resolutionScale: ResolutionScale) {
@@ -2400,8 +2415,15 @@ export class GameEngine {
           }
           if (!this.renderSuspended) this.renderer.render(this.scene, this.camera);
           this.governResolution(now);
+          this.loopErrors = 0;
         } catch (err) {
           console.error('[engine] erro no quadro', err);
+          reportError('engine', err, 'quadro do motor');
+          // ~1,5 s falhando sem parar: algo quebrou de vez nesta luta → pausa e avisa o App
+          if (++this.loopErrors === 90) {
+            this.paused = true;
+            this.onFatal?.(err);
+          }
         }
       }
 
@@ -3625,6 +3647,7 @@ export class GameEngine {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
 
     this.clearEntities();
     this.currentStage?.dispose();

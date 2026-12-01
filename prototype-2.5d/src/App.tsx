@@ -38,8 +38,50 @@ import { BootIntro, shouldShowBootIntro } from './components/menu/BootIntro';
 import { InputHints, useInputFamily } from './components/InputHints';
 import { buttonGlyph } from './data/commands';
 import { setFightProbe } from './input/uiNav';
+import { saveStore } from './services/save';
 
 const platformState = () => platform.state;
+
+/** recarrega o jogo direto no menu (sem a abertura) — saída segura quando os gráficos ou o motor caem */
+function reloadToMenu() {
+  try {
+    saveStore.flush();
+    const url = new URL(location.href);
+    url.searchParams.set('nointro', '1');
+    location.replace(url.toString());
+  } catch {
+    location.reload();
+  }
+}
+
+/** Aviso de recuperação: gráficos perdidos (espera voltar) ou motor travado (oferece o menu). */
+function RecoveryOverlay({ kind, since, onMenu }: { kind: 'graphics' | 'fatal'; since: number; onMenu: () => void }) {
+  const [slow, setSlow] = useState(kind === 'fatal');
+  useEffect(() => {
+    if (kind === 'fatal') return;
+    const t = window.setTimeout(() => setSlow(true), Math.max(0, 4000 - (Date.now() - since)));
+    return () => window.clearTimeout(t);
+  }, [kind, since]);
+  return (
+    <div data-ff-layer="8" role="alertdialog" aria-label="Recuperando o jogo" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-6">
+      <div className="w-full max-w-sm border-2 border-amber-400/60 bg-[#100d18] p-6 text-center text-stone-100">
+        <h2 className="font-display text-2xl font-extrabold text-amber-300">
+          {kind === 'fatal' ? 'A luta travou' : 'Recuperando os gráficos…'}
+        </h2>
+        <p className="mt-2 text-sm text-stone-300">
+          {kind === 'fatal'
+            ? 'Algo deu errado nesta luta. Seu progresso está salvo.'
+            : 'O aparelho reiniciou a placa de vídeo. Isso costuma voltar sozinho em instantes.'}
+        </p>
+        {slow && (
+          <button type="button" data-ff-autofocus data-ff-back onClick={onMenu} className="mt-5 min-h-[44px] w-full bg-amber-400 font-bold text-stone-950">
+            Voltar ao menu
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 type AppScreen = 'title' | 'modes' | 'select' | 'stage' | 'vs' | 'fight' | 'extras' | 'story' | 'online' | 'onlineGuest';
 
@@ -76,6 +118,9 @@ export default function App() {
   /** capítulo do Modo História em andamento (null = fora da história) */
   const [storyChapter, setStoryChapter] = useState<number | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
+  /** gráficos perdidos (GPU reiniciou) e falha seguida do motor */
+  const [graphicsLost, setGraphicsLost] = useState<number | null>(null);
+  const [engineFatal, setEngineFatal] = useState(false);
   const pf = usePlatform();
   const inputFamily = useInputFamily();
   // ---------- Online casual ----------
@@ -137,6 +182,8 @@ export default function App() {
     });
     engineRef.current = engine;
     setFightProbe(() => Boolean(engineRef.current?.inFightScreen));
+    engine.onGraphicsLost = (lost) => setGraphicsLost(lost ? Date.now() : null);
+    engine.onFatal = () => setEngineFatal(true);
     // online: o anfitrião aplica no 2P os comandos do convidado; o convidado desenha os retratos do anfitrião
     onlineSession.onWorld = (snap) => engineRef.current?.pushNetWorld(snap);
     onlineSession.onFx = (ev) => engineRef.current?.applyNetFx(ev);
@@ -788,6 +835,17 @@ export default function App() {
         />
       )}
       {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
+      {(graphicsLost !== null || engineFatal) && (
+        <RecoveryOverlay
+          kind={engineFatal ? 'fatal' : 'graphics'}
+          since={graphicsLost ?? Date.now()}
+          onMenu={() => {
+            setEngineFatal(false);
+            setGraphicsLost(null);
+            reloadToMenu();
+          }}
+        />
+      )}
       {bootIntro && <BootIntro onDone={() => setBootIntro(false)} />}
     </div>
   );

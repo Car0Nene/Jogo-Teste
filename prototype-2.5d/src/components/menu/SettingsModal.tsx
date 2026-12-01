@@ -1,9 +1,11 @@
+import { SystemPanel } from './SystemPanel';
 import { InputHints } from '../InputHints';
 import React, { useEffect, useState } from 'react';
 import {
   Gamepad2,
   Keyboard,
   Maximize2,
+  Info,
   Minimize2,
   Monitor,
   RotateCcw,
@@ -33,7 +35,7 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-type TabId = 'audio' | 'display' | 'controls';
+type TabId = 'audio' | 'display' | 'controls' | 'system';
 
 const KEY_LABELS: Array<{ key: keyof Player1KeyBindings; label: string }> = [
   { key: 'left', label: 'Mover Esquerda' },
@@ -115,7 +117,7 @@ export function SettingsModal({
       } else if (e.code === 'PageUp' || e.code === 'PageDown') {
         // LB / RB (L1 / R1) no controle trocam de aba
         e.preventDefault();
-        const order: TabId[] = ['audio', 'display', 'controls'];
+        const order: TabId[] = ['audio', 'display', 'controls', 'system'];
         setTab((cur) => order[(order.indexOf(cur) + (e.code === 'PageDown' ? 1 : order.length - 1)) % order.length]);
         soundEngine.playUi('hover');
       }
@@ -174,6 +176,7 @@ export function SettingsModal({
               { id: 'audio', label: 'Áudio', icon: <Volume2 className="w-4 h-4" /> },
               { id: 'display', label: 'Vídeo & Tela', icon: <Monitor className="w-4 h-4" /> },
               { id: 'controls', label: 'Controles', icon: <Gamepad2 className="w-4 h-4" /> },
+              { id: 'system', label: 'Sistema', icon: <Info className="w-4 h-4" /> },
             ] as const
           ).map((t) => (
             <button
@@ -501,6 +504,7 @@ export function SettingsModal({
               </div>
             </div>
           )}
+          {tab === 'system' && <SystemPanel />}
         </div>
 
         {/* Footer */}

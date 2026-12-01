@@ -236,6 +236,26 @@ class AccountService {
     }
   }
 
+  /** Progresso salvo na nuvem (tabela family_fighter_saves, só o próprio registro pela RLS). */
+  async pullSave(): Promise<{ data: unknown; updatedAt: string } | null> {
+    if (!this.user) return null;
+    const supabase = await this.client();
+    const { data, error } = await supabase
+      .from('family_fighter_saves')
+      .select('data, updated_at')
+      .eq('user_id', this.user.id)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? { data: (data as { data: unknown }).data, updatedAt: (data as { updated_at: string }).updated_at } : null;
+  }
+
+  async pushSave(payload: object): Promise<void> {
+    if (!this.user) return;
+    const supabase = await this.client();
+    const { error } = await supabase.rpc('save_family_fighter_progress', { p_data: payload, p_version: 1 });
+    if (error) throw error;
+  }
+
   async signIn(email: string, password: string) {
     this.update({ status: 'Entrando…' });
     try {

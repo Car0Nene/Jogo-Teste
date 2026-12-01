@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { FIGHTER_LIST, FighterId } from '../../data/fighters';
 import { InputHints } from '../InputHints';
+import { VERSION_LABEL } from '../../version';
 import { STAGE_LIST, STAGES, StageId } from '../../data/stages';
 import { soundEngine } from '../../engine/audio';
 import { GameMode } from '../../engine/GameEngine';
@@ -437,6 +438,7 @@ export function MainMenu({
         <div className="flex items-center gap-2 text-xs text-stone-300">
           <Gamepad2 className="w-4 h-4 text-amber-400 shrink-0" />
           <InputHints items={[['nav', 'Navegar'], ['confirm', 'Confirmar']]} />
+          <span className="ml-2 font-mono-num text-xs text-stone-500" data-testid="menu-version">{VERSION_LABEL}</span>
         </div>
       </footer>
     </div>

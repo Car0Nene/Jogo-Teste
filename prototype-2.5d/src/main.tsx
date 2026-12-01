@@ -13,11 +13,18 @@ import '@fontsource/plus-jakarta-sans/700.css';
 import './index.css';
 import { initInstall } from './platform/install';
 import { installUiNav } from './input/uiNav';
+import { installErrorCapture } from './services/errorLog';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
+installErrorCapture();
 initInstall();
 installUiNav();
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   const workerPath = location.pathname.includes('/prototype-2.5d/') ? '../sw.js' : './sw.js';

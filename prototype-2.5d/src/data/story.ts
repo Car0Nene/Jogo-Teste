@@ -6,6 +6,7 @@
  * SOGRA da Paula). Pedro é pai da Gabi e do Davi e padrasto da Franciely. Carlos é marido da
  * Franciely; Daniel é marido da Tainara, prima da garotada; Gabi namora o Vinícius.
  */
+import { saveStore } from '../services/save';
 import type { FighterId } from './fighters';
 import type { StageId } from './stages';
 
@@ -138,18 +139,15 @@ export const STORY: StoryChapter[] = [
   },
 ];
 
-const PROGRESS_KEY = 'ff-story-progress';
+// progresso no salvo versionado (services/save.ts), com cópia reserva e nuvem para quem tem conta
 export function loadStoryProgress(): number {
-  try {
-    return Math.max(0, Math.min(STORY.length - 1, Number(localStorage.getItem(PROGRESS_KEY) || 0)));
-  } catch {
-    return 0;
-  }
+  const ch = Math.max(0, Math.min(STORY.length - 1, saveStore.data.story.chapter));
+  // história concluída (chegou ao epílogo): começa de novo do capítulo 1
+  return ch >= STORY.length - 1 ? 0 : ch;
 }
 export function saveStoryProgress(chapter: number) {
-  try {
-    localStorage.setItem(PROGRESS_KEY, String(chapter));
-  } catch {
-    /* modo privado */
-  }
+  saveStore.update((d) => {
+    d.story.chapter = Math.max(0, Math.min(STORY.length - 1, chapter));
+    if (chapter >= STORY.length - 1) d.story.completed = true;
+  });
 }
