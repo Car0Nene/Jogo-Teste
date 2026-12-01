@@ -9,6 +9,8 @@ test('online casual: host and guest connect, fight, rematch and return to room',
   test.skip(testInfo.project.name !== 'desktop-chromium');
   test.setTimeout(240_000);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  // este teste cobre o modo clássico (anfitrião roda e manda a imagem); o rollback tem teste próprio
+  await context.addInitScript(() => localStorage.setItem('ff-netcode', 'classic'));
   const host = await context.newPage();
   const guest = await context.newPage();
   const errors = [];

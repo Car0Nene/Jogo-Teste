@@ -58,13 +58,15 @@ export interface MatchContext {
   story: boolean;
   /** convidado online não recebe eventos do motor (só a imagem): registra pelo App */
   onlineRole: 'host' | 'guest' | null;
+  /** qual lutador é deste aparelho (0 = 1P; no online com rollback o convidado é o 2P) */
+  local: 0 | 1;
 }
 
-let ctx: MatchContext = { mode: 'cpu', arcade: false, story: false, onlineRole: null };
+let ctx: MatchContext = { mode: 'cpu', arcade: false, story: false, onlineRole: null, local: 0 };
 let tauntsThisSession = 0;
 
 export function setMatchContext(next: Partial<MatchContext>) {
-  ctx = { ...ctx, ...next };
+  ctx = { ...ctx, local: 0, ...next };
 }
 
 function countsStats(): boolean {
@@ -96,7 +98,7 @@ function checkTrials(fighter: FighterId, chain: string[]) {
 export function handleGameEvent(ev: GameEvent) {
   switch (ev.type) {
     case 'hit':
-      if (ev.attacker !== 0 || ev.blocked) return;
+      if (ev.attacker !== ctx.local || ev.blocked) return;
       if (ev.counter) unlock('contra');
       if (ev.combo >= 5) unlock('combo5');
       if (ev.combo > saveStore.data.stats.bestCombo) {
@@ -108,7 +110,7 @@ export function handleGameEvent(ev: GameEvent) {
       if (ctx.mode === 'training') checkTrials(ev.fighter, ev.chain);
       return;
     case 'special':
-      if (ev.who !== 0) return;
+      if (ev.who !== ctx.local) return;
       saveStore.update((d) => {
         if (ev.sub) d.stats.specials++;
         else d.stats.supers++;
@@ -116,25 +118,25 @@ export function handleGameEvent(ev: GameEvent) {
       if (saveStore.data.stats.specials + saveStore.data.stats.supers >= 10) unlock('especial10');
       return;
     case 'pray':
-      if (ev.who !== 0) return;
+      if (ev.who !== ctx.local) return;
       saveStore.update((d) => {
         d.stats.prayers++;
       });
       unlock('oracao');
       return;
     case 'taunt':
-      if (ev.who !== 0) return;
+      if (ev.who !== ctx.local) return;
       tauntsThisSession++;
       if (tauntsThisSession >= 10) unlock('provocador');
       return;
     case 'grabTech':
-      if (ev.who === 0) unlock('escapou');
+      if (ev.who === ctx.local) unlock('escapou');
       return;
     case 'humiliation':
-      if (ev.winner === 0 && ctx.mode !== 'training') unlock('humilhacao');
+      if (ev.winner === ctx.local && ctx.mode !== 'training') unlock('humilhacao');
       return;
     case 'round':
-      if (ev.winner === 0 && ev.perfect && ctx.mode !== 'training') {
+      if (ev.winner === ctx.local && ev.perfect && ctx.mode !== 'training') {
         saveStore.update((d) => {
           d.stats.perfects++;
         });
@@ -143,7 +145,7 @@ export function handleGameEvent(ev: GameEvent) {
       return;
     case 'match':
       if (!countsStats()) return;
-      recordResult(ev.p1, ev.winner === 0, ctx.mode === 'online');
+      recordResult(ctx.local === 1 ? ev.p2 : ev.p1, ev.winner === ctx.local, ctx.mode === 'online');
       return;
   }
 }

@@ -53,6 +53,29 @@ import { reportError } from '../services/errorLog';
 import { HitEffects } from './fx/HitEffects';
 import { frameFight } from './camera/fightCamera';
 import { FxEvent, NetFighter, SnapshotBuffer, WorldSnap, packFighter } from './net/worldSync';
+import { EMPTY_INPUT, HOLD_BITS, PRESS_BITS, RollbackSession, stableHash, type HoldName, type InputFrame, type PressName, type RollbackMsg } from './net/rollback';
+
+/** Som desligado durante a re-simulação do rollback (o quadro refeito não toca de novo). */
+const MUTED_SOUND = new Proxy({} as typeof soundEngine, { get: () => () => false });
+
+/** Campos da simulação (fora os lutadores e entidades) que entram no estado salvo do rollback. */
+const SIM_KEYS = [
+  'matchPhase', 'phaseTimer', 'roundNumber', 'roundTimer', 'lastCountdownSec', 'bannerText', 'winnerIndex',
+  'finishTimer', 'finishWinner', 'finishGagUsed', 'introIndex', 'introLineTimer', 'hitstopTimer', 'superTimer',
+  'superDuration', 'superFocusX', 'slowmoTimer', 'superCutin', 'superCutinTimer', 'superKey', 'worldTime',
+  'netIdSeq', 'perfectRounds', 'rngState', 'flashKey',
+] as const;
+/** Campos que só mudam a fala/legenda (escolhas aleatórias de voz): fora da soma de verificação. */
+const COSMETIC_FIGHTER_KEYS = new Set(['bark', 'barkTimer', 'barkVoicedAt', 'lastFunKey']);
+
+export interface SimState {
+  s: Record<string, unknown>;
+  f: Record<string, unknown>[];
+  pr: Record<string, unknown>[];
+  cm: Record<string, unknown>[];
+}
+
+const copy = <T,>(v: T): T => (v === null || typeof v !== 'object' ? v : structuredClone(v));
 import {
   BASE_SPRITE_SCALE,
   BoxFighter,
@@ -595,9 +618,183 @@ export class GameEngine {
 
   /** acontecimentos da luta (progressão, tutorial, desafios) */
   public onGameEvent: ((ev: GameEvent) => void) | null = null;
+
+  // ------------------------------------------------ rollback (online)
+  /** gerador aleatório determinístico da simulação (igual nos dois aparelhos) */
+  private rngState = 0x2545f491;
+  /** re-simulando quadros do rollback: sem som, sem efeitos visuais, sem HUD */
+  private resim = false;
+  private rb: RollbackSession<SimState> | null = null;
+  private rbInputs: [InputFrame, InputFrame] | null = null;
+  private rbApplying = false;
+  private rbPending = 0;
+
+  private get snd(): typeof soundEngine {
+    return this.resim ? MUTED_SOUND : soundEngine;
+  }
+
+  /** número aleatório da simulação (determinístico, mulberry32) */
+  private rng(): number {
+    let t = (this.rngState = (this.rngState + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  public get rollbackStats() {
+    return this.rb?.stats ?? null;
+  }
+
+  public get rollbackActive(): boolean {
+    return this.rb !== null;
+  }
+
+  /** Começa uma luta online com rollback: os dois aparelhos chamam com a mesma semente. */
+  public startRollbackMatch(p1: FighterId, p2: FighterId, stage: StageId, localIndex: 0 | 1, seed: number, send: (m: RollbackMsg, reliable?: boolean) => void) {
+    this.rb = null;
+    this.rbInputs = null;
+    this.rbPending = 0;
+    this.startMatch(p1, p2, stage, 'online', 'normal');
+    this.rngState = seed >>> 0 || 1;
+    // relógio da luta começa do zero nos dois aparelhos (o tempo de menu de cada um é diferente)
+    this.worldTime = 0;
+    // a apresentação tem falas sorteadas e duração variável: no online com rollback começa direto
+    this.skipIntro();
+    this.lastTimestamp = performance.now();
+    this.simAccum = 0;
+    this.rb = new RollbackSession<SimState>(
+      localIndex,
+      {
+        save: () => this.captureSim(),
+        load: (st) => this.restoreSim(st),
+        step: (inputs, resimulating) => this.rbStep(inputs, resimulating),
+        checksum: (st) => this.simChecksum(st),
+        send,
+      },
+      localIndex === 0
+    );
+  }
+
+  public stopRollback() {
+    this.rb = null;
+    this.rbInputs = null;
+    this.rbPending = 0;
+    this.resim = false;
+  }
+
+  public rollbackDebugSnap(f: number): SimState | undefined {
+    return this.rb?.debugSnap(f);
+  }
+
+  public rollbackReceive(m: RollbackMsg) {
+    this.rb?.receive(m);
+  }
+
+  /** comandos deste aparelho (sempre os controles do "1P" local) neste quadro */
+  private sampleLocalInput(): InputFrame {
+    let h = 0;
+    for (const name of Object.keys(HOLD_BITS) as HoldName[]) if (this.isHeldLive(0, name)) h |= HOLD_BITS[name];
+    const p = this.rbPending;
+    this.rbPending = 0;
+    return h || p ? { h, p } : EMPTY_INPUT;
+  }
+
+  /** um quadro do rollback: aplica os botões apertados e avança 1/60 s */
+  private rbStep(inputs: [InputFrame, InputFrame], resimulating: boolean) {
+    this.resim = resimulating;
+    try {
+      this.rbInputs = inputs;
+      if (this.fighters && this.matchPhase === 'fighting') {
+        this.rbApplying = true;
+        for (const i of [0, 1] as const) {
+          const p = inputs[i].p;
+          if (!p) continue;
+          for (const name of Object.keys(PRESS_BITS) as PressName[]) {
+            if (p & PRESS_BITS[name]) this.pressAction(this.fighters[i], name);
+          }
+        }
+        this.rbApplying = false;
+      }
+      this.step(1 / 60);
+    } finally {
+      this.rbApplying = false;
+      this.resim = false;
+    }
+  }
+
+  /** Estado completo da simulação (para voltar no tempo). */
+  public captureSim(): SimState {
+    const s: Record<string, unknown> = {};
+    const self = this as unknown as Record<string, unknown>;
+    for (const k of SIM_KEYS) s[k] = copy(self[k]);
+    const f = (this.fighters ?? []).map((fr) => {
+      const { rig: _rig, ...rest } = fr;
+      return copy(rest) as unknown as Record<string, unknown>;
+    });
+    const pr = this.projectiles.map((p) => {
+      const { mesh: _m, ...rest } = p;
+      return { ...rest } as Record<string, unknown>;
+    });
+    const cm = this.cameos.map((c) => {
+      const { mesh: _m, ...rest } = c;
+      return { ...rest } as Record<string, unknown>;
+    });
+    return { s, f, pr, cm };
+  }
+
+  public restoreSim(st: SimState) {
+    const self = this as unknown as Record<string, unknown>;
+    for (const k of SIM_KEYS) self[k] = copy(st.s[k]);
+    if (this.fighters) {
+      this.fighters.forEach((fr, i) => {
+        const data = copy(st.f[i]);
+        const target = fr as unknown as Record<string, unknown>;
+        for (const key of Object.keys(target)) if (key !== 'rig' && !(key in data)) delete target[key];
+        Object.assign(target, data);
+      });
+    }
+    // projéteis: reaproveita o desenho de quem continua; cria/remove o resto
+    const curP = new Map(this.projectiles.map((p) => [p.netId, p]));
+    const nextP: ActiveProjectile[] = [];
+    for (const d of st.pr) {
+      const old = curP.get(d.netId as number);
+      let mesh = old?.mesh;
+      if (old) curP.delete(d.netId as number);
+      else {
+        mesh = buildProjectileMesh(d.kind as ProjectileKind);
+        setProjectileFacing(mesh, d.facing as 1 | -1);
+        mesh.position.set(d.x as number, d.y as number, 0.08);
+        this.scene.add(mesh);
+      }
+      nextP.push({ ...(d as unknown as ActiveProjectile), mesh: mesh! });
+    }
+    for (const gone of curP.values()) this.removeFx(gone.mesh);
+    this.projectiles = nextP;
+    const curC = new Map(this.cameos.map((c) => [c.netId, c]));
+    const nextC: ActiveCameo[] = [];
+    for (const d of st.cm) {
+      const old = curC.get(d.netId as number);
+      let mesh = old?.mesh;
+      if (old) curC.delete(d.netId as number);
+      else {
+        mesh = buildCameoMesh(d.kind as 'dog' | 'dada' | 'kid', this.shadowTex);
+        this.scene.add(mesh);
+      }
+      nextC.push({ ...(d as unknown as ActiveCameo), mesh: mesh! });
+    }
+    for (const gone of curC.values()) this.removeFx(gone.mesh);
+    this.cameos = nextC;
+  }
+
+  /** Soma de verificação do estado (sem as escolhas de fala, que são sorteadas em cada aparelho). */
+  public simChecksum(st: SimState): number {
+    const f = st.f.map((fr) => Object.fromEntries(Object.entries(fr).filter(([k]) => !COSMETIC_FIGHTER_KEYS.has(k))));
+    const { flashKey: _fk, bannerText: _bt, ...s } = st.s;
+    return stableHash({ s, f, pr: st.pr, cm: st.cm });
+  }
   private perfectRounds = 0;
   private emitGame(ev: GameEvent) {
-    if (this.mirror) return;
+    if (this.mirror || this.resim) return;
     try {
       this.onGameEvent?.(ev);
     } catch (err) {
@@ -672,17 +869,17 @@ export class GameEngine {
     this.updateProjection();
     this.paused = false;
     this.clearEntities();
-    soundEngine.stopAllVoices();
+    this.snd.stopAllVoices();
     if (this.currentStage) {
       this.currentStage.backdrop.position.x = 0;
     }
     if (mode === 'title') {
       this.showcaseOrbit = false;
       this.resetFighterPositions();
-      soundEngine.startMusic('theme', 1);
+      this.snd.startMusic('theme', 1);
     } else if (mode === 'select') {
       this.resetFighterPositions();
-      soundEngine.startMusic('theme', 1);
+      this.snd.startMusic('theme', 1);
     }
   }
 
@@ -708,7 +905,7 @@ export class GameEngine {
 
   public setPaused(paused: boolean) {
     this.paused = paused;
-    soundEngine.pauseMusic(paused);
+    this.snd.pauseMusic(paused);
     if (paused) this.handleBlur();
   }
 
@@ -745,7 +942,7 @@ export class GameEngine {
       key = genderedKey(who, key, foe, (k) => hasClip(who, k));
       if (!fitsAudience(who, key, foe)) return false;
     }
-    if (!soundEngine.playClip(who, key, throttleMs)) return false;
+    if (!this.snd.playClip(who, key, throttleMs)) return false;
     const text = caption ? clipText(who, key) : null;
     if (text) {
       const SPEAKER: Record<string, string> = { franciely: 'Franciely', dada: 'Dadá', cao: 'Doguinho', narrator: '' };
@@ -772,7 +969,7 @@ export class GameEngine {
     const f = speakerSlot === 'p1' ? this.fighters[0] : this.fighters[1];
     const current = this.introQueue[this.introIndex];
     if (current?.clip) {
-      soundEngine.playClip(current.clip.who, current.clip.key, 0);
+      this.snd.playClip(current.clip.who, current.clip.key, 0);
       return;
     }
     if (this.fighters.some((fighter) => fighter.id === 'davi') && f.id !== 'davi') return;
@@ -793,7 +990,7 @@ export class GameEngine {
     const fitting = (introClips[f.id] ?? []).filter((k) => this.fits(f, k));
     const list = fitting.length ? fitting : [castKey('intro')];
     const key = list[Math.floor(Math.random() * list.length)];
-    if (soundEngine.playClip(f.id, key, 1200)) {
+    if (this.snd.playClip(f.id, key, 1200)) {
       const text = clipText(f.id, key);
       const line = this.introQueue[this.introIndex];
       if (text && line && line.speaker === speakerSlot) {
@@ -820,12 +1017,12 @@ export class GameEngine {
     this.loadStage(stageId);
     this.spawnFighters(p1, p2);
     this.clearEntities();
-    soundEngine.stopAllVoices();
-    soundEngine.preloadFighterVoices([p1, p2, 'narrator']);
-    void soundEngine.preloadSfx();
+    this.snd.stopAllVoices();
+    this.snd.preloadFighterVoices([p1, p2, 'narrator']);
+    void this.snd.preloadSfx();
     this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3']);
     this.warmupFighterTextures();
-    soundEngine.startMusic(STAGE_MUSIC[stageId] ?? 'theme', 0.58);
+    this.snd.startMusic(STAGE_MUSIC[stageId] ?? 'theme', 0.58);
     this.screenMode = 'fight';
     this.updateProjection();
     this.paused = false;
@@ -870,7 +1067,7 @@ export class GameEngine {
   public skipIntro() {
     if (this.mirror) return;
     if (this.screenMode === 'fight' && this.matchPhase === 'intro') {
-      soundEngine.stopAllVoices();
+      this.snd.stopAllVoices();
       this.introQueue = [];
       this.beginRound(true);
     }
@@ -923,6 +1120,11 @@ export class GameEngine {
    * guarda o botão por até 0,15 s para sair no primeiro quadro livre.
    */
   private pressAction(f: FighterRuntime, action: PressAction) {
+    // online com rollback: o botão vira comando do próximo quadro (vale nos dois aparelhos ao mesmo tempo)
+    if (this.rb && !this.rbApplying) {
+      this.rbPending |= PRESS_BITS[action];
+      return;
+    }
     if (this.mirror) return;
     if (action === 'special' && this.isHeld(f.index, 'down')) action = 'subSpecial';
     if (f.index === 0) this.logInput(f, action);
@@ -982,6 +1184,9 @@ export class GameEngine {
   }
 
   private spawnFighters(p1: FighterId, p2: FighterId) {
+    // quem está em cena (setFighters não recria os mesmos lutadores no meio da luta)
+    this.p1Id = p1;
+    this.p2Id = p2;
     if (this.fighters) {
       for (const f of this.fighters) {
         this.scene.remove(f.rig.root);
@@ -1149,8 +1354,8 @@ export class GameEngine {
       this.matchPhase = 'banner';
       this.bannerText = this.roundNumber >= 3 ? 'FINAL ROUND!' : `ROUND ${this.roundNumber}`;
       this.phaseTimer = 1.45;
-      soundEngine.playRoundBell();
-      soundEngine.playAnnouncer(
+      this.snd.playRoundBell();
+      this.snd.playAnnouncer(
         this.roundNumber >= 3 ? 'final_round' : (`round_${this.roundNumber}` as 'round_1' | 'round_2')
       );
     } else {
@@ -1180,6 +1385,13 @@ export class GameEngine {
   }
 
   private isHeld(playerIndex: 0 | 1, action: 'left' | 'right' | 'up' | 'down' | 'guard' | 'assist'): boolean {
+    // online com rollback: o que vale é o comando registrado para este quadro
+    if (this.rbInputs) return (this.rbInputs[playerIndex].h & HOLD_BITS[action]) !== 0;
+    return this.isHeldLive(playerIndex, action);
+  }
+
+  /** Controles ao vivo (teclado, controle, toque) — sem o rollback. */
+  private isHeldLive(playerIndex: 0 | 1, action: 'left' | 'right' | 'up' | 'down' | 'guard' | 'assist'): boolean {
     if (playerIndex === 1 && this.gameMode === 'training' && this.trainingOpts.dummy !== 'cpu') {
       const d = this.trainingOpts.dummy;
       if (action === 'down') return d === 'crouch';
@@ -1347,7 +1559,7 @@ export class GameEngine {
     this.spawnSparks(f.x, f.y + 2.2, BLESS_HEX, 18);
     this.spawnSparks(f.x, f.y + 1.2, 0xffffff, 10);
     this.spawnPop(isFeminino(f.id) ? 'ABENÇOADA!' : 'ABENÇOADO!', f.x, f.y + 2.4, '#fde68a');
-    soundEngine.playBless();
+    this.snd.playBless();
     setTimeout(() => {
       if (!this.disposed && this.fighters) this.speak(f, f.id, igKey(Math.random() < 0.5 ? 'aleluia' : 'gloria'), 0);
     }, 450);
@@ -1355,6 +1567,7 @@ export class GameEngine {
 
   /** Pomba da paz: desce do céu até o ombro de quem orou e depois sobe de volta. */
   private spawnDove(ownerIndex: 0 | 1, x: number, y: number) {
+    if (this.resim) return;
     this.netHost?.fx({ k: 'dove', i: ownerIndex, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
     if (!this.doveTex) {
       this.doveTex = new THREE.TextureLoader().load(assetUrl('/assets/sprites/pomba.webp'));
@@ -1448,7 +1661,7 @@ export class GameEngine {
     const spec = FIGHTERS[f.id];
     f.vy = spec.jumpVel;
     f.vx = (this.isHeld(f.index, 'right') ? 1 : this.isHeld(f.index, 'left') ? -1 : 0) * spec.walkSpeed * 0.92;
-    soundEngine.playJump();
+    this.snd.playJump();
   }
 
   private tryAttack(f: FighterRuntime, btn: 'light' | 'heavy') {
@@ -1524,12 +1737,12 @@ export class GameEngine {
     if (move.lunge) {
       f.vx = f.facing * move.lunge;
     }
-    soundEngine.playSwing(Boolean(move.heavy));
+    this.snd.playSwing(Boolean(move.heavy));
     if (move.finisher) this.beginFinisher(f, move);
     else if (move.damage > 0 || move.grab) {
       // grito de esforço com a voz do personagem (nem todo golpe leve grita)
       const chance = move.grab ? 1 : move.id === 'light' ? 0.4 : move.id === 'medium' ? 0.65 : 0.9;
-      soundEngine.playEffort(f.id, 'atk', chance);
+      this.snd.playEffort(f.id, 'atk', chance);
     }
   }
 
@@ -1548,10 +1761,10 @@ export class GameEngine {
     // CPU (ou boneco do treino em modo CPU) tenta escapar conforme a dificuldade
     if (def.index === 1 && this.isP2Cpu()) {
       const p = this.difficulty === 'hard' ? 0.6 : this.difficulty === 'easy' ? 0.12 : 0.35;
-      if (Math.random() < p) def.grabEscapeAt = 0.06 + Math.random() * (GRAB_TECH_WINDOW - 0.1);
+      if (this.rng() < p) def.grabEscapeAt = 0.06 + this.rng() * (GRAB_TECH_WINDOW - 0.1);
     }
     this.spawnPop('AGARRÃO!', def.x, def.y + 2.0, '#fbbf24');
-    soundEngine.playHit(false, true);
+    this.snd.playHit(false, true);
   }
 
   private escapeGrab(def: FighterRuntime) {
@@ -1567,7 +1780,7 @@ export class GameEngine {
     att.vx = -att.facing * 6;
     if (att.activeMove) att.moveElapsed = att.activeMove.startup + att.activeMove.active;
     this.spawnPop('ESCAPOU!', (att.x + def.x) / 2, def.y + 2.0, '#93c5fd');
-    soundEngine.playHit(false, true);
+    this.snd.playHit(false, true);
     if (def.index === 0 && this.gameMode === 'training') this.trainingStats.done.add('grabTech');
     this.emitGame({ type: 'grabTech', who: def.index });
   }
@@ -1596,10 +1809,10 @@ export class GameEngine {
     this.phaseTimer = humiliation ? 3.0 : 2.0;
     this.shakeTimer = 0.25;
     this.shakeAmp = 0.18;
-    soundEngine.playHit(true, false);
+    this.snd.playHit(true, false);
     if (humiliation) {
       this.bannerText = 'HUMILHAÇÃO!';
-      soundEngine.playClip('narrator', 'humilhacao', 0);
+      this.snd.playClip('narrator', 'humilhacao', 0);
       this.spawnSparks(loser.x, loser.y + 1.6, 0xfde047, 14);
     } else {
       this.bannerText = 'K.O.!';
@@ -1651,7 +1864,7 @@ export class GameEngine {
       case 'arroz':
         this.spawnSparks(f.x + f.facing * 0.8, handY, 0x292524, 10);
         for (let i = 0; i < 10; i++) {
-          this.spawnProjectile('rice', f, 8 + Math.random() * 4.5, 0.8 + Math.random() * 3.8, 8, false, 0.2, 9, undefined, handY - 0.1 + Math.random() * 0.3, t0 + i * 0.03);
+          this.spawnProjectile('rice', f, 8 + this.rng() * 4.5, 0.8 + this.rng() * 3.8, 8, false, 0.2, 9, undefined, handY - 0.1 + this.rng() * 0.3, t0 + i * 0.03);
         }
         break;
       case 'controle':
@@ -1673,7 +1886,7 @@ export class GameEngine {
     const pop = pops[kind];
     if (!pop) return;
     this.spawnPop(pop[0], x, Math.min(y + 0.5, 1.9), pop[1]);
-    if (kind === 'pan' || kind === 'chinelo') soundEngine.playBoing();
+    if (kind === 'pan' || kind === 'chinelo') this.snd.playBoing();
     if (kind === 'pan' || kind === 'controller') {
       // fica tonto: estrelinhas e um tempinho a mais parado
       this.spawnSparks(target.x, target.y + 2.0, 0xfde047, 12);
@@ -1682,6 +1895,7 @@ export class GameEngine {
   }
 
   private spawnPop(text: string, x: number, y: number, color: string) {
+    if (this.resim) return;
     this.netHost?.fx({ k: 'pop', tx: text, x, y, c: color });
     // uma onomatopeia por vez: a nova substitui a anterior (tela limpa)
     for (const t of this.popTexts) this.scene.remove(t.sprite);
@@ -1820,13 +2034,13 @@ export class GameEngine {
       f.specialTag = { id: isSub ? 'subSpecial' : 'special', until: this.worldTime + 2.5 };
       this.beginSuperCutin(f, !isSub);
       if (isSub) {
-        soundEngine.playDaviSpecial('purple');
+        this.snd.playDaviSpecial('purple');
         this.activateTransform(f, 'daviPurple', 10);
         this.setBark(f, 'subSpecial');
         this.speak(f, 'davi', 'preguica', 2500);
       } else {
         const finisher = f.form === 'daviPurple';
-        soundEngine.playDaviSpecial(finisher ? 'final' : 'hearts');
+        this.snd.playDaviSpecial(finisher ? 'final' : 'hearts');
         if (!finisher) {
           f.form = 'daviPurple';
           f.formTimer = 8;
@@ -1864,7 +2078,7 @@ export class GameEngine {
     if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add(actualSub ? 'subSpecial' : 'special');
     this.emitGame({ type: 'special', who: f.index, fighter: f.id, sub: actualSub });
     f.specialTag = { id: actualSub ? 'subSpecial' : 'special', until: this.worldTime + 2.5 };
-    soundEngine.playSpecial();
+    this.snd.playSpecial();
     this.beginSuperCutin(f, !actualSub);
     let moveAnim: string | undefined;
 
@@ -1886,7 +2100,7 @@ export class GameEngine {
         f.nextCarlosForm = next === 'gordao' ? 'crente' : 'gordao';
         this.activateTransform(f, next, 10);
         if (next === 'crente') {
-          soundEngine.playBless();
+          this.snd.playBless();
           // fala própria do Modo Fé (se o arquivo existir); nunca a fala do Gordão
           if (!this.speak(f, 'carlos', 'fe')) {
             f.bark = 'Modo Fé ativado!';
@@ -2038,7 +2252,7 @@ export class GameEngine {
     f.stateTimer = 0;
     f.activeMove = null;
     f.activeMoveAnim = undefined;
-    soundEngine.playTransform();
+    this.snd.playTransform();
     this.spawnSparks(f.x, f.y + 1.1, FORMS[form].auraHex, 16);
     this.funSay(f, 'transform', undefined, 2600);
   }
@@ -2121,6 +2335,7 @@ export class GameEngine {
   }
 
   private spawnBurst(x: number, y: number) {
+    if (this.resim) return;
     this.netHost?.fx({ k: 'burst', x, y });
     this.fx.spawnBurst(x, y);
   }
@@ -2187,6 +2402,7 @@ export class GameEngine {
   }
 
   private spawnSparks(x: number, y: number, colorHex: number, count = 10, hearts = false) {
+    if (this.resim) return;
     this.netHost?.fx({ k: 'sparks', x, y, c: colorHex, n: count, h: hearts });
     this.fx.spawnSparks(x, y, colorHex, count, hearts);
   }
@@ -2434,7 +2650,17 @@ export class GameEngine {
       if (this.simAccum + 0.003 >= frameStep) {
         // um quadro com erro não pode congelar a luta inteira: registra e segue para o próximo
         try {
-          if (menuCap) {
+          if (this.rb && this.screenMode === 'fight') {
+            // online com rollback: um quadro por vez, sempre 1/60 s (igual nos dois aparelhos)
+            let steps = 0;
+            while (this.simAccum + 0.003 >= STEP && steps < 5) {
+              this.rb.tick(this.sampleLocalInput());
+              this.simAccum -= STEP;
+              steps++;
+            }
+            if (steps >= 5) this.simAccum = 0;
+            this.simAccum = Math.max(-0.004, this.simAccum);
+          } else if (menuCap) {
             this.step(Math.min(this.simAccum, 0.1));
             this.simAccum = 0;
           } else {
@@ -2611,7 +2837,7 @@ export class GameEngine {
       this.worldTime += dt;
       this.currentStage?.update(this.worldTime, dt);
     }
-    this.pollGamepadInput();
+    if (!this.resim) this.pollGamepadInput();
 
     if (this.screenMode === 'title') {
       this.updateTitleScene(dt);
@@ -2702,8 +2928,8 @@ export class GameEngine {
         this.matchPhase = 'fighting';
         this.bannerText = 'LUTE!';
         this.phaseTimer = 0.65;
-        soundEngine.playFightBell();
-        soundEngine.playAnnouncer('fight');
+        this.snd.playFightBell();
+        this.snd.playAnnouncer('fight');
         this.emitHud();
       }
     } else if (this.matchPhase === 'fighting') {
@@ -2722,7 +2948,7 @@ export class GameEngine {
         if (sec !== this.lastCountdownSec) {
           this.lastCountdownSec = sec;
           if (sec === 10 || (sec <= 5 && sec >= 1)) {
-            soundEngine.playCountdown();
+            this.snd.playCountdown();
           }
           if (sec === 10 && this.fighters) {
             const who = this.fighters.find((x) => FUN_LINES[x.id]?.lines.timeLow);
@@ -2984,7 +3210,7 @@ export class GameEngine {
       if (m.finisher === 'selfie' && !f.bundadaFxDone && f.moveElapsed >= activeStart) {
         // flash da selfie: cega quem estiver na frente (até uns 6,5 m) e deixa tonto
         f.bundadaFxDone = true;
-        soundEngine.playShutter();
+        this.snd.playShutter();
         this.flashKey++;
         this.emitHud();
         const d = (opp.x - f.x) * f.facing;
@@ -3007,7 +3233,7 @@ export class GameEngine {
         this.spawnSparks(bx, f.y + 0.5, 0xffffff, 10);
         this.shakeTimer = 0.28;
         this.shakeAmp = 0.3;
-        soundEngine.playSwing(true);
+        this.snd.playSwing(true);
         this.spawnPop('BUNDADA!', bx, f.y + 1.75, '#f472b6');
       }
 
@@ -3161,27 +3387,27 @@ export class GameEngine {
     if (isBlocking) {
       def.state = 'blockstun';
       def.stateTimer = 0;
-      soundEngine.playHit(heavy, true);
+      this.snd.playHit(heavy, true);
       this.spawnSparks(def.x - att.facing * 0.25, def.y + 1.15, 0x93c5fd, 4);
     } else {
       def.rig.hitFlashTimer = 0.11;
       att.comboCount++;
       att.comboResetTimer = 1.4;
       if (att.comboCount === 3) {
-        soundEngine.playAnnouncer('combo');
+        this.snd.playAnnouncer('combo');
       }
       def.state = knockdown || def.hp <= 0 ? 'knockdown' : 'hitstun';
       def.stateTimer = 0;
       def.activeMove = null;
       def.activeMoveAnim = undefined;
-      soundEngine.playHit(heavy, false);
+      this.snd.playHit(heavy, false);
       if (counter) {
         this.spawnPop('CONTRA-ATAQUE!', def.x, def.y + 2.15, '#f97316');
         att.meter = Math.min(100, att.meter + 5);
         if (this.gameMode === 'training' && att.index === 0) this.trainingStats.done.add('counter');
       }
       // dor com a voz de quem apanhou (no nocaute final quem fala é a fala de derrota)
-      if (def.hp > 0) soundEngine.playEffort(def.id, def.state === 'knockdown' ? 'ko' : 'hurt', def.state === 'knockdown' ? 1 : 0.8);
+      if (def.hp > 0) this.snd.playEffort(def.id, def.state === 'knockdown' ? 'ko' : 'hurt', def.state === 'knockdown' ? 1 : 0.8);
       this.hitstopTimer = Math.max(this.hitstopTimer, hitstop + (counter ? 0.04 : 0));
       // tremor só em golpe forte/derrubada; golpe leve fica limpo (o flash branco já marca o acerto)
       if (heavy || knockdown) {
@@ -3353,7 +3579,7 @@ export class GameEngine {
         }
         setProjectileFacing(p.mesh, owner.facing);
         p.mesh.visible = true;
-        soundEngine.playSwing(p.kind === 'pan');
+        this.snd.playSwing(p.kind === 'pan');
       }
       p.life -= dt;
       p.vy -= p.gravity * dt;
@@ -3462,9 +3688,9 @@ export class GameEngine {
         c.hitAt = c.age;
         if (c.kind === 'dada') {
           target.slipTimer = 2.0;
-          soundEngine.playSplash();
+          this.snd.playSplash();
         } else if (c.kind === 'dog') {
-          soundEngine.playBite();
+          this.snd.playBite();
         }
         this.spawnBurst(c.x, 0.9);
         this.applyHit(owner, target, c.damage, 3.8, 0.075, true, c.kind === 'kid');
@@ -3498,8 +3724,8 @@ export class GameEngine {
       this.projectiles = [];
       this.bannerText = 'TERMINA ELE!';
       this.phaseTimer = 0;
-      soundEngine.playKO();
-      soundEngine.playClip('narrator', 'termina', 0);
+      this.snd.playKO();
+      this.snd.playClip('narrator', 'termina', 0);
       if (!this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
       this.slowmoTimer = 0.5;
       this.emitHud();
@@ -3515,11 +3741,11 @@ export class GameEngine {
     if (winner.id === 'davi') winner.bark = 'Vamos jogar videogame.';
     loser.state = 'knockdown';
     loser.stateTimer = 0;
-    soundEngine.playKO();
+    this.snd.playKO();
     if (!this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
     if (FUN_LINES[winner.id]?.winVs?.[loser.id]) this.funSay(winner, 'win', loser, 1900);
     setTimeout(() => {
-      if (!this.disposed) soundEngine.playClip('narrator', 'victory');
+      if (!this.disposed) this.snd.playClip('narrator', 'victory');
     }, 1100);
     this.shakeTimer = 0.35;
     this.shakeAmp = 0.3;
@@ -3541,8 +3767,8 @@ export class GameEngine {
     this.setBark(winner, 'win');
     if (winner.id === 'davi') winner.bark = 'Vamos jogar videogame.';
     loser.state = 'idle';
-    soundEngine.playAnnouncer('time');
-    soundEngine.playVictory();
+    this.snd.playAnnouncer('time');
+    this.snd.playVictory();
     this.emitHud();
   }
 
@@ -3555,8 +3781,8 @@ export class GameEngine {
       const winId = this.fighters[this.winnerIndex].id;
       this.bannerText = `${FIGHTERS[winId].name} VENCEU!`;
       this.emitGame({ type: 'match', winner: this.winnerIndex, p1: f1.id, p2: f2.id, mode: this.gameMode, difficulty: this.difficulty, perfectRounds: this.perfectRounds });
-      soundEngine.playVictory();
-      soundEngine.playAnnouncer(this.winnerIndex === 0 ? 'you_win' : 'you_lose');
+      this.snd.playVictory();
+      this.snd.playAnnouncer(this.winnerIndex === 0 ? 'you_win' : 'you_lose');
       const winClips: Partial<Record<FighterId, string>> = {
         juraci: 'cozinha',
         carlos: 'pizzaAmor',
@@ -3582,7 +3808,7 @@ export class GameEngine {
           if (!this.disposed && this.fighters) this.speak(this.fighters.find((x) => x.id === winId) ?? this.fighters[0], winId, wk, 0);
         }, 700);
       }
-      soundEngine.startMusic('theme', 0.85);
+      this.snd.startMusic('theme', 0.85);
       this.emitHud();
     } else {
       this.roundNumber++;
@@ -3648,7 +3874,7 @@ export class GameEngine {
   }
 
   public emitHud() {
-    if (!this.fighters) return;
+    if (!this.fighters || this.resim) return;
     const [f1, f2] = this.fighters;
     const curIntro = this.introQueue[this.introIndex];
     const introLine =

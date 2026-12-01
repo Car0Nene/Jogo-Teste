@@ -49,6 +49,12 @@ nos Ajustes. Os ícones no rodapé mudam sozinhos para o que você está usando 
 - **Treino:** dados de frame e desafios de combo por lutador (combos de verdade, conferidos pelo motor).
 - **Conquistas:** 20 conquistas, galeria de finais e estatísticas em Extras.
 
+**Online com rollback:** os dois aparelhos rodam a mesma luta e trocam só os comandos; o seu comando
+responde na hora e, quando o do outro chega atrasado, o jogo corrige em poucos milissegundos (como nos jogos de
+luta profissionais). Uma soma de verificação por segundo confere que as duas lutas continuam iguais e corrige
+sozinha se divergirem. Se o outro aparelho estiver com uma versão antiga, a sala usa o modo clássico (quem cria a
+sala roda a luta e manda a imagem) — dá para escolher em **Ajustes → Sistema**.
+
 **Progresso salvo:** história, conquistas e desafios ficam no aparelho (com cópia reserva contra corrupção) e,
 para quem entra em **Minha conta**, também na nuvem — os dois se somam, nada se perde. Em **Ajustes → Sistema**
 dá para ver a versão do jogo, exportar/importar o progresso por um código e copiar o relatório de erros.

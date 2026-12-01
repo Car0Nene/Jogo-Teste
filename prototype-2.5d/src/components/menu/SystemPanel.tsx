@@ -6,6 +6,7 @@ import React, { useState, useSyncExternalStore } from 'react';
 import { errorLog } from '../../services/errorLog';
 import { saveStore, syncWithCloud, useCloudSave, useSave } from '../../services/save';
 import { useAccountSnapshot } from '../../services/useAccount';
+import { netcodePreference, setNetcodePreference } from '../../services/online';
 import { BUILD_DATE, VERSION_LABEL } from '../../version';
 
 const btn = 'min-h-[40px] px-3 border border-white/15 bg-[#1a1526] hover:bg-[#251e36] text-xs font-semibold text-stone-100 cursor-pointer';
@@ -18,6 +19,7 @@ export function SystemPanel() {
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [netcode, setNetcode] = useState(netcodePreference());
 
   const achievements = Object.keys(save.achievements).length;
   const trials = Object.keys(save.trials).length;
@@ -96,6 +98,32 @@ export function SystemPanel() {
             {msg}
           </p>
         )}
+      </section>
+
+      <section>
+        <h3 className="font-display text-lg font-extrabold text-amber-300">Conexão do online</h3>
+        <p className="mt-1 text-xs text-stone-300">
+          Rollback: os dois aparelhos rodam a luta e o seu comando responde na hora, como nos jogos de luta profissionais.
+          Clássico: quem cria a sala roda a luta e manda a imagem (use se a luta ficar travando).
+        </p>
+        <div className="mt-2 flex gap-2" role="radiogroup" aria-label="Conexão do online">
+          {(['rollback', 'classic'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={netcode === v}
+              data-testid={`netcode-${v}`}
+              className={`${btn} ${netcode === v ? 'border-amber-400 bg-amber-400/15 text-amber-200' : ''}`}
+              onClick={() => {
+                setNetcodePreference(v);
+                setNetcode(v);
+              }}
+            >
+              {v === 'rollback' ? 'Rollback (recomendado)' : 'Clássico'}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section>

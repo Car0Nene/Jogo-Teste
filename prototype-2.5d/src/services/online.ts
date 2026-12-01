@@ -41,6 +41,30 @@ export interface OnlineFight {
   stage: StageId;
   seq: number;
   rematch: boolean;
+  /** rollback: os dois rodam a luta (padrão); classic: o anfitrião roda e manda a imagem */
+  netcode?: 'rollback' | 'classic';
+  /** semente do sorteio da simulação (igual nos dois aparelhos) */
+  seed?: number;
+}
+
+/** versão do protocolo de rollback: os dois precisam ter a mesma para usar */
+export const ROLLBACK_PROTOCOL = 1;
+const NETCODE_PREF_KEY = 'ff-netcode';
+
+/** preferência de conexão (Ajustes → Sistema): rollback (padrão) ou clássico */
+export function netcodePreference(): 'rollback' | 'classic' {
+  try {
+    return localStorage.getItem(NETCODE_PREF_KEY) === 'classic' ? 'classic' : 'rollback';
+  } catch {
+    return 'rollback';
+  }
+}
+export function setNetcodePreference(v: 'rollback' | 'classic') {
+  try {
+    localStorage.setItem(NETCODE_PREF_KEY, v);
+  } catch {
+    /* ok */
+  }
 }
 
 export interface LobbyEntry {
@@ -290,6 +314,17 @@ class OnlineSession {
   onRematch: (() => void) | null = null;
   /** os dois voltam para a sala (fim da luta, saída ou queda) */
   onFightEnd: ((reason: string) => void) | null = null;
+  /** rollback: mensagens do outro aparelho (comandos, somas, ressincronia) → motor */
+  onRollbackMsg: ((m: { t: string; [k: string]: unknown }) => void) | null = null;
+  /** rollback: os dois terminaram a apresentação — começa a contar os quadros */
+  onRollbackGo: (() => void) | null = null;
+  /** o outro aparelho sabe rodar rollback (mesmo protocolo) */
+  private peerRollback = false;
+  private rbReadyMe = false;
+  private rbReadyPeer = false;
+  /** anfitrião: a luta com rollback desta rodada já começou */
+  private rbStarted = false;
+  private rbReadyTimer = 0;
 
   private guestHolds = new Set<string>();
 
@@ -793,6 +828,7 @@ class OnlineSession {
     dc.onopen = () => {
       if (this.dc !== dc) return;
       this.set({ link: 'ok', notice: '' });
+      this.sendDc({ t: 'caps', rb: ROLLBACK_PROTOCOL });
       window.clearInterval(this.pingTimer);
       this.pingTimer = window.setInterval(() => this.sendDc({ t: 'ping', ts: performance.now() }), 1000);
     };
@@ -813,13 +849,63 @@ class OnlineSession {
   private bindStateChannel(dc: RTCDataChannel) {
     this.stateDc = dc;
     dc.onmessage = (e) => {
-      if (this.state.role !== 'guest' || this.state.phase !== 'fight') return;
+      if (this.state.phase !== 'fight') return;
       try {
-        this.onWorld?.(JSON.parse(String(e.data)) as WorldSnap);
+        const m = JSON.parse(String(e.data));
+        if (m && typeof m.t === 'string' && m.t.startsWith('rb')) {
+          this.onRollbackMsg?.(m);
+          return;
+        }
+        if (this.state.role === 'guest') this.onWorld?.(m as WorldSnap);
       } catch {
-        /* retrato inválido */
+        /* pacote inválido */
       }
     };
+  }
+
+  /** Rollback: manda uma mensagem ao outro (comandos sem garantia; ressincronia pelo canal confiável). */
+  sendRb(m: { t: string; [k: string]: unknown }, reliable = false) {
+    if (this.state.phase !== 'fight') return;
+    if (!reliable) {
+      const dc = this.stateDc;
+      if (dc && dc.readyState === 'open' && dc.bufferedAmount < 64_000) {
+        try {
+          dc.send(JSON.stringify(m));
+          return;
+        } catch {
+          /* cai para o canal confiável */
+        }
+      }
+    }
+    this.sendDc(m as Msg);
+  }
+
+  /** Rollback: este aparelho terminou a apresentação; quando os dois estiverem prontos, começa. */
+  rbReady() {
+    if (this.state.phase !== 'fight') return;
+    this.rbReadyMe = true;
+    if (this.state.role === 'guest') {
+      // repete o aviso até o anfitrião responder (um pacote perdido não trava a largada)
+      this.sendDc({ t: 'rbready' });
+      window.clearInterval(this.rbReadyTimer);
+      this.rbReadyTimer = window.setInterval(() => {
+        if (!this.rbReadyMe || this.state.phase !== 'fight') {
+          window.clearInterval(this.rbReadyTimer);
+          return;
+        }
+        this.sendDc({ t: 'rbready' });
+      }, 1000);
+    } else if (this.rbReadyPeer) {
+      this.goRollback();
+    }
+  }
+
+  private goRollback() {
+    this.rbReadyMe = false;
+    this.rbReadyPeer = false;
+    this.rbStarted = true;
+    this.sendDc({ t: 'rbgo' });
+    this.onRollbackGo?.();
   }
 
   /** Anfitrião: retrato do mundo deste quadro (se o canal estiver entupido, pula — o próximo já vem). */
@@ -858,6 +944,32 @@ class OnlineSession {
       case 'pong':
         if (typeof m.ts === 'number') this.set({ pingMs: Math.round(performance.now() - m.ts) });
         return;
+      case 'caps':
+        this.peerRollback = m.rb === ROLLBACK_PROTOCOL;
+        return;
+      case 'rbi':
+      case 'rbc':
+      case 'rbs':
+        if (this.state.phase === 'fight') this.onRollbackMsg?.(m);
+        return;
+      case 'rbready':
+        if (this.state.role === 'host' && this.state.phase === 'fight') {
+          // já começou e o convidado não ouviu a largada: repete só o aviso
+          if (this.rbStarted) {
+            this.sendDc({ t: 'rbgo' });
+            return;
+          }
+          this.rbReadyPeer = true;
+          if (this.rbReadyMe) this.goRollback();
+        }
+        return;
+      case 'rbgo':
+        if (this.state.role === 'guest' && this.state.phase === 'fight' && this.rbReadyMe) {
+          this.rbReadyMe = false;
+          window.clearInterval(this.rbReadyTimer);
+          this.onRollbackGo?.();
+        }
+        return;
     }
     if (this.state.role === 'host') {
       const inp = this.hostInput;
@@ -885,6 +997,9 @@ class OnlineSession {
       if (!isFighter(f.p1) || !isFighter(f.p2) || !isStage(f.stage)) return;
       soundEngine.stopAllVoices();
       soundEngine.preloadFighterVoices([f.p1, f.p2, 'narrator']);
+      if (f.netcode !== 'rollback' && f.netcode !== 'classic') f.netcode = 'classic';
+      if (typeof f.seed !== 'number') f.seed = 1;
+      this.rbReadyMe = false;
       this.set({ phase: 'fight', fight: f, remoteHud: null, rematch: { me: false, peer: false }, notice: '' });
       this.trackLobby();
     } else if (m.t === 'fx' && m.e && this.state.phase === 'fight') {
@@ -914,11 +1029,24 @@ class OnlineSession {
   hostStartFight(rematch = false): OnlineFight | null {
     const r = this.state.room;
     if (this.state.role !== 'host' || !r?.guest) return null;
-    const fight: OnlineFight = { p1: r.host.fighter, p2: r.guest.fighter, stage: r.stage, seq: ++this.fightSeq, rematch };
+    const netcode = this.peerRollback && netcodePreference() === 'rollback' ? 'rollback' : 'classic';
+    const fight: OnlineFight = {
+      p1: r.host.fighter,
+      p2: r.guest.fighter,
+      stage: r.stage,
+      seq: ++this.fightSeq,
+      rematch,
+      netcode,
+      seed: (Math.random() * 0xffffffff) >>> 0,
+    };
     this.guestHolds.clear();
     this.hostInput?.clear();
     this.lastHudKey = '';
-    this.startSoundRelay();
+    this.rbReadyMe = false;
+    this.rbReadyPeer = false;
+    this.rbStarted = false;
+    // rollback: cada aparelho toca os próprios sons; clássico: o anfitrião repete os sons no convidado
+    if (netcode === 'classic') this.startSoundRelay();
     this.sendDc({ t: 'start', fight });
     this.set({ phase: 'fight', fight, rematch: { me: false, peer: false }, notice: '' });
     this.trackLobby();
@@ -963,6 +1091,7 @@ class OnlineSession {
   /** Anfitrião: placar/estado da luta para o HUD do convidado (~15 por segundo, mudanças de fase na hora). */
   relayHud(h: HudSnapshot) {
     if (this.state.role !== 'host' || this.state.phase !== 'fight') return;
+    if (this.state.fight?.netcode === 'rollback') return; // o convidado tem o próprio HUD
     const key = `${h.phase}|${h.bannerText}|${h.winnerIndex}|${h.superCutin?.key ?? ''}|${h.flashKey}|${h.introLine?.text ?? ''}`;
     const now = performance.now();
     this.pendingHud = h;

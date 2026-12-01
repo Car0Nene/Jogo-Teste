@@ -138,6 +138,17 @@ export default function App() {
   const [arcadePick, setArcadePick] = useState(false);
   /** tutorial guiado: em andamento ou concluído (tela de parabéns) */
   const [tutorial, setTutorial] = useState<'active' | 'done' | null>(null);
+  /** online com rollback: esperando o outro aparelho terminar a apresentação */
+  const [rbWaiting, setRbWaiting] = useState(false);
+
+  /** rollback: avisa que este aparelho está pronto e mostra "esperando" até o outro */
+  const rollbackReady = useCallback(() => {
+    setHud(null);
+    setRbWaiting(true);
+    setScreen('fight');
+    onlineSession.rbReady();
+  }, []);
+
   const [engineFatal, setEngineFatal] = useState(false);
   const pf = usePlatform();
   const inputFamily = useInputFamily();
@@ -451,11 +462,14 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'fight' || (gameMode !== 'cpu' && gameMode !== 'online') || hud?.phase !== 'matchOver' || recordedMatchRef.current) return;
     recordedMatchRef.current = `${Date.now()}-${hud.p1.id}-${hud.winnerIndex}`;
-    const outcome = hud.winnerIndex === 0 ? 'win' : hud.winnerIndex === 1 ? 'loss' : 'draw';
-    void accountService.recordMatch(outcome, hud.p1.id, {
+    const os = onlineSession.getSnapshot();
+    const meGuest = gameMode === 'online' && os.role === 'guest';
+    const mine = meGuest ? 1 : 0;
+    const outcome = hud.winnerIndex === mine ? 'win' : hud.winnerIndex === null ? 'draw' : 'loss';
+    void accountService.recordMatch(outcome, meGuest ? hud.p2.id : hud.p1.id, {
       mode: gameMode === 'online' ? 'online' : 'cpu',
-      opponentFighter: hud.p2.id,
-      opponentName: gameMode === 'online' ? onlineSession.getSnapshot().room?.guest?.nick ?? null : null,
+      opponentFighter: meGuest ? hud.p1.id : hud.p2.id,
+      opponentName: gameMode === 'online' ? (meGuest ? os.room?.host.nick : os.room?.guest?.nick) ?? null : null,
     });
   }, [screen, gameMode, hud]);
 
@@ -495,9 +509,13 @@ export default function App() {
   useEffect(() => {
     onlineSession.onRematch = () => {
       const f = onlineSession.hostStartFight(true);
-      if (f) startOnlineEngine(f);
+      if (!f) return;
+      if (f.netcode === 'rollback') rollbackReady();
+      else startOnlineEngine(f);
     };
     onlineSession.onFightEnd = (reason) => {
+      engineRef.current?.stopRollback();
+      setRbWaiting(false);
       setOnlineMenuOpen(false);
       setPaused(false);
       soundEngine.stopAllVoices();
@@ -511,7 +529,7 @@ export default function App() {
       onlineSession.onRematch = null;
       onlineSession.onFightEnd = null;
     };
-  }, [startOnlineEngine]);
+  }, [startOnlineEngine, rollbackReady]);
 
   // link de convite (?sala=ABCD) abre direto a tela online
   useEffect(() => {
@@ -523,6 +541,14 @@ export default function App() {
   useEffect(() => {
     const f = online.fight;
     if (online.role !== 'guest' || online.phase !== 'fight' || !f) return;
+    if (f.netcode === 'rollback') {
+      // rollback: o convidado roda a luta também; revanche começa direto, luta nova passa pela apresentação
+      setGameMode('online');
+      setOnlineMenuOpen(false);
+      if (f.rematch) rollbackReady();
+      else setScreen('vs');
+      return;
+    }
     if (f.rematch && screen === 'onlineGuest') return;
     // o convidado não monta cenário nem lutadores: a imagem vem do anfitrião
     setGameMode('online');
@@ -547,11 +573,11 @@ export default function App() {
 
   // anfitrião: liga o envio do mundo enquanto a luta online está na tela
   useEffect(() => {
-    const on = screen === 'fight' && gameMode === 'online' && online.role === 'host';
+    const on = screen === 'fight' && gameMode === 'online' && online.role === 'host' && online.fight?.netcode !== 'rollback';
     engineRef.current?.setNetHost(
       on ? { world: (snap) => onlineSession.sendWorld(snap), fx: (ev) => onlineSession.sendFx(ev) } : null
     );
-  }, [screen, gameMode, online.role]);
+  }, [screen, gameMode, online.role, online.fight?.netcode]);
 
   // convidado: grava o próprio resultado (ele é o 2P)
   useEffect(() => {
@@ -566,6 +592,36 @@ export default function App() {
       opponentName: online.room?.host.nick ?? null,
     });
   }, [online.role, online.fight, online.remoteHud, online.room]);
+
+  // ---------- Online com rollback: os dois aparelhos rodam a luta ----------
+  const isRollbackFight = online.fight?.netcode === 'rollback';
+  useEffect(() => {
+    onlineSession.onRollbackGo = () => {
+      const os = onlineSession.getSnapshot();
+      const f = os.fight;
+      const engine = engineRef.current;
+      if (!f || !engine) return;
+      const localIndex = os.role === 'guest' ? 1 : 0;
+      soundEngine.preloadFighterVoices([f.p1, f.p2, 'narrator']);
+      setP1Id(f.p1);
+      setP2Id(f.p2);
+      setStageId(f.stage);
+      setGameMode('online');
+      setPaused(false);
+      setOnlineMenuOpen(false);
+      setRbWaiting(false);
+      recordedMatchRef.current = null;
+      setMatchContext({ mode: 'online', arcade: false, story: false, onlineRole: os.role, local: localIndex });
+      engine.setRenderSuspended(false);
+      engine.startRollbackMatch(f.p1, f.p2, f.stage, localIndex, f.seed ?? 1, (m, reliable) => onlineSession.sendRb(m, reliable));
+      onlineSession.onRollbackMsg = (m) => engine.rollbackReceive(m as Parameters<typeof engine.rollbackReceive>[0]);
+      setScreen('fight');
+    };
+    return () => {
+      onlineSession.onRollbackGo = null;
+      onlineSession.onRollbackMsg = null;
+    };
+  }, []);
 
   const leaveOnlineFight = useCallback(() => {
     setOnlineMenuOpen(false);
@@ -772,7 +828,8 @@ export default function App() {
               setScreen('online');
               return;
             }
-            if (os.role === 'guest') setScreen('onlineGuest');
+            if (os.fight?.netcode === 'rollback') rollbackReady();
+            else if (os.role === 'guest') setScreen('onlineGuest');
             else beginFightEngine();
           }}
         />
@@ -798,6 +855,7 @@ export default function App() {
       {screen === 'fight' && hud && (
         <FightHud
           hud={hud}
+          meSlot={gameMode === 'online' && isRollbackFight && online.role === 'guest' ? 'p2' : 'p1'}
           gameMode={gameMode}
           muted={settings.muted}
           hudScale={settings.hudScale}
@@ -975,6 +1033,14 @@ export default function App() {
       )}
       {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
       <AchievementToasts />
+      {rbWaiting && screen === 'fight' && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70" role="status" data-testid="rb-waiting">
+          <div className="border-2 border-amber-400/50 bg-[#100d18] px-6 py-4 text-center">
+            <div className="font-display text-2xl font-extrabold text-white">Esperando o outro jogador…</div>
+            <div className="mt-1 text-xs text-stone-400">Conexão rollback · os dois aparelhos rodam a luta</div>
+          </div>
+        </div>
+      )}
       {(graphicsLost !== null || engineFatal) && (
         <RecoveryOverlay
           kind={engineFatal ? 'fatal' : 'graphics'}
