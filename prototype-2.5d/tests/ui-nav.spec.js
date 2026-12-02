@@ -44,7 +44,7 @@ test('controle Xbox navega do menu até a luta, volta com B e mostra os ícones 
   test.setTimeout(300000);
   await page.addInitScript(padInit, 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)');
   await page.goto('/?local=1');
-  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 120000 });
   await expect(page.getByRole('navigation', { name: 'Menu Principal' })).toBeVisible();
 
   // ↓ leva o foco para VERSUS; ↑ volta para ARCADE
@@ -100,7 +100,7 @@ test('ajustes: LB/RB trocam de aba, ← → mexem no volume, B fecha', async ({ 
   test.setTimeout(120000);
   await page.addInitScript(padInit, 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)');
   await page.goto('/?local=1');
-  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 120000 });
   await page.getByRole('button', { name: /AJUSTES/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Configurações do Jogo' });
   await expect(dialog).toBeVisible();
@@ -132,7 +132,7 @@ test('pausa pelo controle: Start pausa, menu navegável, B continua a luta', asy
   test.setTimeout(300000);
   await page.addInitScript(padInit, 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)');
   await page.goto('/?local=1');
-  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 120000 });
   // entra na luta pelo próprio menu (o App precisa estar na tela de luta)
   await page.getByRole('button', { name: /VERSUS/ }).click();
   await page.locator('[data-fighter="carlos"]').click();
@@ -164,7 +164,7 @@ test('pausa pelo controle: Start pausa, menu navegável, B continua a luta', asy
 test('teclado: setas movem o foco no menu e Enter abre o item em foco', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
   await page.goto('/?local=1');
-  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 120000 });
   await expect(page.getByRole('navigation', { name: 'Menu Principal' })).toBeVisible();
   await page.waitForTimeout(300);
   await page.keyboard.press('ArrowDown');

@@ -293,6 +293,10 @@ class OnlineSession {
   onFx: ((e: FxEvent) => void) | null = null;
   private pendingIce: RTCIceCandidateInit[] = [];
   private peerSeen = false;
+  /** última mensagem recebida pela conexão direta (sinal de vida melhor que a presença da sala) */
+  private lastPeerMsgAt = 0;
+  /** a sala parou de ver o outro, mas a conexão direta seguia viva: se ela cair, ele saiu */
+  private presenceMissing = false;
   private joinTimer = 0;
   private pingTimer = 0;
   private hudSentAt = 0;
@@ -610,8 +614,16 @@ class OnlineSession {
     const otherId = myRole === 'host' ? r.guest?.id : r.host.id;
     if (!otherId) return;
     const present = list.some((m) => m.id === otherId);
-    if (present) this.peerSeen = true;
-    else if (this.peerSeen) this.peerLeft();
+    if (present) {
+      this.peerSeen = true;
+      this.presenceMissing = false;
+    } else if (this.peerSeen) {
+      // a presença da sala oscila (aba em segundo plano, rede do Realtime); se a conexão direta
+      // continua trazendo mensagens, o outro jogador está aqui — sair de verdade manda 'bye'
+      const linkAlive = this.dc?.readyState === 'open' && Date.now() - this.lastPeerMsgAt < 8000;
+      if (!linkAlive) this.peerLeft();
+      else this.presenceMissing = true;
+    }
   }
 
   private peerLeft() {
@@ -836,8 +848,13 @@ class OnlineSession {
       if (this.dc !== dc) return;
       window.clearInterval(this.pingTimer);
       if (this.state.link === 'ok') this.set({ link: 'failed' });
+      if (this.presenceMissing) {
+        this.presenceMissing = false;
+        this.peerLeft();
+      }
     };
     dc.onmessage = (e) => {
+      this.lastPeerMsgAt = Date.now();
       try {
         this.onGameMsg(JSON.parse(String(e.data)) as Msg);
       } catch {
@@ -849,6 +866,7 @@ class OnlineSession {
   private bindStateChannel(dc: RTCDataChannel) {
     this.stateDc = dc;
     dc.onmessage = (e) => {
+      this.lastPeerMsgAt = Date.now();
       if (this.state.phase !== 'fight') return;
       try {
         const m = JSON.parse(String(e.data));

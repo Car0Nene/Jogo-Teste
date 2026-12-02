@@ -352,7 +352,10 @@ export default function App() {
 
   // ---------- Arcade (escada de 5 lutas + final do lutador) ----------
   const startArcade = useCallback((player: FighterId) => {
-    const ladder = buildArcadeLadder(player, FIGHTER_LIST.map((f) => f.id));
+    let ladder = buildArcadeLadder(player, FIGHTER_LIST.map((f) => f.id));
+    // testes (só em desenvolvimento): escada curta, mantendo o chefe no fim
+    const testLen = import.meta.env.DEV ? (window as unknown as { __ffArcadeLength?: number }).__ffArcadeLength : undefined;
+    if (testLen && testLen < ladder.length) ladder = ladder.slice(ladder.length - testLen);
     setArcadePick(false);
     setArcadeRun({ player, ladder, index: 0, difficulty });
     setP1Id(player);
