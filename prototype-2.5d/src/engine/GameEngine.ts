@@ -19,6 +19,7 @@ import {
 import { frameAdvantage, lowMoves, moveFrames, DEFAULT_HITSTUN, GRAB_MOVE } from '../data/commands';
 import { CHAR_SPRITE_SCALE } from '../data/spriteAtlas';
 import { FUN_LINES, type FunTrigger } from '../data/funLines';
+import { isSpouse, coupleKey, COUPLE_CHANCE, type CoupleTrigger } from '../data/couples';
 import { findBanter } from '../data/banter';
 import { fitsAudience, genderedKey } from '../data/family';
 import { BORDOES, PRAYER, igKey, igrejaDur, isBatizado, isFeminino, type IgrejaKey } from '../data/igreja';
@@ -1503,6 +1504,10 @@ export class GameEngine {
     // provocação sempre com voz: metade das vezes um áudio real da família (quando o personagem tem),
     // senão uma das 3 provocações gravadas na voz do personagem
     // batizado(a): às vezes solta um bordão da igreja (contra quem não é batizado, chama pra comunhão)
+    if (this.coupleSay(f, 'taunt', opp)) {
+      this.emitHud();
+      return;
+    }
     if (isBatizado(f.id) && Math.random() < 0.4 && this.sayBordao(f, opp)) {
       this.emitHud();
       return;
@@ -1628,6 +1633,25 @@ export class GameEngine {
       (d.sprite.material as THREE.SpriteMaterial).dispose();
     }
     this.doves = [];
+  }
+
+  /**
+   * Fala de casal: só quando o adversário é o cônjuge (Carlos↔Franciely, Pedro↔Paula, Daniel↔Tainara).
+   * Toma o lugar da fala comum daquele momento com a chance de COUPLE_CHANCE; repete no máximo uma vez por round.
+   */
+  private coupleSay(f: FighterRuntime, trigger: CoupleTrigger, opp: FighterRuntime | undefined, delayMs = 0): boolean {
+    if (!opp || !isSpouse(f.id, opp.id)) return false;
+    const key = coupleKey(trigger);
+    if (f.lastFunKey === key && trigger !== 'win' && trigger !== 'ko') return false;
+    if (Math.random() >= COUPLE_CHANCE[trigger]) return false;
+    f.lastFunKey = key;
+    if (delayMs > 0) {
+      setTimeout(() => {
+        if (!this.disposed && this.fighters) this.speak(f, f.id, key, 0, true);
+      }, delayMs);
+      return true;
+    }
+    return this.speak(f, f.id, key, 0, true);
   }
 
   /** Fala engraçada de verdade (áudios da família) para um momento da luta; evita repetir a última. */
@@ -3420,12 +3444,12 @@ export class GameEngine {
       this.spawnSparks(hx, def.y + 1.15, heavy ? 0xffb347 : 0xfef3c7, heavy ? 7 : 4);
     }
 
-    if (def.hp > 0 && def.state === 'knockdown' && Math.random() < 0.45) {
-      this.funSay(att, 'knockdownOpp', def, 450);
+    if (def.hp > 0 && def.state === 'knockdown' && (isSpouse(att.id, def.id) || Math.random() < 0.45)) {
+      if (!this.coupleSay(att, 'knockdownOpp', def, 450)) this.funSay(att, 'knockdownOpp', def, 450);
     }
     if (def.hp > 0 && !def.lowHpSaid && def.hp / def.maxHp < 0.25) {
       def.lowHpSaid = true;
-      this.funSay(def, 'lowHp', att, 350);
+      if (!this.coupleSay(def, 'lowHp', att, 350)) this.funSay(def, 'lowHp', att, 350);
     }
 
     if (!isBlocking) {
@@ -3726,7 +3750,7 @@ export class GameEngine {
       this.phaseTimer = 0;
       this.snd.playKO();
       this.snd.playClip('narrator', 'termina', 0);
-      if (!this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
+      if (!this.coupleSay(loser, 'ko', winner) && !this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
       this.slowmoTimer = 0.5;
       this.emitHud();
       return;
@@ -3742,7 +3766,7 @@ export class GameEngine {
     loser.state = 'knockdown';
     loser.stateTimer = 0;
     this.snd.playKO();
-    if (!this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
+    if (!this.coupleSay(loser, 'ko', winner) && !this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
     if (FUN_LINES[winner.id]?.winVs?.[loser.id]) this.funSay(winner, 'win', loser, 1900);
     setTimeout(() => {
       if (!this.disposed) this.snd.playClip('narrator', 'victory');
@@ -3797,11 +3821,13 @@ export class GameEngine {
       const winnerF = this.fighters[this.winnerIndex];
       const loserF = this.fighters[this.winnerIndex === 0 ? 1 : 0];
       // batizado(a) venceu: abençoa o irmão (fair play) ou convida para o culto com um versículo — sem forçar nada
-      const church = isBatizado(winId) && Math.random() < 0.8;
+      // casal: quem venceu o cônjuge provoca com a fala de casal
+      const coupleWin = this.coupleSay(winnerF, 'win', loserF, 700);
+      const church = !coupleWin && isBatizado(winId) && Math.random() < 0.8;
       if (church) this.churchEnding(winnerF, loserF);
-      const funWin = !church && !!FUN_LINES[winId] && !!(FUN_LINES[winId]!.winVs?.[loserF.id] || FUN_LINES[winId]!.lines.win) && Math.random() < 0.6;
+      const funWin = !coupleWin && !church && !!FUN_LINES[winId] && !!(FUN_LINES[winId]!.winVs?.[loserF.id] || FUN_LINES[winId]!.lines.win) && Math.random() < 0.6;
       const winClip = winClips[winId] && this.fits(winnerF, winClips[winId]!) ? winClips[winId] : undefined;
-      const wk = church || funWin ? null : winClip && Math.random() < 0.4 ? winClip : castKeyVariant(winId, 'win', (k) => this.fits(winnerF, k));
+      const wk = coupleWin || church || funWin ? null : winClip && Math.random() < 0.4 ? winClip : castKeyVariant(winId, 'win', (k) => this.fits(winnerF, k));
       if (funWin) this.funSay(winnerF, 'win', loserF, 700);
       if (wk) {
         setTimeout(() => {

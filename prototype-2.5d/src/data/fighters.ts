@@ -649,7 +649,7 @@ export interface DialogueExchange {
   text: string;
 }
 
-const INTRO_MATCHUPS: Record<string, DialogueExchange[][]> = {
+export const INTRO_MATCHUPS: Record<string, DialogueExchange[][]> = {
   'davi>pedro': [[
     { speaker: 'p1', text: 'Vamos jogar videogame.' },
     { speaker: 'p2', text: 'Primeiro mostra pro pai o que você aprendeu!' },
@@ -753,6 +753,18 @@ const INTRO_MATCHUPS: Record<string, DialogueExchange[][]> = {
     [
       { speaker: 'p1', text: 'Pedro, eu esperei no Bar da Simone!' },
       { speaker: 'p2', text: 'Calma, Paula, guarda essa espátula!' },
+    ],
+  ],
+  'pedro>paula': [
+    [
+      { speaker: 'p1', text: 'Paula, só uma luta rapidinha e eu volto pro almoço!' },
+      { speaker: 'p2', text: 'Rapidinha igual a sua passada no bar, né, Pedro?' },
+    ],
+  ],
+  'daniel>tainara': [
+    [
+      { speaker: 'p1', text: 'Vida, ganha de mim rapidinho que a maré tá boa!' },
+      { speaker: 'p2', text: 'Daniel, primeiro você ganha de mim. Depois a gente fala de praia.' },
     ],
   ],
   'tainara>daniel': [

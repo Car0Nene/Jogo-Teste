@@ -81,3 +81,54 @@ test('família: falas com tratamento só tocam contra quem faz sentido', async (
   expect(r.tioVsTainara).toBe(true);
   expect(r.juraciWinVsPaula).toEqual(['cast_win2']);
 });
+
+test('casais: cada cônjuge tem as 5 falas de casal gravadas, com legenda, e diálogo de abertura nos dois sentidos', async ({ page, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  await page.goto('/');
+  const r = await page.evaluate(async () => {
+    const { SPOUSE, COUPLE_TRIGGERS, coupleKey, couplePath, isSpouse } = await import('/src/data/couples.ts');
+    const { INTRO_MATCHUPS } = await import('/src/data/fighters.ts');
+    const a = await import('/src/engine/audio.ts');
+    const clips = [];
+    for (const who of Object.keys(SPOUSE))
+      for (const t of COUPLE_TRIGGERS)
+        clips.push({ who, t, path: couplePath(who, t), ok: a.hasClip(who, coupleKey(t)), text: a.clipText(who, coupleKey(t)) ?? '' });
+    const intros = Object.entries(SPOUSE).map(([a1, b1]) => ({ pair: `${a1}>${b1}`, ok: !!INTRO_MATCHUPS[`${a1}>${b1}`]?.length }));
+    return { clips, intros, notSpouse: isSpouse('carlos', 'paula') || isSpouse('pedro', 'tainara') || isSpouse('davi', 'gabi') };
+  });
+  expect(r.clips.length).toBe(30);
+  for (const c of r.clips) {
+    expect(c.ok, `${c.who} ${c.t}`).toBe(true);
+    expect(c.text.length, `${c.who} ${c.t} sem legenda`).toBeGreaterThan(5);
+    expect((await request.get(c.path)).ok(), c.path).toBe(true);
+  }
+  for (const i of r.intros) expect(i.ok, i.pair).toBe(true);
+  expect(r.notSpouse).toBe(false);
+});
+
+test('casais: na luta, a fala de casal só sai contra o cônjuge', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(120000);
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  const run = async (p1, p2) => {
+    await page.evaluate(([x, y]) => window.__ffEngine.startMatch(x, y, 'padaria', 'training', 'normal'), [p1, p2]);
+    await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting' && window.__ffEngine.fighters?.[0]?.state === 'idle', null, { timeout: 90000 });
+    return page.evaluate(() => {
+      const e = window.__ffEngine;
+      const [a, d] = e.fighters;
+      const said = [];
+      const orig = e.speak.bind(e);
+      e.speak = (f, who, key, ...rest) => { said.push(`${who}:${key}`); return orig(f, who, key, ...rest); };
+      const ok = e.coupleSay(a, 'lowHp', d);
+      e.speak = orig;
+      return { ok, said };
+    });
+  };
+  const casal = await run('carlos', 'franciely');
+  expect(casal.ok).toBe(true);
+  expect(casal.said).toEqual(['carlos:cs_vidabaixa']);
+  const outro = await run('carlos', 'pedro');
+  expect(outro.ok).toBe(false);
+  expect(outro.said).toEqual([]);
+});
