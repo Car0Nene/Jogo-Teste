@@ -20,7 +20,7 @@ const BTN = { A: 0, B: 1, LB: 4, RB: 5, START: 9, UP: 12, DOWN: 13, LEFT: 14, RI
 /** aperta e solta um botão; espera o laço de leitura (rAF) ver as duas bordas — no CI ele roda devagar */
 async function waitTicks(page, n) {
   const start = await page.evaluate(() => window.__ffNavTicks ?? 0);
-  await page.waitForFunction(([s0, k]) => (window.__ffNavTicks ?? 0) >= s0 + k, [start, n], { timeout: 20000 });
+  await page.waitForFunction(([s0, k]) => (window.__ffNavTicks ?? 0) >= s0 + k, [start, n], { timeout: 60000 });
 }
 async function tap(page, button) {
   await page.evaluate((b) => {
@@ -41,7 +41,7 @@ const focusedText = (page) => page.evaluate(() => (document.activeElement?.textC
 
 test('controle Xbox navega do menu até a luta, volta com B e mostra os ícones certos', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
-  test.setTimeout(150000);
+  test.setTimeout(300000);
   await page.addInitScript(padInit, 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)');
   await page.goto('/?local=1');
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
@@ -129,7 +129,7 @@ test('ajustes: LB/RB trocam de aba, ← → mexem no volume, B fecha', async ({ 
 
 test('pausa pelo controle: Start pausa, menu navegável, B continua a luta', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
-  test.setTimeout(150000);
+  test.setTimeout(300000);
   await page.addInitScript(padInit, 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)');
   await page.goto('/?local=1');
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });

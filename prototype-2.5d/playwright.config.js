@@ -3,6 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './tests',
   reporter: 'list',
+  // CI sem GPU: o jogo roda a poucos quadros por segundo e testes de tempo real oscilam.
+  // Uma segunda tentativa no CI (a falha repetida continua reprovando; a que passa na 2ª aparece como "flaky").
+  retries: process.env.CI ? 1 : 0,
   projects: [
     {
       name: 'desktop-chromium',
