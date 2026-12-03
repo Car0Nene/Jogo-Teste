@@ -50,6 +50,37 @@ interface VoiceHandle {
   stop(): void;
 }
 
+/** Envelope de volume de uma fala (1 valor a cada 1/60 s, 0..1), para mexer a boca no ritmo do áudio. */
+const ENVELOPES = new WeakMap<AudioBuffer, Float32Array>();
+function voiceEnvelope(buf: AudioBuffer): Float32Array {
+  let env = ENVELOPES.get(buf);
+  if (env) return env;
+  const data = buf.getChannelData(0);
+  const win = Math.max(1, Math.floor(buf.sampleRate / 60));
+  env = new Float32Array(Math.ceil(data.length / win));
+  let max = 1e-6;
+  for (let i = 0; i < env.length; i++) {
+    let sum = 0;
+    const end = Math.min(data.length, (i + 1) * win);
+    for (let j = i * win; j < end; j++) sum += data[j] * data[j];
+    env[i] = Math.sqrt(sum / Math.max(1, end - i * win));
+    if (env[i] > max) max = env[i];
+  }
+  // normaliza pelo pico da própria fala e comprime: sussurro também mexe a boca
+  for (let i = 0; i < env.length; i++) env[i] = Math.min(1, Math.pow(env[i] / max, 0.7) * 1.15);
+  ENVELOPES.set(buf, env);
+  return env;
+}
+
+/** Quem fala num arquivo de voz (pasta do lutador, ou prefixo "<id>-" nos gerados). */
+const SPEAKER_IDS = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi'];
+function speakerOf(url: string): string | null {
+  const parts = url.split('?')[0].split('/');
+  for (let i = parts.length - 2; i >= 0; i--) if (SPEAKER_IDS.includes(parts[i])) return parts[i];
+  const file = parts[parts.length - 1] ?? '';
+  return SPEAKER_IDS.find((id) => file.startsWith(`${id}-`)) ?? null;
+}
+
 /** Orçamento de memória das falas decodificadas (PCM). Acima disso, as menos usadas saem. */
 const VOICE_BUDGET_BYTES = 48 * 1024 * 1024;
 
@@ -289,6 +320,8 @@ class SoundEngine {
   private trackLevel = 1;
   private musicPaused = false;
   private activeVoices = new Set<VoiceHandle>();
+  /** falas tocando agora por lutador (para a boca dos bustos acompanhar o áudio) */
+  private speaking = new Map<string, { handle: VoiceHandle; env: Float32Array | null; start: number; el?: HTMLAudioElement }>();
   /** sons curtos de esforço/dor tocando agora (não contam como fala) */
   private effortVoices = new Map<string, VoiceHandle>();
   private lastEffortAt = new Map<string, number>();
@@ -579,9 +612,11 @@ class SoundEngine {
 
     let handle: VoiceHandle;
     let done = false;
+    const who = isAnnouncer || url.includes('/esforco/') ? null : speakerOf(url);
     const cleanup = () => {
       if (done) return;
       done = true;
+      if (who && this.speaking.get(who)?.handle === handle) this.speaking.delete(who);
       if (this.currentAnnouncer === handle) this.currentAnnouncer = null;
       if (this.currentDaviVoice === handle) this.currentDaviVoice = null;
       this.activeVoices.delete(handle);
@@ -614,6 +649,7 @@ class SoundEngine {
         },
       };
       src.start();
+      if (who) this.speaking.set(who, { handle, env: voiceEnvelope(buf), start: ctx.currentTime });
       // LRU: fala usada agora vai para o fim da fila de descarte
       this.voiceBuffers.delete(url);
       this.voiceBuffers.set(url, buf);
@@ -643,6 +679,7 @@ class SoundEngine {
         },
       };
       el.play().catch(finish);
+      if (who) this.speaking.set(who, { handle, env: null, start: 0, el });
       void this.loadVoiceBuffer(url);
     }
     this.activeVoices.add(handle);
@@ -667,6 +704,30 @@ class SoundEngine {
    * Fala avulsa (Modo História): mesmo motor das falas da luta. Volume já final (0..1).
    * onEnd é chamado quando termina sozinha. Devolve a função para parar, ou null se não tocou.
    */
+  /**
+   * Abertura da boca (0..1) de quem está falando agora, no ritmo do áudio; 0 quando está calado.
+   * Só leitura: não mexe na simulação (vale no online com rollback).
+   */
+  mouthOpen(who: string): number {
+    const s = this.speaking.get(who);
+    if (!s) return 0;
+    if (s.env && this.ctx) {
+      const i = Math.floor((this.ctx.currentTime - s.start) * 60);
+      if (i < 0 || i >= s.env.length) return 0;
+      // média curta: a boca não treme a cada 1/60 s
+      const a = s.env[i] ?? 0;
+      const b = s.env[Math.max(0, i - 1)] ?? 0;
+      const c = s.env[Math.max(0, i - 2)] ?? 0;
+      return (a * 2 + b + c) / 4;
+    }
+    if (s.el) {
+      if (s.el.paused) return 0;
+      const t = s.el.currentTime;
+      return 0.45 + 0.4 * Math.sin(t * 17) * Math.sin(t * 5.3);
+    }
+    return 0;
+  }
+
   playLine(url: string, volume: number, onEnd: () => void): (() => void) | null {
     const h = this.playVoiceFile(url, volume, false, { absoluteVolume: true, onEnd });
     return h ? () => h.stop() : null;
@@ -1113,6 +1174,30 @@ class SoundEngine {
     osc.connect(gain).connect(dest);
     osc.start(now);
     osc.stop(now + 0.72);
+  }
+
+  /** Eco do nocaute final: o mesmo impacto repetido mais baixo, como num estádio. */
+  playKoEcho() {
+    const ctx = this.ensureContext();
+    const dest = this.getSfxDest();
+    if (!ctx || !dest) return;
+    [0.18, 0.36, 0.56].forEach((delay, i) => {
+      setTimeout(() => {
+        if (!this.playSample('hit_heavy', 0.55 / (i + 1.2))) {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(120, now);
+          osc.frequency.exponentialRampToValueAtTime(40, now + 0.3);
+          gain.gain.setValueAtTime(0.18 / (i + 1), now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.connect(gain).connect(dest);
+          osc.start(now);
+          osc.stop(now + 0.34);
+        }
+      }, delay * 1000);
+    });
   }
 
   playVictory() {

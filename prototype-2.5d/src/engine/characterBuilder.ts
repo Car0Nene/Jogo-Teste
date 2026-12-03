@@ -93,7 +93,7 @@ function getFighterHd3Texture(id: FighterId, anisotropy: number): THREE.Texture 
  * (celular / GPU com limite de 4096 px) é a mesma arte reduzida para no máximo 3072 px: cabe em
  * qualquer GPU sem o navegador ter de reduzir 20 MP na hora (engasgo) e ocupa ~40% da memória.
  */
-const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"carlos": [4096, 5604], "daniel": [3584, 4001], "davi": [3072, 3839], "franciely": [3072, 3909], "gabi": [3072, 3983], "juraci": [4096, 4091], "paula": [3072, 3832], "pedro": [4096, 4149], "tainara": [3072, 3444]};
+const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"carlos": [4096, 6178], "daniel": [3584, 5108], "davi": [3072, 5043], "franciely": [3072, 5067], "gabi": [3072, 5096], "juraci": [4096, 5236], "paula": [3072, 4955], "pedro": [4096, 5256], "tainara": [3072, 4587]};
 
 let atlasProfile: 'full' | 'mobile' = 'full';
 /** Quantos lutadores mantêm atlas na memória (os dois em cena + os últimos vistos). */
@@ -211,6 +211,16 @@ export interface AnimContext {
   down?: boolean;
   /** quanto dura a queda até ficar de pé (estado knockdown) */
   knockdownDur?: number;
+  /** abertura de cinema: está falando (gesticula com os quadros "talk", se tiver) */
+  talking?: boolean;
+}
+
+/** quadro de impacto das animações novas (folhas de pose): agarrão segura no 3º, provocação no 2º */
+const GENERIC_PEAK: Record<string, number> = { grab: 2, taunt: 1 };
+
+/** O lutador tem quadros próprios para esta animação (ex.: 'grab', 'taunt', 'talk')? */
+export function hasAnim(id: FighterId, key: string): boolean {
+  return Boolean(SPRITE_ATLAS[id]?.[key]?.length);
 }
 
 /** cor da bênção (aura dourada da oração) */
@@ -631,6 +641,10 @@ function completeFormAnims(id: FighterId, form: string, fa: SpriteAnimMap): Spri
     special: pick('heavy'),
     combo: pick('medium'),
     hulkBlast: pick('heavy'),
+    // animações das folhas novas não existem na roupa da forma: usa os golpes dela
+    grab: pick('medium'),
+    taunt: pick('heavy'),
+    talk: idle,
   });
   Object.assign(out, fa);
   formAnimCache.set(key, out);
@@ -833,6 +847,13 @@ function resolveSpritePose(
   // Standard states mapped directly to original frame sequences
   switch (state) {
     case 'idle': {
+      if (ctx.talking && S.talk?.length) {
+        // abertura de cinema: gesticula enquanto fala (troca de gesto a cada ~0,4 s)
+        pose.frame = cycleFrame(S.talk, 2.5, worldTime + id.length * 0.2);
+        const breath = Math.sin(worldTime * 2.6 + id.length * 0.7);
+        pose.sy = 1 + breath * 0.01;
+        break;
+      }
       pose.frame = id === 'davi' && ctx.form === 'daviPurple'
         ? S.daviPurple[1]
         : cycleFrame(S.idle, 6, worldTime + id.length * 0.35);
@@ -926,7 +947,7 @@ function resolveSpritePose(
         if (t < su * 0.62) pose.dy = Math.sin(t * 5) * 1.2;
         break;
       }
-      pose.frame = attackFrame(frames, t, ctx.moveTiming, ANIM_PEAK[`${id}:${animKey}`], S.idle?.[0]);
+      pose.frame = attackFrame(frames, t, ctx.moveTiming, ANIM_PEAK[`${id}:${animKey}`] ?? GENERIC_PEAK[animKey], S.idle?.[0]);
 
       // Procedural anticipation/strike follow-through
       const su = ctx.moveTiming?.startup ?? 0.08;
@@ -1252,14 +1273,34 @@ export function animateCharacterRig(
   rig.motionGroup.rotation.z = -pose.rot * facing;
   rig.motionGroup.scale.set(pose.sx, pose.sy, 1);
 
-  // Motion trails during run / fast lunge
+  // Rastros: corrida/avanço rápido, o instante do golpe (borrão do braço/perna que vai) e o tranco
+  // de um golpe forte recebido. Tudo só visual: lê o estado, não mexe na simulação.
   const showTrails = state === 'run' || (Math.abs(ctx.vx || 0) > 5.4 && state !== 'hitstun');
+  const isStrike = state === 'light' || state === 'medium' || state === 'heavy' || state === 'combo' || state === 'special' || state === 'air';
+  let strike = -1;
+  if (isStrike && ctx.moveTiming && ctx.moveAnim !== 'pray') {
+    const su = ctx.moveTiming.startup;
+    const win = Math.max(0.06, Math.min(0.14, ctx.moveTiming.active + 0.04));
+    if (stateTime >= su - 0.02 && stateTime < su + win) strike = clamp((stateTime - su + 0.02) / (win + 0.02), 0, 1);
+  }
+  const strikeHeavy = state === 'heavy' || state === 'special' || state === 'combo' || state === 'air';
+  const hurtSmear = state === 'hitstun' && stateTime >= 0 && stateTime < 0.12 && (ctx.stun ?? 0) >= 0.42 ? 1 - stateTime / 0.12 : -1;
   for (let i = 0; i < rig.trailMeshes.length; i++) {
     const tm = rig.trailMeshes[i];
-    if (showTrails) {
+    const mat = tm.material as THREE.MeshBasicMaterial;
+    if (strike >= 0) {
+      const fade = 1 - strike;
+      tm.visible = true;
+      tm.position.set(-facing * (i + 1) * (strikeHeavy ? 0.2 : 0.13) * (0.4 + fade), 0, -(i + 1) * 0.05);
+      mat.opacity = (strikeHeavy ? 0.36 : 0.26) * fade / (i + 1);
+    } else if (hurtSmear >= 0) {
+      tm.visible = true;
+      tm.position.set(facing * (i + 1) * 0.16 * hurtSmear, 0, -(i + 1) * 0.05);
+      mat.opacity = 0.28 * hurtSmear / (i + 1);
+    } else if (showTrails) {
       tm.visible = true;
       tm.position.set(-facing * (i + 1) * 0.24, 0, -(i + 1) * 0.06);
-      (tm.material as THREE.MeshBasicMaterial).opacity = 0.24 / (i + 1);
+      mat.opacity = 0.24 / (i + 1);
     } else {
       tm.visible = false;
     }

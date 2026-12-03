@@ -17,6 +17,11 @@ export interface FightCameraInput {
   fovDeg: number;
   /** especial em andamento: 0..1 da animação de foco e o x de quem soltou */
   superFocus?: { progress: number; x: number } | null;
+  /**
+   * Close de cinema (abertura com falas, nocaute final): centraliza em x, aproxima por k (0..1),
+   * sobe o olhar para o peito/rosto (lift) e gira a câmera de lado (orbit, -1..1).
+   */
+  focus?: { x: number; k: number; lift?: number; orbit?: number } | null;
 }
 
 export interface FightCameraShot {
@@ -56,6 +61,22 @@ export function frameFight(i: FightCameraInput): FightCameraShot {
     const k = Math.sin(Math.min(1, Math.max(0, i.superFocus.progress)) * Math.PI);
     camX = midX + (i.superFocus.x - midX) * 0.75 * k;
     camZ = zDist * (1 - 0.28 * k);
+  }
+  if (i.focus && i.focus.k > 0) {
+    const k = Math.min(1, Math.max(0, i.focus.k));
+    const center = Math.min(1, k * 1.8);
+    const fx = camX + (i.focus.x - camX) * center;
+    const fz = camZ * (1 - 0.5 * k);
+    const lift = (i.focus.lift ?? 0.7) * k;
+    const orbit = (i.focus.orbit ?? 0) * k;
+    return {
+      x: fx * (1 - 0.15 * (1 - center)) + orbit * 2.4,
+      y: 1.74 + lift * 0.55 + Math.max(0, fz - 10) * 0.11,
+      z: fz,
+      lookX: fx,
+      lookY: 1.08 + lift,
+      lookZ: -0.4,
+    };
   }
   return {
     x: camX * 0.85,

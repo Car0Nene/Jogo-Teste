@@ -162,7 +162,7 @@ const RELAYED_SOUNDS = [
   'startMusic', 'pauseMusic', 'stopMusic', 'stopAllVoices', 'preloadFighterVoices', 'playAnnouncer', 'playClip',
   'playHit', 'playSwing', 'playJump', 'playSpecial', 'playDaviSpecial', 'playTransform', 'playBoing',
   'playShutter', 'playSplash', 'playBite', 'playBless', 'playCountdown', 'playRoundBell', 'playFightBell',
-  'playKO', 'playVictory', 'playEffort',
+  'playKO', 'playKoEcho', 'playVictory', 'playEffort',
 ] as const;
 type RelayedSound = (typeof RELAYED_SOUNDS)[number];
 

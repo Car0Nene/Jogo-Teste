@@ -1566,3 +1566,60 @@ html:not([data-ffnav]) .ff-app :focus:not(:focus-visible) {
 .ff-glyph[data-pad='playstation'][data-btn='○'] { color: #ff6b6b; }
 .ff-glyph[data-pad='playstation'][data-btn='□'] { color: #ff8ad8; }
 .ff-glyph[data-pad='playstation'][data-btn='△'] { color: #4de3b0; }
+
+/* ---------------------------------------------------------------- abertura de cinema */
+.ff-bust { aspect-ratio: 1 / 1; background-repeat: no-repeat; background-size: 400% 100%; background-position: 0% 0%; transform-origin: 50% 100%; }
+.ff-bust.is-portrait { overflow: hidden; }
+.ff-bust.is-portrait img { display: block; width: 112%; margin-left: -6%; max-width: none; height: auto; }
+.ff-cine { position: fixed; inset: 0; z-index: 25; pointer-events: none; overflow: hidden; }
+.ff-cine-bar { position: absolute; left: 0; right: 0; height: 12vh; background: #000; z-index: 3; animation: ffCineBar .45s cubic-bezier(.2,.8,.2,1) both; }
+.ff-cine-bar.is-top { top: 0; transform-origin: top; }
+.ff-cine-bar.is-bottom { bottom: 0; transform-origin: bottom; height: 17vh; }
+@keyframes ffCineBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.ff-cine-bust { position: absolute; bottom: 17vh; height: 66vh; z-index: 2; transition: transform .35s cubic-bezier(.2,.8,.2,1), filter .35s, opacity .35s; }
+.ff-cine-bust .ff-bust { height: 100%; filter: drop-shadow(0 18px 30px rgba(0,0,0,.65)); }
+.ff-cine-bust.is-left { left: -2vw; animation: ffCineInL .55s cubic-bezier(.2,.8,.2,1) both; }
+.ff-cine-bust.is-right { right: -2vw; animation: ffCineInR .55s cubic-bezier(.2,.8,.2,1) both; }
+.ff-cine-bust.is-listening { filter: brightness(.42) saturate(.7); transform: scale(.86); opacity: .9; }
+.ff-cine-bust.is-left.is-listening { transform: translateX(-8vw) scale(.86); }
+.ff-cine-bust.is-right.is-listening { transform: translateX(8vw) scale(.86); }
+.ff-cine-bust.is-speaking { filter: none; transform: scale(1); }
+@keyframes ffCineInL { from { translate: -60vw 0; } to { translate: 0 0; } }
+@keyframes ffCineInR { from { translate: 60vw 0; } to { translate: 0 0; } }
+.ff-cine-plate { position: absolute; bottom: 4%; left: 50%; translate: -50% 0; font-family: var(--font-display, inherit); font-weight: 900; font-style: italic;
+  font-size: clamp(18px, 3.4vw, 40px); letter-spacing: .04em; color: #fff; padding: .05em .55em; background: var(--ff-plate, #f59e0b);
+  transform: skewX(-12deg); box-shadow: 0 6px 0 rgba(0,0,0,.45); text-shadow: 0 2px 0 rgba(0,0,0,.35); white-space: nowrap; }
+.ff-cine-bust.is-listening .ff-cine-plate { opacity: .55; }
+.ff-cine-sub { position: absolute; left: 50%; bottom: 2.2vh; translate: -50% 0; width: min(92vw, 980px); z-index: 4; text-align: center;
+  animation: ffCineSub .3s ease-out both; }
+.ff-cine-who { font-family: var(--font-display, inherit); font-weight: 800; letter-spacing: .28em; text-transform: uppercase;
+  color: var(--ff-accent, #fbbf24); font-size: clamp(11px, 1.5vw, 16px); }
+.ff-cine-text { color: #fff; font-weight: 700; font-size: clamp(15px, 2.4vw, 28px); line-height: 1.2; margin-top: .15em; text-shadow: 0 2px 8px rgba(0,0,0,.9); }
+@keyframes ffCineSub { from { opacity: 0; translate: -50% 10px; } to { opacity: 1; translate: -50% 0; } }
+.ff-cine-vs { position: absolute; top: 40%; left: 50%; translate: -50% -50%; z-index: 4; display: flex; flex-direction: column; align-items: center;
+  animation: ffCineVs 1.6s cubic-bezier(.2,.8,.2,1) both; }
+.ff-cine-vs span { font-family: var(--font-display, inherit); font-weight: 900; font-style: italic; font-size: clamp(60px, 14vw, 200px); line-height: .9;
+  background: linear-gradient(180deg, #ffe066, #ffb21a 45%, #ff6a00); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 0 #3a1400) drop-shadow(0 16px 30px rgba(0,0,0,.6)); }
+.ff-cine-vs em { font-style: normal; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; color: #ff8fab; font-size: clamp(12px, 1.8vw, 20px);
+  text-shadow: 0 2px 8px rgba(0,0,0,.9); }
+@keyframes ffCineVs { 0% { opacity: 0; transform: scale(2.4); } 14% { opacity: 1; transform: scale(.95); } 22% { transform: scale(1); }
+  70% { opacity: 1; } 100% { opacity: 0; transform: scale(1.05); } }
+.ff-cine.is-couple .ff-cine-bar { background: linear-gradient(180deg, #1a0008, #000); }
+.ff-cine.is-couple .ff-cine-bar.is-top::after { content: '♥ ♥ ♥'; position: absolute; inset: 0; display: grid; place-items: center; color: #ff4d6d;
+  letter-spacing: 1.2em; font-size: clamp(10px, 1.6vw, 18px); opacity: .8; }
+.ff-cine-skip { position: absolute; top: 2.5vh; right: 2vw; z-index: 5; font-weight: 800; font-size: 13px; color: #111; background: #fbbf24;
+  border-radius: 6px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+@media (max-height: 520px) {
+  .ff-cine-bar { height: 9vh; } .ff-cine-bar.is-bottom { height: 19vh; }
+  .ff-cine-bust { bottom: 19vh; height: 64vh; }
+}
+@media (orientation: portrait) {
+  .ff-cine-bust { height: auto; width: 62vw; bottom: 17vh; }
+}
+/* faixa do especial com busto (boca mexendo) */
+.ff-super-portrait.ff-bust { height: 150%; width: auto; align-self: flex-end; }
+/* durante a abertura de cinema o placar e os controles saem de cena */
+.ff-hud-controls.is-cine .ff-hud-top,
+.ff-hud-controls.is-cine .ff-desktop-bar,
+.ff-hud-controls.is-cine .ff-touch-controls { opacity: 0; transition: opacity .3s; pointer-events: none; }

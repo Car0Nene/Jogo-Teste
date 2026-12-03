@@ -9,6 +9,7 @@ import { FighterPortrait } from './FighterBadgeSvg';
 import { DanielVictoryScene } from './DanielVictoryScene';
 import { TouchControls } from './TouchControls';
 import { usePlatform } from '../platform/platform';
+import { Bust, CinematicIntro } from './Cinematic';
 
 interface FightHudProps {
   hud: HudSnapshot;
@@ -49,7 +50,7 @@ function SuperCutin({ c }: { c: NonNullable<HudSnapshot['superCutin']> }) {
     >
       {c.full && <div className="ff-super-dim" />}
       <div className="ff-super-band">
-        <img className="ff-super-portrait" src={spec.portraitUrl} alt="" draggable={false} />
+        <Bust id={c.fighterId} mirror={right} className="ff-super-portrait" />
         <div className="ff-super-text">
           <div className="ff-super-who">{c.name}</div>
           <div className="ff-super-move">{c.move}</div>
@@ -275,7 +276,7 @@ export function FightHud({
 
   return (
     <div
-      className={`ff-hud-controls fixed inset-0 z-20 pointer-events-none flex flex-col justify-between origin-center ${compact ? 'is-compact' : ''} ${showTouch ? 'has-touch' : ''}`}
+      className={`ff-hud-controls fixed inset-0 z-20 pointer-events-none flex flex-col justify-between origin-center ${compact ? 'is-compact' : ''} ${showTouch ? 'has-touch' : ''} ${hud.phase === 'intro' && hud.introLine ? 'is-cine' : ''}`}
       data-hud={compact ? 'compact' : 'full'}
       style={hudScale !== 1 ? { '--hud-user-scale': hudScale } as React.CSSProperties : undefined}
     >
@@ -313,6 +314,7 @@ export function FightHud({
           <i />
         </div>
       )}
+      {hud.phase === 'intro' && hud.introLine && <CinematicIntro hud={hud} onSkip={onSkipIntro} />}
       {hud.superCutin && <SuperCutin key={hud.superCutin.key} c={hud.superCutin} />}
       {gameMode === 'training' && hud.training && hud.phase === 'fighting' && (
         <TrainingPanel
@@ -328,22 +330,6 @@ export function FightHud({
 
       {/* Anúncios (banner, fala de abertura, fim de luta) */}
       <div className="ff-hud-center flex-1 flex flex-col items-center justify-center min-h-0">
-        {hud.phase === 'intro' && hud.introLine && (
-          <div className="ff-intro-line pointer-events-auto bg-stone-950/92 border border-amber-300/40 rounded-lg px-5 py-3.5 max-w-xl w-full shadow-2xl animate-banner-pop flex items-center justify-between gap-4">
-            <div>
-              <div className="text-xs font-bold tracking-wide text-amber-300">{hud.introLine.name}</div>
-              <div className="text-sm md:text-base font-medium text-stone-100 mt-0.5">“{hud.introLine.text}”</div>
-            </div>
-            {hud.introLine.canSkip !== false && <button
-              type="button"
-              onClick={onSkipIntro}
-              className="px-3 py-1.5 min-h-[40px] rounded-md bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Pular
-            </button>}
-          </div>
-        )}
-
         {(hud.phase === 'banner' || hud.phase === 'ko' || (hud.phase === 'fighting' && hud.bannerText)) && (
           <div className="animate-banner-pop text-center">
             <div className="ff-banner-text font-display font-extrabold italic tracking-wider text-amber-300 drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)]">

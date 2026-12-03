@@ -36,6 +36,7 @@ import {
   buildCharacterRig,
   releaseUnusedFighterAtlases,
   setAtlasProfile,
+  hasAnim,
 } from './characterBuilder';
 import { createContactShadowTexture } from './proceduralTextures';
 import {
@@ -1510,7 +1511,8 @@ export class GameEngine {
     this.emitGame({ type: 'taunt', who: f.index, fighter: f.id });
     this.startAttackMove(f, {
       id: 'combo', label: 'Provocar', startup: 0.1, active: 0.1, recovery: 0.95,
-      damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0, anim: 'win',
+      damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0,
+      anim: hasAnim(f.id, 'taunt') ? 'taunt' : 'win',
     });
     f.meter = Math.min(100, f.meter + 8);
     // provocação sempre com voz: metade das vezes um áudio real da família (quando o personagem tem),
@@ -2861,7 +2863,8 @@ export class GameEngine {
     }
     if (f.y > 0.02) return;
     if (['attack', 'hitstun', 'blockstun', 'knockdown', 'transform', 'victory'].includes(f.state)) return;
-    this.startAttackMove(f, GRAB_MOVE, 'grab');
+    // quadros próprios de agarrão/arremesso quando o lutador tem; senão o golpe médio
+    this.startAttackMove(f, hasAnim(f.id, 'grab') ? { ...GRAB_MOVE, anim: 'grab' } : GRAB_MOVE, 'grab');
   }
 
   private step(dt: number) {
@@ -3052,6 +3055,7 @@ export class GameEngine {
           slip: f.slipTimer > 0,
           down: f.hp <= 0,
           knockdownDur: 0.85,
+          talking: this.matchPhase === 'intro' && this.introQueue[this.introIndex]?.speaker === (f.index === 0 ? 'p1' : 'p2'),
         }
       );
     }
@@ -3774,6 +3778,17 @@ export class GameEngine {
     this.matchPhase = 'ko';
     this.bannerText = 'K.O.!';
     this.phaseTimer = 2.3;
+    if (this.finishWinner !== null) {
+      // nocaute que fecha a partida: câmera lenta (simulação), close girando em quem caiu e eco
+      // (só imagem e som: ficam fora da re-simulação do rollback)
+      this.slowmoTimer = Math.max(this.slowmoTimer, 0.9);
+      if (!this.resim) {
+        this.koCamTimer = 1.7;
+        this.koCamX = loser.x;
+        this.koCamSide = loser.x >= winner.x ? 1 : -1;
+        this.snd.playKoEcho();
+      }
+    }
     winner.roundsWon++;
     winner.state = 'victory';
     winner.stateTimer = 0;
@@ -3875,6 +3890,41 @@ export class GameEngine {
     }, 700);
   }
 
+  /** câmera de cinema (só imagem, fora da simulação): quem fala na abertura e o nocaute final */
+  private cineSpeaker: 'p1' | 'p2' | null = null;
+  private koCamTimer = 0;
+  private koCamX = 0;
+  private koCamSide = 1;
+
+  private cinematicFocus(dt: number): { x: number; k: number; lift?: number; orbit?: number } | null {
+    if (!this.fighters) return null;
+    if (this.matchPhase === 'intro' && this.screenMode === 'fight') {
+      const line = this.introQueue[this.introIndex];
+      if (line) {
+        const f = this.fighters[line.speaker === 'p1' ? 0 : 1];
+        const total = (line.clip ? line.clip.dur : 1.8) + 0.4;
+        const prog = Math.min(1, Math.max(0, 1 - this.introLineTimer / total));
+        // corte seco na troca de quem fala, depois aproxima devagar (push-in)
+        if (this.cineSpeaker !== line.speaker) {
+          this.cineSpeaker = line.speaker;
+          this.cineCut = true;
+        }
+        return { x: f.x, k: 0.55 + 0.17 * prog, lift: 0.95, orbit: line.speaker === 'p1' ? 0.18 : -0.18 };
+      }
+    }
+    this.cineSpeaker = null;
+    if (this.koCamTimer > 0) {
+      this.koCamTimer = Math.max(0, this.koCamTimer - dt);
+      const age = 1.7 - this.koCamTimer;
+      const inK = Math.min(1, age / 0.35);
+      const outK = Math.min(1, this.koCamTimer / 0.45);
+      return { x: this.koCamX, k: 0.62 * Math.min(inK, outK), lift: 0.15, orbit: this.koCamSide * Math.min(1, age / 1.4) };
+    }
+    return null;
+  }
+
+  private cineCut = false;
+
   private updateFightCamera(dt: number) {
     if (!this.fighters) return;
     const [f1, f2] = this.fighters;
@@ -3907,10 +3957,16 @@ export class GameEngine {
       viewH: this.container.clientHeight,
       fovDeg: this.baseFov,
       superFocus,
+      focus: this.cinematicFocus(dt),
     });
     this._camTarget.set(shot.x + sx, shot.y + sy, shot.z);
     this._camLook.set(shot.lookX, shot.lookY, shot.lookZ);
-    this.camera.position.lerp(this._camTarget, 1 - Math.exp(-9 * dt));
+    if (this.cineCut) {
+      this.cineCut = false;
+      this.camera.position.copy(this._camTarget);
+    } else {
+      this.camera.position.lerp(this._camTarget, 1 - Math.exp(-(this.matchPhase === 'intro' ? 4 : 9) * dt));
+    }
     this.camera.lookAt(this._camLook);
     this.currentStage?.setParallax?.(this.camera.position.x);
   }
