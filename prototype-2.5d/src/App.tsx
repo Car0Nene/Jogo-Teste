@@ -230,7 +230,20 @@ export default function App() {
       (window as unknown as { __ffDiag?: Diagnostics }).__ffDiag = diag;
       (window as unknown as { __ffOnline?: typeof onlineSession }).__ffOnline = onlineSession;
     };
-    if (import.meta.env.DEV) exposeEngine();
+    if (import.meta.env.DEV) {
+      exposeEngine();
+      // só no modo de desenvolvimento: abre uma luta direto (gravação de trailer, testes visuais)
+      (window as unknown as { __ffDevFight?: unknown }).__ffDevFight = (p1: FighterId, p2: FighterId, stage: StageId, mode: GameMode = 'cpu') => {
+        setP1Id(p1);
+        setP2Id(p2);
+        setStageId(stage);
+        setGameMode(mode);
+        setPaused(false);
+        setScreen('fight');
+        engineRef.current?.startMatch(p1, p2, stage, mode, 'normal');
+      };
+      (window as unknown as { __ffDevScreen?: unknown }).__ffDevScreen = setScreen;
+    }
     if (Diagnostics.wanted()) {
       exposeEngine();
       diag.start();

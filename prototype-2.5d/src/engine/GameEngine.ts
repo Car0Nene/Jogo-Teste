@@ -2971,7 +2971,11 @@ export class GameEngine {
     } else if (this.matchPhase === 'fighting') {
       if (this.phaseTimer > 0) {
         this.phaseTimer = Math.max(0, this.phaseTimer - dt);
-        if (this.phaseTimer === 0) this.bannerText = '';
+        if (this.phaseTimer === 0) {
+          // o "LUTE!" some na hora certa (sem isso ficava na tela até o próximo aviso do HUD)
+          this.bannerText = '';
+          this.emitHud();
+        }
       }
 
       if (this.finishWinner !== null) {

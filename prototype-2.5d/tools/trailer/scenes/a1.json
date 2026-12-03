@@ -1,0 +1,4 @@
+{"name":"a1","p1":"carlos","p2":"juraci","stage":"padaria","frames":300,"skipIntro":true,"ai":[true],"difficulty":"hard",
+ "meters":[100,100],
+ "actions":[{"at":75,"js":"(()=>{const e=window.__ffEngine;const[a,d]=e.fighters;a.x=-1.6;d.x=1.6;a.meter=100;e.pressAction(a,'special')})()"},
+            {"at":190,"js":"(()=>{const e=window.__ffEngine;const[a,d]=e.fighters;d.meter=100;e.pressAction(d,'special')})()"}]}

@@ -1,0 +1,2 @@
+{"name":"b3","p1":"davi","p2":"daniel","stage":"quintal","frames":140,"skipIntro":true,"ai":[true],"difficulty":"hard","meters":[100,100],
+ "actions":[{"at":78,"js":"(()=>{const e=window.__ffEngine;const[a,d]=e.fighters;a.x=-1.7;d.x=1.7;a.meter=100;e.pressAction(a,'special')})()"}]}
