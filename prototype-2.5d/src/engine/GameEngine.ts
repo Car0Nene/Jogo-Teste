@@ -25,7 +25,7 @@ import { fitsAudience, genderedKey } from '../data/family';
 import { BORDOES, PRAYER, igKey, igrejaDur, isBatizado, isFeminino, type IgrejaKey } from '../data/igreja';
 import { assetUrl } from '../assetUrl';
 import { STAGES, StageId } from '../data/stages';
-import { CastVoiceEvent, STAGE_MUSIC, castKey, castKeyVariant, clipText, hasClip, soundEngine } from './audio';
+import { type AnnouncerKey, CastVoiceEvent, STAGE_MUSIC, castKey, castKeyVariant, clipText, hasClip, soundEngine } from './audio';
 import {
   AnimState,
   CharacterRig,
@@ -61,9 +61,12 @@ import { EMPTY_INPUT, HOLD_BITS, PRESS_BITS, RollbackSession, stableHash, type H
 const MUTED_SOUND = new Proxy({} as typeof soundEngine, { get: () => () => false });
 
 /** Campos da simulação (fora os lutadores e entidades) que entram no estado salvo do rollback. */
+/** Tempos (s) do anúncio do narrador na abertura: nome 1 → "versus" → nome 2 → ("couple fight!"). */
+const INTRO_ANNOUNCE = { versus: 0.95, p2: 1.75, end: 2.75, coupleExtra: 1.1 };
+
 const SIM_KEYS = [
   'matchPhase', 'phaseTimer', 'roundNumber', 'roundTimer', 'lastCountdownSec', 'bannerText', 'winnerIndex',
-  'finishTimer', 'finishWinner', 'finishGagUsed', 'introIndex', 'introLineTimer', 'hitstopTimer', 'superTimer',
+  'finishTimer', 'finishWinner', 'finishGagUsed', 'introIndex', 'introLineTimer', 'introPreroll', 'hitstopTimer', 'superTimer',
   'superDuration', 'superFocusX', 'slowmoTimer', 'superCutin', 'superCutinTimer', 'superKey', 'worldTime',
   'netIdSeq', 'perfectRounds', 'rngState', 'flashKey',
 ] as const;
@@ -164,7 +167,7 @@ export interface HudSnapshot {
   timer: number;
   winnerIndex: 0 | 1 | null;
   /** canSkip=false no online com rollback (os dois aparelhos seguem o mesmo tempo da apresentação) */
-  introLine: { speaker: 'p1' | 'p2'; name: string; text: string; canSkip?: boolean } | null;
+  introLine: { speaker: 'p1' | 'p2'; name: string; text: string; canSkip?: boolean; announcer?: boolean } | null;
   p1: HudFighterSnapshot;
   p2: HudFighterSnapshot;
   /** Cena de especial (cut-in): quem soltou, nome do golpe; key muda a cada especial. */
@@ -378,6 +381,9 @@ export class GameEngine {
   private finishGagUsed = false;
   private introIndex = 0;
   private introLineTimer = 0;
+  /** Narrador anunciando o confronto antes das falas ("JURACI! VERSUS! DAVI!"). Estado da simulação. */
+  private introPreroll = 0;
+  private introPrerollTotal = 0;
 
   private hitstopTimer = 0;
   /** Câmera do especial: aproxima de quem soltou o golpe enquanto o jogo congela. */
@@ -969,6 +975,11 @@ export class GameEngine {
     this.castVoice(f, isSub ? 'subSpecial' : 'special');
   }
 
+  /** Quem o narrador está apresentando agora (o 1º até o "versus" terminar, depois o 2º). */
+  private announcedSlot(): 'p1' | 'p2' {
+    return this.introPrerollTotal - this.introPreroll < INTRO_ANNOUNCE.p2 ? 'p1' : 'p2';
+  }
+
   private playIntroVoice(speakerSlot: 'p1' | 'p2') {
     if (!this.fighters) return;
     const f = speakerSlot === 'p1' ? this.fighters[0] : this.fighters[1];
@@ -1073,7 +1084,10 @@ export class GameEngine {
     this.introLineTimer = this.introQueue[0]?.clip ? this.introQueue[0].clip.dur + 0.4 : 2.2;
     this.matchPhase = 'intro';
     this.phaseTimer = 0;
-    if (this.introQueue[0]) this.playIntroVoice(this.introQueue[0].speaker);
+    // narrador em inglês apresenta a luta; as falas dos lutadores começam depois dele
+    this.introPrerollTotal = INTRO_ANNOUNCE.end + (p1 !== p2 && isSpouse(p1, p2) ? INTRO_ANNOUNCE.coupleExtra : 0);
+    this.introPreroll = this.introPrerollTotal;
+    this.snd.playAnnouncer(`name_${p1}` as AnnouncerKey);
     this.emitHud();
   }
 
@@ -2948,7 +2962,26 @@ export class GameEngine {
       return;
     }
 
-    if (this.matchPhase === 'intro') {
+    if (this.matchPhase === 'intro' && this.introPreroll > 0) {
+      const p1 = this.fighters[0].id;
+      const p2 = this.fighters[1].id;
+      const before = this.introPrerollTotal - this.introPreroll;
+      this.introPreroll -= dt;
+      const after = this.introPrerollTotal - this.introPreroll;
+      const crossed = (t: number) => before < t && after >= t;
+      if (crossed(INTRO_ANNOUNCE.versus)) this.snd.playAnnouncer('versus');
+      if (crossed(INTRO_ANNOUNCE.p2)) {
+        this.snd.playAnnouncer(`name_${p2}` as AnnouncerKey);
+        this.emitHud();
+      }
+      if (crossed(INTRO_ANNOUNCE.end) && this.introPreroll > 0) this.snd.playAnnouncer('couple_fight');
+      if (this.introPreroll <= 0) {
+        this.introPreroll = 0;
+        if (this.introQueue[0]) this.playIntroVoice(this.introQueue[0].speaker);
+        else this.beginRound(true);
+        this.emitHud();
+      }
+    } else if (this.matchPhase === 'intro') {
       this.introLineTimer -= dt;
       if (this.introLineTimer <= 0) {
         this.introIndex++;
@@ -3055,7 +3088,7 @@ export class GameEngine {
           slip: f.slipTimer > 0,
           down: f.hp <= 0,
           knockdownDur: 0.85,
-          talking: this.matchPhase === 'intro' && this.introQueue[this.introIndex]?.speaker === (f.index === 0 ? 'p1' : 'p2'),
+          talking: this.matchPhase === 'intro' && this.introPreroll <= 0 && this.introQueue[this.introIndex]?.speaker === (f.index === 0 ? 'p1' : 'p2'),
         }
       );
     }
@@ -3797,7 +3830,13 @@ export class GameEngine {
     loser.state = 'knockdown';
     loser.stateTimer = 0;
     this.snd.playKO();
-    if (!this.coupleSay(loser, 'ko', winner) && !this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
+    this.snd.playAnnouncer(perfect ? 'perfect' : 'ko');
+    // a fala de quem caiu entra logo depois do "K.O.!" do narrador (sem embolar)
+    const loserLine = () => {
+      if (!this.coupleSay(loser, 'ko', winner) && !this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
+    };
+    if (this.resim || typeof window === 'undefined') loserLine();
+    else window.setTimeout(loserLine, perfect ? 950 : 700);
     if (FUN_LINES[winner.id]?.winVs?.[loser.id]) this.funSay(winner, 'win', loser, 1900);
     setTimeout(() => {
       if (!this.disposed) this.snd.playClip('narrator', 'victory');
@@ -3898,6 +3937,14 @@ export class GameEngine {
 
   private cinematicFocus(dt: number): { x: number; k: number; lift?: number; orbit?: number } | null {
     if (!this.fighters) return null;
+    if (this.matchPhase === 'intro' && this.screenMode === 'fight' && this.introPreroll > 0) {
+      const slot = this.announcedSlot();
+      if (this.cineSpeaker !== slot) {
+        this.cineSpeaker = slot;
+        this.cineCut = true;
+      }
+      return { x: this.fighters[slot === 'p1' ? 0 : 1].x, k: 0.62, lift: 0.9, orbit: slot === 'p1' ? 0.22 : -0.22 };
+    }
     if (this.matchPhase === 'intro' && this.screenMode === 'fight') {
       const line = this.introQueue[this.introIndex];
       if (line) {
@@ -3975,8 +4022,17 @@ export class GameEngine {
     if (!this.fighters || this.resim) return;
     const [f1, f2] = this.fighters;
     const curIntro = this.introQueue[this.introIndex];
+    const announced = this.introPreroll > 0 ? this.announcedSlot() : null;
     const introLine =
-      this.matchPhase === 'intro' && curIntro
+      this.matchPhase === 'intro' && announced
+        ? {
+            speaker: announced,
+            name: FIGHTERS[announced === 'p1' ? f1.id : f2.id].name,
+            text: '',
+            canSkip: this.rb === null,
+            announcer: true,
+          }
+        : this.matchPhase === 'intro' && curIntro
         ? {
             speaker: curIntro.speaker,
             name: FIGHTERS[curIntro.speaker === 'p1' ? f1.id : f2.id].name,

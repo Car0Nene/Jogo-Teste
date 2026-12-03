@@ -47,6 +47,11 @@ export const BANTER: Array<{ a: FighterId; b: FighterId; weight?: number; lines:
   { a: 'franciely', b: 'davi', weight: 2, lines: [{ who: 'franciely', key: 'bt_davi', dur: 3.0 }, { who: 'davi', key: 'bt_franciely', dur: 2.53 }] },
   { a: 'gabi', b: 'davi', weight: 2, lines: [{ who: 'gabi', key: 'bt_davi', dur: 4.86 }, { who: 'davi', key: 'bt_gabi', dur: 2.01 }] },
   { a: 'tainara', b: 'davi', weight: 2, lines: [{ who: 'tainara', key: 'bt_davi', dur: 2.59 }, { who: 'davi', key: 'bt_tainara', dur: 3.06 }] },
+  // pares que só tinham uma fala solta: agora conversam (tratamento pelo parentesco: pai, tio, sogro, cunhado)
+  { a: 'pedro', b: 'gabi', weight: 2, lines: [{ who: 'pedro', key: 'bt_gabi', dur: 2.87 }, { who: 'gabi', key: 'bt_pedro', dur: 2.04 }] },
+  { a: 'pedro', b: 'tainara', weight: 2, lines: [{ who: 'pedro', key: 'bt_tainara', dur: 2.61 }, { who: 'tainara', key: 'bt_pedro', dur: 1.93 }] },
+  { a: 'pedro', b: 'carlos', weight: 2, lines: [{ who: 'pedro', key: 'bt_carlos', dur: 1.7 }, { who: 'carlos', key: 'bt_pedro', dur: 3.11 }] },
+  { a: 'davi', b: 'carlos', weight: 2, lines: [{ who: 'davi', key: 'bt_carlos', dur: 3.34 }, { who: 'carlos', key: 'vsDavi', dur: 1.52 }] },
 ];
 
 /** Provocação da dupla; quando há mais de uma, sorteia (as reações novas têm peso maior). */

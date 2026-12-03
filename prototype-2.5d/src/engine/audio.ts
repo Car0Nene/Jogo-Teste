@@ -17,7 +17,12 @@ export type AnnouncerKey =
   | 'time'
   | 'you_win'
   | 'you_lose'
-  | 'tie';
+  | 'tie'
+  | 'ko'
+  | 'perfect'
+  | 'versus'
+  | 'couple_fight'
+  | `name_${string}`;
 
 export const STAGE_MUSIC: Record<StageId, MusicTrackId> = {
   padaria: 'padaria',
@@ -38,7 +43,12 @@ const TRACK_PATHS: Record<MusicTrackId, string> = {
   praia: assetUrl('/assets/music/estagio-praia'),
 };
 
-const ANNOUNCER_KEYS: AnnouncerKey[] = ['round_1', 'round_2', 'round_3', 'final_round', 'fight', 'combo', 'time', 'you_win', 'you_lose', 'tie'];
+/** Narrador em inglês (ElevenLabs, voz de locutor de arena). */
+const ANNOUNCER_KEYS: AnnouncerKey[] = [
+  'round_1', 'round_2', 'round_3', 'final_round', 'fight', 'combo', 'time', 'you_win', 'you_lose', 'tie',
+  'ko', 'perfect', 'versus', 'couple_fight',
+  ...['juraci', 'carlos', 'pedro', 'paula', 'franciely', 'gabi', 'davi', 'tainara', 'daniel'].map((id) => `name_${id}` as AnnouncerKey),
+];
 const announcerUrl = (key: AnnouncerKey) => assetUrl(`/assets/voice/arcade/${key}.mp3`);
 
 /**
@@ -235,15 +245,15 @@ for (const [id, byEvent] of Object.entries(CAST_VARIANTS)) {
 
 /** Provocações a dois (elenco clonado): bt_<adversário> = /assets/voice/elenco/<quem>/bt-<adversário>.mp3 */
 export const BANTER_FILES: Record<string, string[]> = {
-  pedro: ['daniel', 'juraci', 'paula', 'franciely', 'davi'],
+  pedro: ['daniel', 'juraci', 'paula', 'franciely', 'davi', 'gabi', 'tainara', 'carlos'],
   daniel: ['pedro', 'tainara', 'juraci', 'carlos', 'paula', 'franciely', 'gabi', 'davi'],
   juraci: ['pedro', 'paula', 'franciely', 'gabi', 'tainara', 'daniel', 'davi'],
   paula: ['pedro', 'juraci', 'franciely', 'gabi', 'tainara', 'carlos', 'daniel', 'davi'],
-  carlos: ['franciely', 'paula', 'gabi', 'tainara', 'daniel'],
+  carlos: ['franciely', 'paula', 'gabi', 'tainara', 'daniel', 'pedro'],
   franciely: ['carlos', 'gabi', 'juraci', 'paula', 'tainara', 'pedro', 'daniel', 'davi'],
-  tainara: ['daniel', 'juraci', 'paula', 'franciely', 'gabi', 'carlos', 'davi'],
-  gabi: ['franciely', 'juraci', 'paula', 'tainara', 'carlos', 'daniel', 'davi'],
-  davi: ['juraci', 'pedro', 'paula', 'daniel', 'franciely', 'gabi', 'tainara'],
+  tainara: ['daniel', 'juraci', 'paula', 'franciely', 'gabi', 'carlos', 'davi', 'pedro'],
+  gabi: ['franciely', 'juraci', 'paula', 'tainara', 'carlos', 'daniel', 'davi', 'pedro'],
+  davi: ['juraci', 'pedro', 'paula', 'daniel', 'franciely', 'gabi', 'tainara', 'carlos'],
 };
 for (const [id, foes] of Object.entries(BANTER_FILES)) {
   const clips = (CLIPS[id] ??= {});

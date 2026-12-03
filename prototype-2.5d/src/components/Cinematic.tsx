@@ -93,18 +93,18 @@ export function CinematicIntro({ hud, onSkip }: { hud: HudSnapshot; onSkip: () =
       <div className="ff-cine-bar is-top" />
       <div className="ff-cine-bar is-bottom" />
       <div className={`ff-cine-bust is-left ${line.speaker === 'p1' ? 'is-speaking' : 'is-listening'}`}>
-        <Bust id={p1} talking={line.speaker === 'p1'} />
+        <Bust id={p1} talking={!line.announcer && line.speaker === 'p1'} />
         <div className="ff-cine-plate" style={{ ['--ff-plate' as string]: FIGHTERS[p1].accentHex }}>{FIGHTERS[p1].name}</div>
       </div>
       <div className={`ff-cine-bust is-right ${line.speaker === 'p2' ? 'is-speaking' : 'is-listening'}`}>
-        <Bust id={p2} mirror talking={line.speaker === 'p2'} />
+        <Bust id={p2} mirror talking={!line.announcer && line.speaker === 'p2'} />
         <div className="ff-cine-plate" style={{ ['--ff-plate' as string]: FIGHTERS[p2].accentHex }}>{FIGHTERS[p2].name}</div>
       </div>
       <div className="ff-cine-vs" aria-hidden="true">
         <span>VS</span>
         {couple && <em>♥ briga de casal ♥</em>}
       </div>
-      <div className="ff-cine-sub" key={`${line.speaker}:${line.text}`}>
+      <div className="ff-cine-sub" key={`${line.speaker}:${line.text}:${line.announcer ? 1 : 0}`}>
         <div className="ff-cine-who">{line.name}</div>
         {line.text && <div className="ff-cine-text">“{line.text}”</div>}
       </div>

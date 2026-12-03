@@ -395,6 +395,8 @@ test('cast voices exist and play on select, specials, KO and victory', async ({ 
     out.carlosFe = played.join(',');
     played.length = 0;
     engine.triggerKO(make('pedro'), make('tainara'));
+    // a fala de quem caiu entra logo depois do "K.O.!" do narrador
+    await new Promise((r) => setTimeout(r, 1200));
     out.ko = played.join(',');
     return out;
   });
@@ -465,7 +467,7 @@ test('move structure, low guard, training data and story assets', async ({ page,
   }
   expect(r.low.low).toBe(true);
   expect(r.low.knockdown).toBe(true);
-  expect(r.bt.length).toBe(62); // 30 reações + 16 pares novos × 2 (todo par de adversários tem diálogo)
+  expect(r.bt.length).toBe(70); // 30 reações + 16 pares novos × 2 + 8 falas novas (pai, tio, sogro, cunhado)
   for (const [who, key, text] of r.bt) {
     expect(text, `${who}.${key}`).not.toBe('');
     expect((await request.get(`/assets/voice/elenco/${who}/${key.replace('bt_', 'bt-')}.mp3`)).status(), `${who}.${key}`).toBe(200);
