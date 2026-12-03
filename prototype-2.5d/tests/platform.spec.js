@@ -394,9 +394,13 @@ test('cast voices exist and play on select, specials, KO and victory', async ({ 
     engine.trySpecial(carlos, false);
     out.carlosFe = played.join(',');
     played.length = 0;
-    engine.triggerKO(make('pedro'), make('tainara'));
-    // a fala de quem caiu entra logo depois do "K.O.!" do narrador
-    await new Promise((r) => setTimeout(r, 1200));
+    // luta em andamento: as falas atrasadas só tocam na partida em que foram agendadas
+    const koWinner = make('pedro');
+    const koLoser = make('tainara');
+    Object.assign(engine, { disposed: false, fighters: [koWinner, koLoser], matchToken: 1, resim: false });
+    engine.triggerKO(koWinner, koLoser);
+    // a fala de quem caiu entra logo depois do "K.O.!" do narrador (antes do "victory" de 1,1 s)
+    await new Promise((r) => setTimeout(r, 950));
     out.ko = played.join(',');
     return out;
   });

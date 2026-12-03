@@ -875,6 +875,7 @@ export class GameEngine {
   }
 
   public setScreenMode(mode: ScreenMode) {
+    if (mode !== 'fight') this.matchToken++;
     this.screenMode = mode;
     this.setMirror(false);
     this.updateProjection();
@@ -1034,6 +1035,7 @@ export class GameEngine {
     this.spawnFighters(p1, p2);
     this.clearEntities();
     this.snd.stopAllVoices();
+    this.matchToken++;
     this.snd.preloadFighterVoices([p1, p2, 'narrator']);
     void this.snd.preloadSfx();
     this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3']);
@@ -1593,7 +1595,7 @@ export class GameEngine {
     this.spawnSparks(f.x, f.y + 1.2, 0xffffff, 10);
     this.spawnPop(isFeminino(f.id) ? 'ABENÇOADA!' : 'ABENÇOADO!', f.x, f.y + 2.4, '#fde68a');
     this.snd.playBless();
-    setTimeout(() => {
+    this.later(() => {
       if (!this.disposed && this.fighters) this.speak(f, f.id, igKey(Math.random() < 0.5 ? 'aleluia' : 'gloria'), 0);
     }, 450);
   }
@@ -1674,7 +1676,7 @@ export class GameEngine {
     if (Math.random() >= COUPLE_CHANCE[trigger]) return false;
     f.lastFunKey = key;
     if (delayMs > 0) {
-      setTimeout(() => {
+      this.later(() => {
         if (!this.disposed && this.fighters) this.speak(f, f.id, key, 0, true);
       }, delayMs);
       return true;
@@ -1698,7 +1700,7 @@ export class GameEngine {
     const key = options[Math.floor(Math.random() * options.length)];
     f.lastFunKey = key;
     if (delayMs > 0) {
-      setTimeout(() => {
+      this.later(() => {
         if (!this.disposed && this.fighters) this.speak(f, f.id, key, 0, caption);
       }, delayMs);
       return true;
@@ -2364,7 +2366,7 @@ export class GameEngine {
     if (who) {
       // Dadá (batizado): às vezes chega com um "Ó Glória! Chão limpinho!"
       const key = kind === 'dog' ? (Math.random() < 0.5 ? 'protect' : 'lick') : Math.random() < 0.5 ? 'reply' : igKey('gloria');
-      setTimeout(() => {
+      this.later(() => {
         if (!this.disposed) this.speak(owner, who, key, 0);
       }, 1700);
     }
@@ -2533,6 +2535,7 @@ export class GameEngine {
     this.loadStage(stageId);
     this.spawnFighters(p1, p2);
     this.clearEntities();
+    this.matchToken++;
     this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3']);
     this.warmupFighterTextures();
     this.screenMode = 'fight';
@@ -3174,6 +3177,21 @@ export class GameEngine {
   }
 
   private cpuAiFor: FighterId | null = null;
+
+  /** Cada partida tem um número: fala atrasada de uma luta que já acabou não toca na próxima. */
+  private matchToken = 0;
+
+  /**
+   * Fala/som com atraso (setTimeout) presa à partida atual. Não agenda nada durante a re-simulação
+   * do rollback (senão a fala tocaria de novo, de verdade, quando a correção termina).
+   */
+  private later(fn: () => void, ms: number) {
+    if (this.resim || typeof window === 'undefined') return;
+    const token = this.matchToken;
+    window.setTimeout(() => {
+      if (!this.disposed && this.fighters && token === this.matchToken) fn();
+    }, ms);
+  }
 
   private isP2Cpu() {
     return this.gameMode === 'cpu' || (this.gameMode === 'training' && this.trainingOpts.dummy === 'cpu');
@@ -3836,9 +3854,9 @@ export class GameEngine {
       if (!this.coupleSay(loser, 'ko', winner) && !this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
     };
     if (this.resim || typeof window === 'undefined') loserLine();
-    else window.setTimeout(loserLine, perfect ? 950 : 700);
+    else this.later(loserLine, perfect ? 950 : 700);
     if (FUN_LINES[winner.id]?.winVs?.[loser.id]) this.funSay(winner, 'win', loser, 1900);
-    setTimeout(() => {
+    this.later(() => {
       if (!this.disposed) this.snd.playClip('narrator', 'victory');
     }, 1100);
     this.shakeTimer = 0.35;
@@ -3900,7 +3918,7 @@ export class GameEngine {
       const wk = coupleWin || church || funWin ? null : winClip && Math.random() < 0.4 ? winClip : castKeyVariant(winId, 'win', (k) => this.fits(winnerF, k));
       if (funWin) this.funSay(winnerF, 'win', loserF, 700);
       if (wk) {
-        setTimeout(() => {
+        this.later(() => {
           if (!this.disposed && this.fighters) this.speak(this.fighters.find((x) => x.id === winId) ?? this.fighters[0], winId, wk, 0);
         }, 700);
       }
@@ -3920,10 +3938,10 @@ export class GameEngine {
     const both = isBatizado(loser.id);
     const first: IgrejaKey = both ? 'fairplay' : 'convite';
     const reply: IgrejaKey = both ? (Math.random() < 0.5 ? 'abencoe' : 'paz_amem') : 'resposta';
-    setTimeout(() => {
+    this.later(() => {
       if (this.disposed || !this.fighters) return;
       this.speak(winner, winner.id, igKey(first), 0);
-      setTimeout(() => {
+      this.later(() => {
         if (!this.disposed && this.fighters && hasClip(loser.id, igKey(reply))) this.speak(loser, loser.id, igKey(reply), 0);
       }, (igrejaDur(winner.id, genderedKey(winner.id, igKey(first), loser.id, (k) => hasClip(winner.id, k)).slice(3) as IgrejaKey) + 0.45) * 1000);
     }, 700);

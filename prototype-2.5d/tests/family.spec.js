@@ -132,3 +132,31 @@ test('casais: na luta, a fala de casal só sai contra o cônjuge', async ({ page
   expect(outro.ok).toBe(false);
   expect(outro.said).toEqual([]);
 });
+
+test('falas atrasadas de uma luta não tocam na próxima, e o narrador apresenta o confronto', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(120000);
+  await page.goto('/?nointro=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    const { soundEngine } = await import('/src/engine/audio.ts');
+    const played = [];
+    const clip = soundEngine.playClip.bind(soundEngine);
+    const ann = soundEngine.playAnnouncer.bind(soundEngine);
+    soundEngine.playClip = (w, k, t) => { played.push(`${w}:${k}`); return clip(w, k, t); };
+    soundEngine.playAnnouncer = (k) => { played.push(`NARR:${k}`); return ann(k); };
+    e.startMatch('tainara', 'pedro', 'festa', 'cpu', 'normal');
+    const intro = played.slice();
+    e.skipIntro();
+    e.triggerKO(e.fighters[0], e.fighters[1]);
+    played.length = 0;
+    // troca de luta antes das falas atrasadas do nocaute (perdedor, "victory")
+    e.startMatch('davi', 'daniel', 'bar', 'cpu', 'normal');
+    e.skipIntro();
+    await new Promise((res) => setTimeout(res, 2000));
+    return { intro, after: played.filter((x) => !x.startsWith('NARR:')) };
+  });
+  expect(r.intro).toContain('NARR:name_tainara');
+  expect(r.after.filter((x) => x.startsWith('tainara:') || x.startsWith('pedro:') || x === 'narrator:victory')).toEqual([]);
+});
