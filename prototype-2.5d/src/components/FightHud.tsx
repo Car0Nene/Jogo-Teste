@@ -334,13 +334,13 @@ export function FightHud({
               <div className="text-xs font-bold tracking-wide text-amber-300">{hud.introLine.name}</div>
               <div className="text-sm md:text-base font-medium text-stone-100 mt-0.5">“{hud.introLine.text}”</div>
             </div>
-            <button
+            {hud.introLine.canSkip !== false && <button
               type="button"
               onClick={onSkipIntro}
               className="px-3 py-1.5 min-h-[40px] rounded-md bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
             >
               Pular
-            </button>
+            </button>}
           </div>
         )}
 

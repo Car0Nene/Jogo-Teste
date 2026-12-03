@@ -775,15 +775,15 @@ export const INTRO_MATCHUPS: Record<string, DialogueExchange[][]> = {
   ],
 };
 
-export function pickIntroDialogue(p1: FighterId, p2: FighterId): DialogueExchange[] {
+export function pickIntroDialogue(p1: FighterId, p2: FighterId, rand: () => number = Math.random): DialogueExchange[] {
   const key = `${p1}>${p2}`;
   const pool = INTRO_MATCHUPS[key];
   if (pool && pool.length) {
-    return pool[Math.floor(Math.random() * pool.length)];
+    return pool[Math.floor(rand() * pool.length)];
   }
   const reverse = INTRO_MATCHUPS[`${p2}>${p1}`];
   if ((p1 === 'davi' || p2 === 'davi') && reverse?.length) {
-    return reverse[Math.floor(Math.random() * reverse.length)].map((line) => ({
+    return reverse[Math.floor(rand() * reverse.length)].map((line) => ({
       ...line, speaker: line.speaker === 'p1' ? 'p2' : 'p1',
     }));
   }
@@ -809,7 +809,7 @@ export function pickIntroDialogue(p1: FighterId, p2: FighterId): DialogueExchang
       { speaker: 'p2', text: 'Então vamos resolver logo!' },
     ],
   ];
-  return generics[Math.floor(Math.random() * generics.length)];
+  return generics[Math.floor(rand() * generics.length)];
 }
 
 const gagMove = (label: string, finisher: GagId, anim: string, startup: number, active: number, recovery: number): MoveSpec => ({

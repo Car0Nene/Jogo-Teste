@@ -122,24 +122,33 @@ const STUN_SERVERS: RTCIceServer[] = [
  */
 const TURN_ENDPOINT = 'https://familia-fighter-turn.familia-fighter.workers.dev';
 let iceCache: { servers: RTCIceServer[]; until: number } | null = null;
+let iceInflight: Promise<RTCIceServer[]> | null = null;
 
+/** Servidores ICE: STUN sempre; TURN quando o serviço responde. Uma busca por vez, e o resultado fica guardado
+ *  (falha também, por 1 min) — assim a conexão não espera de novo pelo serviço a cada tentativa. */
 async function iceServers(useTurn: boolean): Promise<RTCIceServer[]> {
   if (!useTurn) return STUN_SERVERS;
   if (iceCache && iceCache.until > Date.now()) return iceCache.servers;
-  try {
-    const ctl = new AbortController();
-    const timer = window.setTimeout(() => ctl.abort(), 2500);
-    const r = await fetch(TURN_ENDPOINT, { signal: ctl.signal, cache: 'no-store' });
-    window.clearTimeout(timer);
-    if (!r.ok) throw new Error(String(r.status));
-    const data = (await r.json()) as { iceServers?: RTCIceServer[] };
-    if (!data.iceServers?.length) throw new Error('sem servidores');
-    // credenciais valem 3 h; renova com folga
-    iceCache = { servers: [...STUN_SERVERS, ...data.iceServers], until: Date.now() + 2 * 3600 * 1000 };
-    return iceCache.servers;
-  } catch {
-    return STUN_SERVERS;
-  }
+  if (iceInflight) return iceInflight;
+  iceInflight = (async () => {
+    try {
+      const ctl = new AbortController();
+      const timer = window.setTimeout(() => ctl.abort(), 2500);
+      const r = await fetch(TURN_ENDPOINT, { signal: ctl.signal, cache: 'no-store' });
+      window.clearTimeout(timer);
+      if (!r.ok) throw new Error(String(r.status));
+      const data = (await r.json()) as { iceServers?: RTCIceServer[] };
+      if (!data.iceServers?.length) throw new Error('sem servidores');
+      // credenciais valem 3 h; renova com folga
+      iceCache = { servers: [...STUN_SERVERS, ...data.iceServers], until: Date.now() + 2 * 3600 * 1000 };
+    } catch {
+      iceCache = { servers: STUN_SERVERS, until: Date.now() + 60 * 1000 };
+    } finally {
+      iceInflight = null;
+    }
+    return iceCache!.servers;
+  })();
+  return iceInflight;
 }
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -418,6 +427,8 @@ class OnlineSession {
       }
       this.lobby = t;
       this.set({ transport: t.kind });
+      // credenciais TURN já buscadas: na hora de conectar com o outro jogador não tem espera extra
+      void iceServers(t.kind === 'supabase');
       t.onPresence((list) => {
         const seen = new Set<string>();
         const entries: LobbyEntry[] = [];
@@ -473,6 +484,7 @@ class OnlineSession {
     try {
       const t = await this.openTransport(`ff-room-${code}`);
       this.room = t;
+      void iceServers(t.kind === 'supabase');
       const me = { ...this.state.me, ready: true };
       this.set({
         me,
@@ -505,6 +517,7 @@ class OnlineSession {
     try {
       const t = await this.openTransport(`ff-room-${code}`);
       this.room = t;
+      void iceServers(t.kind === 'supabase');
       const me = { ...this.state.me, ready: false };
       this.set({ me, transport: t.kind });
       t.onMessage((m) => this.onRoomMsg(m));
@@ -519,7 +532,9 @@ class OnlineSession {
           window.clearInterval(this.joinTimer);
           return;
         }
-        if (++tries >= 6) {
+        // o anfitrião no celular com a tela apagada/aba em segundo plano demora a responder
+        if (++tries === 4) this.set({ notice: `Procurando a sala ${code}… (peça para quem criou deixar o jogo aberto na tela)` });
+        if (tries >= 12) {
           window.clearInterval(this.joinTimer);
           void this.leaveRoom(true);
           this.reset(`Sala ${code} não encontrada. Confira o código com quem criou.`);
@@ -727,12 +742,17 @@ class OnlineSession {
 
   // ------------------------------------------------ conexão direta (WebRTC)
 
+  /**
+   * Nova conexão direta. Os candidatos (ICE) do outro lado que chegam enquanto buscamos as credenciais TURN
+   * ficam guardados em pendingIce e entram depois — antes eram descartados aqui, e o convidado perdia os
+   * caminhos do anfitrião (conexão lenta ou que não fechava).
+   */
   private async newPeer(): Promise<RTCPeerConnection> {
-    this.closePeer();
+    this.closePeer(true);
     const servers = await iceServers(this.state.transport === 'supabase');
+    this.closePeer(true);
     const pc = new RTCPeerConnection({ iceServers: servers });
     this.pc = pc;
-    this.pendingIce = [];
     const other = () => (this.state.role === 'host' ? this.state.room?.guest?.id : this.state.room?.host.id);
     pc.onicecandidate = (e) => {
       if (e.candidate) this.room?.send({ t: 'ice', from: this.state.me.id, to: other(), c: e.candidate.toJSON() });
@@ -757,6 +777,8 @@ class OnlineSession {
     const guestId = this.state.room?.guest?.id;
     if (!guestId) return;
     this.set({ link: 'connecting' });
+    // anfitrião começa uma oferta nova: candidatos de tentativas antigas não servem
+    this.pendingIce = [];
     const pc = await this.newPeer();
     const dc = pc.createDataChannel('game', { ordered: true });
     this.bindChannel(dc);
@@ -766,17 +788,16 @@ class OnlineSession {
       await pc.setLocalDescription(offer);
       this.room?.send({ t: 'sdp', from: this.state.me.id, to: guestId, d: pc.localDescription?.toJSON() });
     } catch {
-      this.set({ link: 'failed' });
+      if (this.pc === pc) this.set({ link: 'failed' });
     }
   }
 
   private async acceptOffer(offer: RTCSessionDescriptionInit) {
     const hostId = this.state.room?.host.id;
     this.set({ link: 'connecting' });
-    const pending = this.pendingIce;
+    // candidatos que chegarem enquanto buscamos as credenciais TURN ficam em pendingIce (newPeer não apaga)
     const pc = await this.newPeer();
-    // candidatos que chegaram enquanto buscávamos as credenciais TURN
-    this.pendingIce = pending;
+    this.set({ link: 'connecting' });
     pc.ondatachannel = (e) => {
       if (e.channel.label === 'state') this.bindStateChannel(e.channel);
       else this.bindChannel(e.channel);
@@ -788,7 +809,7 @@ class OnlineSession {
       await pc.setLocalDescription(answer);
       this.room?.send({ t: 'sdp', from: this.state.me.id, to: hostId, d: pc.localDescription?.toJSON() });
     } catch {
-      this.set({ link: 'failed' });
+      if (this.pc === pc) this.set({ link: 'failed' });
     }
   }
 
@@ -812,7 +833,8 @@ class OnlineSession {
     list.forEach((c) => this.addIce(c));
   }
 
-  private closePeer() {
+  /** keepIce: mantém os candidatos guardados (troca de conexão no meio da negociação) */
+  private closePeer(keepIce = false) {
     window.clearInterval(this.pingTimer);
     window.clearTimeout(this.hudTimer);
     try {
@@ -831,7 +853,7 @@ class OnlineSession {
     this.stream = null;
     this.dc = null;
     this.pc = null;
-    this.pendingIce = [];
+    if (!keepIce) this.pendingIce = [];
     if (this.state.link !== 'none' || this.state.remoteStream) this.set({ link: 'none', pingMs: null, remoteStream: null });
   }
 

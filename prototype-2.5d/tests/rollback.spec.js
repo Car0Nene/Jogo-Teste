@@ -54,6 +54,12 @@ test('rollback: dois aparelhos rodam a mesma luta com rede ruim e continuam sinc
     expect(await p.evaluate(() => [window.__ffEngine.getGameMode(), window.__ffEngine.fighters[0].id, window.__ffEngine.fighters[1].id])).toEqual(['online', 'carlos', 'pedro']);
   }
 
+  // falas antes da luta: a mesma conversa nos dois aparelhos (sorteada com a semente da partida)
+  const intros = [];
+  for (const p of [host, guest]) intros.push(await p.evaluate(() => window.__ffEngine.introQueue.map((l) => l.text).join(' | ')));
+  expect(intros[0].length).toBeGreaterThan(5);
+  expect(intros[1]).toBe(intros[0]);
+
   // rede ruim: 40–90 ms de atraso, variação e 5% de pacotes de comando perdidos
   for (const p of [host, guest]) {
     await p.evaluate(() => {

@@ -162,7 +162,8 @@ export interface HudSnapshot {
   roundNumber: number;
   timer: number;
   winnerIndex: 0 | 1 | null;
-  introLine: { speaker: 'p1' | 'p2'; name: string; text: string } | null;
+  /** canSkip=false no online com rollback (os dois aparelhos seguem o mesmo tempo da apresentação) */
+  introLine: { speaker: 'p1' | 'p2'; name: string; text: string; canSkip?: boolean } | null;
   p1: HudFighterSnapshot;
   p2: HudFighterSnapshot;
   /** Cena de especial (cut-in): quem soltou, nome do golpe; key muda a cada especial. */
@@ -659,8 +660,10 @@ export class GameEngine {
     this.rngState = seed >>> 0 || 1;
     // relógio da luta começa do zero nos dois aparelhos (o tempo de menu de cada um é diferente)
     this.worldTime = 0;
-    // a apresentação tem falas sorteadas e duração variável: no online com rollback começa direto
-    this.skipIntro();
+    // a apresentação (falas antes da luta) é sorteada com a semente da partida: igual nos dois aparelhos,
+    // e o tempo dela corre dentro da simulação (introIndex/introLineTimer estão no estado do rollback)
+    this.snd.stopAllVoices();
+    this.beginIntro(p1, p2, this.rng.bind(this));
     this.lastTimestamp = performance.now();
     this.simAccum = 0;
     this.rb = new RollbackSession<SimState>(
@@ -1041,32 +1044,41 @@ export class GameEngine {
       this.introQueue = [];
       this.beginRound(false);
     } else {
-      // provocação a dois (áudios reais e falas do elenco) quando a dupla tem; senão, o diálogo normal
-      const banter = p1 !== p2 ? findBanter(p1, p2) : null;
-      // dois batizados se cumprimentam com a paz de Deus antes da luta (irmão/irmã)
-      const paz = p1 !== p2 && isBatizado(p1) && isBatizado(p2) && Math.random() < 0.75;
-      if (paz) {
-        const k1 = igKey(isFeminino(p2) ? 'paz_irma' : 'paz_irmao');
-        const k2 = igKey('paz_amem');
-        this.introQueue = [
-          { speaker: 'p1', text: clipText(p1, k1) ?? '', clip: { who: p1, key: k1, dur: igrejaDur(p1, isFeminino(p2) ? 'paz_irma' : 'paz_irmao') } },
-          { speaker: 'p2', text: clipText(p2, k2) ?? '', clip: { who: p2, key: k2, dur: igrejaDur(p2, 'paz_amem') } },
-        ];
-      } else
-      this.introQueue = banter
-        ? banter.lines.map((l) => ({ speaker: (l.who === p1 ? 'p1' : 'p2') as 'p1' | 'p2', text: clipText(l.who, l.key) ?? '', clip: l }))
-        : pickIntroDialogue(p1, p2);
-      this.introIndex = 0;
-      this.introLineTimer = this.introQueue[0]?.clip ? this.introQueue[0].clip.dur + 0.4 : 2.2;
-      this.matchPhase = 'intro';
-      this.phaseTimer = 0;
-      if (this.introQueue[0]) this.playIntroVoice(this.introQueue[0].speaker);
-      this.emitHud();
+      this.beginIntro(p1, p2, Math.random);
     }
   }
 
+  /**
+   * Falas antes da luta: provocação a dois (áudios reais e falas do elenco) quando a dupla tem, senão o diálogo
+   * escrito; dois batizados se cumprimentam com a paz de Deus. O sorteio usa `rand` — no online com rollback é o
+   * sorteio da partida (mesma semente nos dois aparelhos), então os dois ouvem a mesma conversa no mesmo tempo.
+   */
+  private beginIntro(p1: FighterId, p2: FighterId, rand: () => number) {
+    const banter = p1 !== p2 ? findBanter(p1, p2, rand) : null;
+    const paz = p1 !== p2 && isBatizado(p1) && isBatizado(p2) && rand() < 0.75;
+    if (paz) {
+      const k1 = igKey(isFeminino(p2) ? 'paz_irma' : 'paz_irmao');
+      const k2 = igKey('paz_amem');
+      this.introQueue = [
+        { speaker: 'p1', text: clipText(p1, k1) ?? '', clip: { who: p1, key: k1, dur: igrejaDur(p1, isFeminino(p2) ? 'paz_irma' : 'paz_irmao') } },
+        { speaker: 'p2', text: clipText(p2, k2) ?? '', clip: { who: p2, key: k2, dur: igrejaDur(p2, 'paz_amem') } },
+      ];
+    } else {
+      this.introQueue = banter
+        ? banter.lines.map((l) => ({ speaker: (l.who === p1 ? 'p1' : 'p2') as 'p1' | 'p2', text: clipText(l.who, l.key) ?? '', clip: l }))
+        : pickIntroDialogue(p1, p2, rand);
+    }
+    this.introIndex = 0;
+    this.introLineTimer = this.introQueue[0]?.clip ? this.introQueue[0].clip.dur + 0.4 : 2.2;
+    this.matchPhase = 'intro';
+    this.phaseTimer = 0;
+    if (this.introQueue[0]) this.playIntroVoice(this.introQueue[0].speaker);
+    this.emitHud();
+  }
+
+  /** Pula a apresentação. No online com rollback não pula: os dois aparelhos precisam seguir o mesmo tempo. */
   public skipIntro() {
-    if (this.mirror) return;
+    if (this.mirror || this.rb) return;
     if (this.screenMode === 'fight' && this.matchPhase === 'intro') {
       this.snd.stopAllVoices();
       this.introQueue = [];
@@ -3909,6 +3921,7 @@ export class GameEngine {
             speaker: curIntro.speaker,
             name: FIGHTERS[curIntro.speaker === 'p1' ? f1.id : f2.id].name,
             text: curIntro.text,
+            canSkip: this.rb === null,
           }
         : null;
 
