@@ -132,9 +132,11 @@ test('nocaute: quem perde voa para trás, quica e fica deitado (não congela na 
     a.x = -1; d.x = 0.2; a.facing = 1; d.facing = -1;
     d.hp = 0;
     e.triggerKO(a, d);
+    // segura a tela de K.O. (o CI desenha sem GPU e a simulação anda devagar)
+    e.phaseTimer = 99;
     const x0 = d.x;
     let maxY = 0;
-    const until = performance.now() + 4000;
+    const until = performance.now() + 25000;
     while (performance.now() < until && !(d.y === 0 && d.downTime > 0.2)) {
       maxY = Math.max(maxY, d.y);
       await new Promise((res) => setTimeout(res, 50));
