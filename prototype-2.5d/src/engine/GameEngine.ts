@@ -1,3 +1,4 @@
+import { getModel, modelHeight, preloadModels } from './models3d';
 import * as THREE from 'three';
 import { DesktopProfile, FightFraming, platform } from '../platform/platform';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -660,6 +661,7 @@ export class GameEngine {
 
   /** Começa uma luta online com rollback: os dois aparelhos chamam com a mesma semente. */
   public startRollbackMatch(p1: FighterId, p2: FighterId, stage: StageId, localIndex: 0 | 1, seed: number, send: (m: RollbackMsg, reliable?: boolean) => void) {
+    void preloadModels(['bolo', 'pizza', 'panela', 'chinelo', 'arroz', 'controle', 'trofeu']);
     this.rb = null;
     this.rbInputs = null;
     this.rbPending = 0;
@@ -1024,6 +1026,8 @@ export class GameEngine {
     mode: GameMode,
     difficulty: CpuDifficulty
   ) {
+    // projéteis e troféu em 3D: baixam em segundo plano (até lá aparece o desenho antigo)
+    void preloadModels(['bolo', 'pizza', 'panela', 'chinelo', 'arroz', 'controle', 'trofeu']);
     this.gameMode = mode;
     this.difficulty = difficulty;
     this.setMirror(false);
@@ -1397,6 +1401,7 @@ export class GameEngine {
   }
 
   private clearEntities() {
+    this.removeTrophy();
     for (const p of this.projectiles) this.removeFx(p.mesh);
     for (const t of this.popTexts) this.scene.remove(t.sprite);
     this.popTexts = [];
@@ -3178,6 +3183,9 @@ export class GameEngine {
 
   private cpuAiFor: FighterId | null = null;
 
+  /** Troféu 3D (Tripo) que cai ao lado de quem venceu a partida. Só visual. */
+  private trophy: { obj: THREE.Object3D; t: number; landed: boolean } | null = null;
+
   /** Cada partida tem um número: fala atrasada de uma luta que já acabou não toca na próxima. */
   private matchToken = 0;
 
@@ -3923,6 +3931,7 @@ export class GameEngine {
         }, 700);
       }
       this.snd.startMusic('theme', 0.85);
+      this.showTrophy(winnerF);
       this.emitHud();
     } else {
       this.roundNumber++;
@@ -3990,7 +3999,56 @@ export class GameEngine {
 
   private cineCut = false;
 
+  private showTrophy(winner: FighterRuntime) {
+    if (this.resim) return;
+    this.removeTrophy();
+    const obj = getModel('trofeu');
+    if (!obj) return;
+    obj.scale.setScalar(1.2 / modelHeight(obj));
+    // do lado de dentro da arena, para não sair do enquadramento
+    const side = winner.x > 0 ? -1 : 1;
+    obj.position.set(winner.x + side * 1.45, 7, -0.6);
+    obj.name = 'trophy';
+    this.scene.add(obj);
+    this.trophy = { obj, t: 0, landed: false };
+  }
+
+  private removeTrophy() {
+    if (!this.trophy) return;
+    // geometria/material são do modelo compartilhado (models3d): só sai de cena
+    this.scene.remove(this.trophy.obj);
+    this.trophy = null;
+  }
+
+  /** Troféu cai, quica e fica girando enquanto a tela de vitória está aberta. */
+  private updateTrophy(dt: number) {
+    const tr = this.trophy;
+    if (!tr) return;
+    if (this.matchPhase !== 'matchOver' || this.screenMode !== 'fight') {
+      this.removeTrophy();
+      return;
+    }
+    tr.t += dt;
+    const fall = 0.55;
+    let y: number;
+    if (tr.t < fall) {
+      const k = tr.t / fall;
+      y = 7 * (1 - k * k);
+    } else {
+      if (!tr.landed) {
+        tr.landed = true;
+        this.spawnSparks(tr.obj.position.x, 0.4, 0xffd54a, 14);
+        this.snd.playHit(false, true);
+      }
+      const b = tr.t - fall;
+      y = Math.abs(Math.sin(b * 9)) * 0.55 * Math.exp(-b * 4.5);
+    }
+    tr.obj.position.y = y;
+    tr.obj.rotation.y += dt * 1.3;
+  }
+
   private updateFightCamera(dt: number) {
+    this.updateTrophy(dt);
     if (!this.fighters) return;
     const [f1, f2] = this.fighters;
     // tremor e timers ficam aqui; o enquadramento é engine/camera/fightCamera.ts

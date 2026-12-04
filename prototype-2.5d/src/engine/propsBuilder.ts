@@ -7,6 +7,7 @@ import {
   SpecialSpriteId,
 } from '../data/specialsAtlas';
 import { createSoftGlowTexture } from './proceduralTextures';
+import { getModel, type ModelName } from './models3d';
 
 export type ProjectileKind =
   | 'cake'
@@ -415,7 +416,53 @@ function buildCigaretteMesh(): THREE.Group {
   return g;
 }
 
+/** Projéteis com modelo 3D (Tripo). Pose base: de frente para a câmera, como o desenho antigo. */
+const PROJECTILE_MODELS: Partial<Record<ProjectileKind, { model: ModelName; size: number; rx: number; ry?: number }>> = {
+  cake: { model: 'bolo', size: 0.95, rx: 0.3 },
+  pizza: { model: 'pizza', size: 0.95, rx: Math.PI / 2 - 0.45 },
+  pan: { model: 'panela', size: 0.8, rx: 0.25 },
+  chinelo: { model: 'chinelo', size: 0.62, rx: Math.PI / 2 - 0.5 },
+  rice: { model: 'arroz', size: 0.75, rx: 0.45 },
+  controller: { model: 'controle', size: 0.8, rx: -0.2, ry: 0 },
+};
+
+/** Versão 3D do projétil; null se o modelo ainda não carregou (aí fica o desenho). */
+function buildModelProjectile(kind: ProjectileKind): THREE.Group | null {
+  const spec = PROJECTILE_MODELS[kind];
+  if (!spec) return null;
+  const model = getModel(spec.model);
+  if (!model) return null;
+  const g = new THREE.Group();
+  // pivô no centro do objeto (o modelo vem com a base no chão): o giro do arremesso fica no meio
+  const box = new THREE.Box3().setFromObject(model);
+  const center = box.getCenter(new THREE.Vector3());
+  model.position.sub(center);
+  const pivot = new THREE.Group();
+  pivot.add(model);
+  pivot.scale.setScalar(spec.size);
+  pivot.rotation.set(spec.rx, spec.ry ?? 0, 0);
+  // 'spriteQuad' para o setProjectileFacing espelhar o objeto quando vai para a esquerda
+  const facingHolder = new THREE.Group();
+  facingHolder.name = 'spriteQuad';
+  facingHolder.add(pivot);
+  g.add(facingHolder);
+  const vis = PROJECTILE_VISUAL[kind];
+  if (vis.glowHex) {
+    const aura = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: getSharedGlowTexture(), color: vis.glowHex, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    aura.scale.set(spec.size * 1.5, spec.size * 1.5, 1);
+    aura.position.z = -0.25;
+    g.add(aura);
+  }
+  g.userData.spriteId = kind;
+  g.userData.model3d = true;
+  return g;
+}
+
 export function buildProjectileMesh(kind: ProjectileKind): THREE.Group {
+  const model = buildModelProjectile(kind);
+  if (model) return model;
   if (kind === 'cigarette') return buildCigaretteMesh();
   if (isCanvasProjectile(kind)) return buildCanvasProjectile(kind);
   const g = new THREE.Group();

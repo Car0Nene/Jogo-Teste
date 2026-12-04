@@ -122,7 +122,8 @@ export class HitEffects {
     this.scene.remove(obj);
     obj.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
+      // modelos 3D compartilhados (models3d.ts): a cópia sai de cena, geometria/material ficam
+      if (!mesh.isMesh || mesh.userData.sharedAsset) return;
       if (!this.isShared(mesh.geometry)) mesh.geometry?.dispose();
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) m?.dispose();
