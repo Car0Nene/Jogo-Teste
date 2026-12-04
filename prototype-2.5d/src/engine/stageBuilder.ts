@@ -472,42 +472,44 @@ function buildSeamlessStageFloor(
 }
 
 export function buildStage(id: StageId, anisotropy: number): BuiltStage {
-  const spec = STAGES[id];
-  const group = new THREE.Group();
-  const updaters: Array<(t: number, dt: number) => void> = [];
-  const particleNodes: THREE.Object3D[] = [];
-  const disposables: Array<{ dispose: () => void }> = [];
-  const farParallaxNodes: Array<{ node: THREE.Object3D; factor: number }> = [];
+  try {
+    console.log(`[stageBuilder] iniciando carregamento do stage: ${id}`);
+    const spec = STAGES[id];
+    const group = new THREE.Group();
+    const updaters: Array<(t: number, dt: number) => void> = [];
+    const particleNodes: THREE.Object3D[] = [];
+    const disposables: Array<{ dispose: () => void }> = [];
+    const farParallaxNodes: Array<{ node: THREE.Object3D; factor: number }> = [];
 
-  const track: TrackFn = <T extends { dispose: () => void }>(item: T): T => {
-    disposables.push(item);
-    return item;
-  };
+    const track: TrackFn = <T extends { dispose: () => void }>(item: T): T => {
+      disposables.push(item);
+      return item;
+    };
 
-  const sky = makeSkyDome(spec.skyTop, spec.skyHorizon);
-  track(sky.geometry);
-  track(sky.material as THREE.Material);
-  group.add(sky);
+    const sky = makeSkyDome(spec.skyTop, spec.skyHorizon);
+    track(sky.geometry);
+    track(sky.material as THREE.Material);
+    group.add(sky);
 
-  const glowTex = track(createSoftGlowTexture());
-  let backdrop: THREE.Mesh;
+    const glowTex = track(createSoftGlowTexture());
+    let backdrop: THREE.Mesh;
 
-  const painted = PAINTED_STAGES[id];
-  if (painted) {
-    // cenário pintado 2.5D (fundo + chão + objetos recortados)
-    backdrop = buildPaintedLayers(id, painted, group, anisotropy, track);
-    farParallaxNodes.push({ node: backdrop, factor: 0.08 });
-    if (id === 'padaria') {
-      const amb = buildPadariaAmbience(group, backdrop, glowTex, track);
-      particleNodes.push(...amb.particles);
-      updaters.push(amb.update);
-    }
-  } else if (id === 'bar') {
-    // =========================================================================
-    // BAR DA SIMONE — True 5-Layer 2.5D Urban Nightlife Arena
-    // =========================================================================
+    const painted = PAINTED_STAGES[id];
+    if (painted) {
+      // cenário pintado 2.5D (fundo + chão + objetos recortados)
+      backdrop = buildPaintedLayers(id, painted, group, anisotropy, track);
+      farParallaxNodes.push({ node: backdrop, factor: 0.08 });
+      if (id === 'padaria') {
+        const amb = buildPadariaAmbience(group, backdrop, glowTex, track);
+        particleNodes.push(...amb.particles);
+        updaters.push(amb.update);
+      }
+    } else if (id === 'bar') {
+      // =========================================================================
+      // BAR DA SIMONE — True 5-Layer 2.5D Urban Nightlife Arena
+      // =========================================================================
 
-    // LAYER 1 — Deep Horizon Backdrop + Glowing City Skyline + Palms (z = -15..-9.5)
+      // LAYER 1 — Deep Horizon Backdrop + Glowing City Skyline + Palms (z = -15..-9.5)
     backdrop = buildDistantHorizonBackdrop('bar', anisotropy, track, {
       z: -16.5,
       y: 7.4,
@@ -1819,6 +1821,7 @@ export function buildStage(id: StageId, anisotropy: number): BuiltStage {
     });
   }
 
+  console.log(`[stageBuilder] stage ${id} construído com sucesso, retornando`);
   return {
     id,
     group,
@@ -1840,4 +1843,8 @@ export function buildStage(id: StageId, anisotropy: number): BuiltStage {
       for (const d of disposables) d.dispose();
     },
   };
+  } catch (err) {
+    console.error(`[stageBuilder] ERRO ao construir stage ${id}:`, err);
+    throw err;
+  }
 }
