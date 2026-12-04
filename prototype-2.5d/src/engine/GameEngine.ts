@@ -661,14 +661,30 @@ export class GameEngine {
   };
 
   private handleContextLost = (e: Event) => {
-    // impede o navegador de descartar o contexto de vez: o three.js recria tudo quando ele volta
+    // impede o navegador de descartar o contexto de vez
     e.preventDefault();
+    this.contextLostTime = Date.now();
+    // suspende renderização para evitar erros adicionais com um contexto inválido
+    this.renderSuspended = true;
     reportError('engine', new Error('contexto WebGL perdido (GPU reiniciou ou memória acabou)'));
     this.onGraphicsLost?.(true);
   };
 
   private handleContextRestored = () => {
-    this.onGraphicsLost?.(false);
+    // aguarda um breve período para garantir que o contexto está totalmente pronto
+    requestAnimationFrame(() => {
+      try {
+        this.renderSuspended = false;
+        // força uma recompilação dos materiais no novo contexto
+        if (this.currentStage) {
+          this.renderer.compile(this.currentStage.scene, this.camera);
+        }
+      } catch (err) {
+        console.error('[engine] erro ao restaurar contexto WebGL', err);
+        reportError('engine', err, 'restauração de contexto WebGL');
+      }
+      this.onGraphicsLost?.(false);
+    });
   };
 
   /** acontecimentos da luta (progressão, tutorial, desafios) */
@@ -948,6 +964,7 @@ export class GameEngine {
   }
 
   private renderSuspended = false;
+  private contextLostTime = 0;
   /** Online (convidado): a tela mostra o vídeo do anfitrião, então não precisa desenhar a cena local. */
   public setRenderSuspended(suspended: boolean) {
     this.renderSuspended = suspended;
@@ -2892,7 +2909,19 @@ export class GameEngine {
             if (steps >= 5) this.simAccum = 0;
             this.simAccum = Math.max(-0.004, this.simAccum);
           }
-          if (!this.renderSuspended) this.renderer.render(this.scene, this.camera);
+          if (!this.renderSuspended) {
+            try {
+              this.renderer.render(this.scene, this.camera);
+            } catch (err) {
+              // contexto WebGL pode ser inválido mesmo com renderSuspended desligado durante a restauração
+              if (err instanceof Error && err.message.includes('WebGL')) {
+                this.renderSuspended = true;
+                reportError('engine', err, 'erro de renderização WebGL');
+              } else {
+                throw err;
+              }
+            }
+          }
           this.governResolution(now);
           this.loopErrors = 0;
         } catch (err) {
