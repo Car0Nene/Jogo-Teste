@@ -276,6 +276,7 @@ export function CharacterSelectScreen({
                     </span>
                   )}
                 </div>
+                <FighterPowers spec={p1Spec} />
               </div>
               {p1Locked && (
                 <span className="animate-confirm-stamp bg-amber-400 text-stone-950 text-xs font-extrabold px-2 py-0.5 uppercase tracking-wider flex items-center gap-1">
@@ -319,7 +320,15 @@ export function CharacterSelectScreen({
                     onFocus={() => {
                       if (document.documentElement.dataset.ffnav && f.id !== (pickSlot === 'p1' ? p1Id : p2Id)) handlePick(f.id, false);
                     }}
-                    onClick={(e) => handlePick(f.id, true, e.detail === 0)}
+                    onClick={(e) => {
+                      // teclado/controle (detail 0) confirma na hora. Toque/mouse: o 1º toque só mostra o lutador
+                      // e os poderes no painel; tocar de novo no mesmo confirma (dá tempo de conhecer todo mundo)
+                      const keyboard = e.detail === 0;
+                      const current = pickSlot === 'p1' ? p1Id : p2Id;
+                      const locked = pickSlot === 'p1' ? p1Locked : p2Locked;
+                      if (keyboard || (f.id === current && !locked)) handlePick(f.id, true, keyboard);
+                      else handlePick(f.id, false);
+                    }}
                     aria-label={`Selecionar ${f.name}`}
                     aria-pressed={(pickSlot === 'p1' && isP1) || (pickSlot === 'p2' && isP2)}
                     className={`ff-character-roster-card ${
@@ -330,6 +339,11 @@ export function CharacterSelectScreen({
                     {isP2 && (
                       <span className="ff-roster-cursor ff-roster-cursor-p2">
                         {gameMode === 'versus' ? '2P' : 'CPU'}
+                      </span>
+                    )}
+                    {f.id === (pickSlot === 'p1' ? p1Id : p2Id) && !(pickSlot === 'p1' ? p1Locked : p2Locked) && (
+                      <span className="ff-roster-confirm-hint" aria-hidden>
+                        {inputFamily === 'touch' ? 'TOQUE' : 'CLIQUE'}<br />DE NOVO
                       </span>
                     )}
                     <FighterPortrait id={f.id} size="md" className="ff-roster-portrait" />
@@ -401,6 +415,7 @@ export function CharacterSelectScreen({
                   {p2Spec.name}
                 </h2>
                 <div className="text-xs text-sky-200/90">{p2Spec.roleTitle}</div>
+                <FighterPowers spec={p2Spec} />
               </div>
               {p2Locked && (
                 <span className="animate-confirm-stamp bg-sky-400 text-stone-950 text-xs font-extrabold px-2 py-0.5 uppercase tracking-wider flex items-center gap-1">
@@ -500,7 +515,7 @@ export function CharacterSelectScreen({
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
               <div className="text-xs text-stone-400">
                 {inputFamily === 'touch' ? (
-                  'Toque em um lutador para confirmar o cursor atual.'
+                  'Toque num lutador para ver os poderes; toque de novo nele para escolher.'
                 ) : (
                   <InputHints items={[['nav', 'Escolher'], ['confirm', 'Confirmar'], ['back', 'Voltar']]} />
                 )}
@@ -522,6 +537,16 @@ export function CharacterSelectScreen({
             </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Os dois especiais do lutador, sob o nome — para conhecer os poderes antes de escolher. */
+function FighterPowers({ spec }: { spec: (typeof FIGHTERS)[FighterId] }) {
+  return (
+    <div className="ff-character-powers" data-testid="fighter-powers">
+      <span><b>Especial</b> {spec.specialName}</span>
+      <span><b>↓ + Especial</b> {spec.subSpecialName}</span>
     </div>
   );
 }

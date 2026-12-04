@@ -88,6 +88,8 @@ test('loads the game and accepts fight controls at this viewport', async ({ page
   }
 
   await page.locator('.ff-character-panel-p1').click();
+  // 1P: 1º toque mostra, 2º confirma; depois o 2º jogador vê o Davi
+  await page.getByRole('button', { name: 'Selecionar DAVI' }).click();
   await page.getByRole('button', { name: 'Selecionar DAVI' }).click();
   await page.getByRole('button', { name: 'Selecionar DAVI' }).click();
   await expect(page.locator('.ff-character-panel-p1 img[src*="/davi.webp"]')).toBeVisible();

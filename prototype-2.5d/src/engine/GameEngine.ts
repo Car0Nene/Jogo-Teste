@@ -21,7 +21,7 @@ import { frameAdvantage, lowMoves, moveFrames, DEFAULT_HITSTUN, GRAB_MOVE } from
 import { CHAR_SPRITE_SCALE } from '../data/spriteAtlas';
 import { FUN_LINES, type FunTrigger } from '../data/funLines';
 import { isSpouse, coupleKey, COUPLE_CHANCE, type CoupleTrigger } from '../data/couples';
-import { findBanter } from '../data/banter';
+import { BANTER, findBanter } from '../data/banter';
 import { fitsAudience, genderedKey } from '../data/family';
 import { BORDOES, PRAYER, igKey, igrejaDur, isBatizado, isFeminino, type IgrejaKey } from '../data/igreja';
 import { assetUrl } from '../assetUrl';
@@ -1073,7 +1073,10 @@ export class GameEngine {
    */
   private beginIntro(p1: FighterId, p2: FighterId, rand: () => number) {
     const banter = p1 !== p2 ? findBanter(p1, p2, rand) : null;
-    const paz = p1 !== p2 && isBatizado(p1) && isBatizado(p2) && rand() < 0.75;
+    // dois batizados às vezes se cumprimentam com a paz de Deus, mas o normal é a conversa da dupla
+    // (parentesco, implicância de família); casal nunca: tem a briga de casal
+    const pazChance = isSpouse(p1, p2) ? 0 : banter ? 0.2 : 0.35;
+    const paz = p1 !== p2 && isBatizado(p1) && isBatizado(p2) && rand() < pazChance;
     if (paz) {
       const k1 = igKey(isFeminino(p2) ? 'paz_irma' : 'paz_irmao');
       const k2 = igKey('paz_amem');
@@ -1543,7 +1546,12 @@ export class GameEngine {
       this.emitHud();
       return;
     }
-    if (isBatizado(f.id) && Math.random() < 0.4 && this.sayBordao(f, opp)) {
+    // o normal é provocar AQUELE adversário (fala gravada para ele, pelo parentesco)
+    if (opp && Math.random() < 0.6 && (this.foeTaunt(f, opp) || this.funSayVs(f, opp))) {
+      this.emitHud();
+      return;
+    }
+    if (isBatizado(f.id) && Math.random() < 0.2 && this.sayBordao(f, opp)) {
       this.emitHud();
       return;
     }
@@ -1554,6 +1562,37 @@ export class GameEngine {
       f.barkTimer = 2.2;
     }
     this.emitHud();
+  }
+
+  /**
+   * Provocação feita para este adversário: as falas que o elenco gravou para ele (bt_<adversário>, vs<Adversário>)
+   * nas conversas da dupla. Não repete a última.
+   */
+  private foeTaunt(f: FighterRuntime, opp: FighterRuntime): boolean {
+    const keys = new Set<string>();
+    const vsKey = `vs${opp.id[0].toUpperCase()}${opp.id.slice(1)}`;
+    if (hasClip(f.id, vsKey)) keys.add(vsKey);
+    for (const b of BANTER) {
+      if (!((b.a === f.id && b.b === opp.id) || (b.a === opp.id && b.b === f.id))) continue;
+      for (const l of b.lines) if (l.who === f.id && (l.key.startsWith('bt_') || l.key.startsWith('vs'))) keys.add(l.key);
+    }
+    const all = [...keys].filter((k) => hasClip(f.id, k) && this.fits(f, k));
+    // não repete a última, a não ser que só exista uma fala para esse adversário
+    const pool = all.length > 1 ? all.filter((k) => k !== f.lastFunKey) : all;
+    if (!pool.length) return false;
+    const key = pool[Math.floor(Math.random() * pool.length)];
+    f.lastFunKey = key;
+    return this.speak(f, f.id, key, 0);
+  }
+
+  /** Áudio real da família feito para este adversário (FUN_LINES.vs), se houver. */
+  private funSayVs(f: FighterRuntime, opp: FighterRuntime): boolean {
+    const all = (FUN_LINES[f.id]?.vs?.[opp.id] ?? []).filter((k) => this.fits(f, k));
+    const pool = all.length > 1 ? all.filter((k) => k !== f.lastFunKey) : all;
+    if (!pool.length) return false;
+    const key = pool[Math.floor(Math.random() * pool.length)];
+    f.lastFunKey = key;
+    return this.speak(f, f.id, key, 0);
   }
 
   /** Bordão da igreja ("Ó Glória!", "Deus abençoe!", "Aleluia!"; para quem não é batizado, "Entra na comunhão!"). */
@@ -2004,7 +2043,8 @@ export class GameEngine {
     if (!talkers.length) return;
     const f = talkers[Math.floor(Math.random() * talkers.length)];
     const foe = this.fighters[f.index === 0 ? 1 : 0];
-    if (isBatizado(f.id) && Math.random() < 0.35 && this.sayBordao(f, foe)) return;
+    if (Math.random() < 0.5 && (this.foeTaunt(f, foe) || this.funSayVs(f, foe))) return;
+    if (isBatizado(f.id) && Math.random() < 0.15 && this.sayBordao(f, foe)) return;
     if (!(Math.random() < 0.5 && this.funSay(f, 'taunt', foe))) this.castVoice(f, 'taunt', 0);
   }
 
@@ -3919,7 +3959,7 @@ export class GameEngine {
       // batizado(a) venceu: abençoa o irmão (fair play) ou convida para o culto com um versículo — sem forçar nada
       // casal: quem venceu o cônjuge provoca com a fala de casal
       const coupleWin = this.coupleSay(winnerF, 'win', loserF, 700);
-      const church = !coupleWin && isBatizado(winId) && Math.random() < 0.8;
+      const church = !coupleWin && isBatizado(winId) && Math.random() < 0.45;
       if (church) this.churchEnding(winnerF, loserF);
       const funWin = !coupleWin && !church && !!FUN_LINES[winId] && !!(FUN_LINES[winId]!.winVs?.[loserF.id] || FUN_LINES[winId]!.lines.win) && Math.random() < 0.6;
       const winClip = winClips[winId] && this.fits(winnerF, winClips[winId]!) ? winClips[winId] : undefined;

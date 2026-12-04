@@ -1623,3 +1623,49 @@ html:not([data-ffnav]) .ff-app :focus:not(:focus-visible) {
 .ff-hud-controls.is-cine .ff-hud-top,
 .ff-hud-controls.is-cine .ff-desktop-bar,
 .ff-hud-controls.is-cine .ff-touch-controls { opacity: 0; transition: opacity .3s; pointer-events: none; }
+
+/* seleção: o lutador em prévia pede um 2º toque para confirmar */
+.ff-roster-confirm-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
+  z-index: 3;
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.05;
+  padding: 2px 5px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #1c1306;
+  background: #fbbf24;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  animation: ff-confirm-hint 1.1s ease-in-out infinite;
+}
+@keyframes ff-confirm-hint {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ff-roster-confirm-hint { animation: none; }
+}
+
+/* seleção: os dois especiais sob o nome (aparecem em todo tamanho de tela) */
+.ff-character-powers {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 3px;
+  font-size: clamp(9px, 1.05vw, 12px);
+  line-height: 1.15;
+  color: #f5efe6;
+  text-shadow: 0 1px 4px #000, 0 0 8px rgb(0 0 0 / 0.8);
+}
+.ff-character-powers b {
+  color: #fcd34d;
+  font-weight: 800;
+  margin-right: 3px;
+}
+.ff-character-panel-p2 .ff-character-powers b { color: #7dd3fc; }

@@ -160,3 +160,37 @@ test('falas atrasadas de uma luta não tocam na próxima, e o narrador apresenta
   expect(r.intro).toContain('NARR:name_tainara');
   expect(r.after.filter((x) => x.startsWith('tainara:') || x.startsWith('pedro:') || x === 'narrator:victory')).toEqual([]);
 });
+
+test('provocação mira o adversário; batizado não fala só de igreja', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(120000);
+  await page.goto('/?nointro=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    const out = {};
+    for (const [a, b] of [['juraci', 'pedro'], ['paula', 'franciely'], ['carlos', 'pedro']]) {
+      e.startMatch(a, b, 'padaria', 'versus', 'normal');
+      e.skipIntro();
+      const said = [];
+      const orig = e.speak.bind(e);
+      e.speak = (f, who, key, ...rest) => { said.push(key); return orig(f, who, key, ...rest); };
+      for (let i = 0; i < 60; i++) {
+        const f = e.fighters[0];
+        f.state = 'idle'; f.tauntCooldown = 0; f.activeMove = null; f.y = 0;
+        e.tryTaunt(f);
+      }
+      e.speak = orig;
+      const foe = said.filter((k) => k.startsWith('bt_') || k.startsWith('vs')).length;
+      const igreja = said.filter((k) => k.startsWith('ig_')).length;
+      out[`${a}>${b}`] = { total: said.length, foe, igreja };
+    }
+    return out;
+  });
+  for (const [pair, c] of Object.entries(r)) {
+    expect(c.total, pair).toBeGreaterThan(40);
+    // a maior parte mira o adversário e a igreja é tempero, não regra
+    expect(c.foe / c.total, pair).toBeGreaterThan(0.35);
+    expect(c.igreja / c.total, pair).toBeLessThan(0.25);
+  }
+});

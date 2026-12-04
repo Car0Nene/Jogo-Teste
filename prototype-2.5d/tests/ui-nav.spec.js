@@ -135,7 +135,10 @@ test('pausa pelo controle: Start pausa, menu navegável, B continua a luta', asy
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 120000 });
   // entra na luta pelo próprio menu (o App precisa estar na tela de luta)
   await page.getByRole('button', { name: /VERSUS/ }).click();
+  // 1º clique mostra o lutador, 2º confirma
   await page.locator('[data-fighter="carlos"]').click();
+  await page.locator('[data-fighter="carlos"]').click();
+  await page.locator('[data-fighter="juraci"]').click();
   await page.locator('[data-fighter="juraci"]').click();
   await page.getByRole('button', { name: /ESCOLHER CENÁRIO/ }).click();
   await page.getByRole('button', { name: /INICIAR COMBATE/ }).click();

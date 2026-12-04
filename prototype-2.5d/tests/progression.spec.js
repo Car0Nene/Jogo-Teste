@@ -106,6 +106,7 @@ test('arcade: escada de 5 lutas, chefe no fim, final liberado e conquista', asyn
   await page.evaluate(() => (window.__ffArcadeLength = 2));
   await page.getByRole('button', { name: /ARCADE/ }).click();
   await page.locator('[data-fighter="carlos"]').click();
+  await page.locator('[data-fighter="carlos"]').click();
   for (let fight = 0; fight < 2; fight++) {
     await expect(page.getByTestId('arcade-ladder')).toBeVisible({ timeout: 60000 });
     await expect(page.getByTestId('arcade-ladder')).toContainText(fight === 1 ? 'LUTA FINAL' : 'LUTA 1 DE 2');
