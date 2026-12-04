@@ -677,7 +677,7 @@ export class GameEngine {
         this.renderSuspended = false;
         // força uma recompilação dos materiais no novo contexto
         if (this.currentStage) {
-          this.renderer.compile(this.currentStage.scene, this.camera);
+          this.renderer.compile(this.currentStage.group, this.camera);
         }
       } catch (err) {
         console.error('[engine] erro ao restaurar contexto WebGL', err);
