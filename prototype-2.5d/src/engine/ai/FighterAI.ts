@@ -3,7 +3,7 @@
  *
  * A CPU joga pelo MESMO caminho de entrada do jogador: "segura" direções/defesa (holds) e "aperta"
  * botões (presses). Assim ela usa tudo o que existe no sistema de golpes — golpes baixos (↓+botão),
- * defesa agachada contra golpes baixos, sub-especial (↓+Especial), golpe cômico (Frente+Leve),
+ * defesa agachada contra golpes baixos, sub-especial (↓+Especial), golpe cômico (Trás+Leve, fora de combo),
  * cadeias de combo (Leve → Leve → Forte) — sem regras especiais escondidas no motor.
  *
  * Camadas:
@@ -49,7 +49,7 @@ export interface AiProfile {
   sub: 'far' | 'near' | 'buff' | 'mid';
   /** 0..1: provocações quando está seguro */
   taunt: number;
-  /** 0..1: golpe cômico (Frente+Leve) */
+  /** 0..1: golpe cômico (Trás+Leve) */
   gag: number;
   /** traço de personalidade extra */
   trait?: 'lazy' | 'furyWhenHurt' | 'buffEarly';
@@ -388,11 +388,11 @@ export class FighterAI {
       }
     }
 
-    // 5) golpe cômico (Frente + Leve): se aproxima segurando frente e aperta leve
+    // 5) golpe cômico (Trás + Leve, fora de combo): segura trás e aperta leve
     if (me.gag && this.chance(p.gag * 0.12 * t.aggro)) {
       const inRange = me.gag.melee ? dist <= 2.3 : dist > 2.4 && dist < 7.2;
       if (inRange) {
-        this.emitHolds(out, new Set<HoldAction>([toOpp === 1 ? 'right' : 'left']));
+        this.emitHolds(out, new Set<HoldAction>([toOpp === 1 ? 'left' : 'right']));
         out.press('light');
         return;
       }

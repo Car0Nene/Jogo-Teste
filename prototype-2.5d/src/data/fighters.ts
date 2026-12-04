@@ -23,7 +23,7 @@ export type FormId =
   | 'ricePower'
   | 'daviPurple';
 
-/** Golpes cômicos (Frente + Leve), cada um com câmera de cinema, fala e efeito próprios. */
+/** Golpes cômicos (Trás + Leve, fora de combo), cada um com câmera de cinema, fala e efeito próprios. */
 export type GagId = 'bundada' | 'cigarro' | 'chinelo' | 'pizza' | 'conta3' | 'selfie' | 'panela' | 'arroz' | 'controle';
 
 export interface MoveSpec {
@@ -124,7 +124,7 @@ export interface FighterSpec {
     heavy: MoveSpec;
     air: MoveSpec;
     combo?: MoveSpec;
-    /** golpe cômico cinematográfico: Frente + Leve */
+    /** golpe cômico cinematográfico: Trás + Leve (fora de combo) */
     gag?: MoveSpec;
   };
 }
@@ -816,7 +816,7 @@ const gagMove = (label: string, finisher: GagId, anim: string, startup: number, 
   id: 'combo', label, startup, active, recovery, damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0, anim, finisher,
 });
 
-/** Golpe cômico de cada um (Frente + Leve). Daniel e Pedro reaproveitam a finalização do combo. */
+/** Golpe cômico de cada um (Trás + Leve, fora de combo). Daniel e Pedro reaproveitam a finalização do combo. */
 export const GAG_MOVES: Record<FighterId, MoveSpec> = {
   daniel: FIGHTERS.daniel.moves.combo!,
   pedro: FIGHTERS.pedro.moves.combo!,

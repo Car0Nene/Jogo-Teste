@@ -65,6 +65,11 @@ const MUTED_SOUND = new Proxy({} as typeof soundEngine, { get: () => () => false
 /** Tempos (s) do anúncio do narrador na abertura: nome 1 → "versus" → nome 2 → ("couple fight!"). */
 const INTRO_ANNOUNCE = { versus: 0.95, p2: 1.75, end: 2.75, coupleExtra: 1.1 };
 
+/** Tempo (s) que a contagem de combo fica viva depois de um acerto. */
+const COMBO_RESET_TIME = 1.4;
+/** Logo depois de acertar (s), Trás + Leve ainda é o Leve do combo, não o golpe cômico. */
+const GAG_COMBO_LOCK = 0.4;
+
 const SIM_KEYS = [
   'matchPhase', 'phaseTimer', 'roundNumber', 'roundTimer', 'lastCountdownSec', 'bannerText', 'winnerIndex',
   'finishTimer', 'finishWinner', 'finishGagUsed', 'introIndex', 'introLineTimer', 'introPreroll', 'hitstopTimer', 'superTimer',
@@ -1788,15 +1793,22 @@ export class GameEngine {
       return;
     }
 
-    // golpe cômico cinematográfico: Frente + Leve juntos (cada lutador tem o seu)
+    const opp = this.fighters?.[f.index === 0 ? 1 : 0];
+
+    // golpe cômico (chinelo, cigarro, pizza...): Trás + Leve, e só fora de combo.
+    // Antes era Frente + Leve: quem avançava apertando Leve no meio da sequência soltava o golpe cômico
+    // sem querer e quebrava o combo. Agora: (1) Trás não é a direção de quem está atacando e
+    // (2) enquanto o combo está vivo (adversário tomando/defendendo golpe, ou acertou há menos de 0,4 s)
+    // Trás + Leve continua sendo o Leve normal da sequência.
     const fin = spec.moves.gag;
-    if (btn === 'light' && f.y <= 0.08 && fin?.finisher && this.isHeld(f.index, f.facing === 1 ? 'right' : 'left')) {
+    const inCombo =
+      !!opp && (['hitstun', 'blockstun'].includes(opp.state) || (f.comboCount > 0 && f.comboResetTimer > COMBO_RESET_TIME - GAG_COMBO_LOCK));
+    if (btn === 'light' && f.y <= 0.08 && fin?.finisher && !inCombo && this.isHeld(f.index, f.facing === 1 ? 'left' : 'right')) {
       this.startAttackMove(f, fin, 'gag');
       return;
     }
 
     // agarrão: Frente + Forte colado no adversário
-    const opp = this.fighters?.[f.index === 0 ? 1 : 0];
     if (
       btn === 'heavy' &&
       f.y <= 0.02 &&
@@ -3535,7 +3547,7 @@ export class GameEngine {
     } else {
       def.rig.hitFlashTimer = 0.11;
       att.comboCount++;
-      att.comboResetTimer = 1.4;
+      att.comboResetTimer = COMBO_RESET_TIME;
       if (att.comboCount === 3) {
         this.snd.playAnnouncer('combo');
       }

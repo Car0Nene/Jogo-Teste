@@ -181,3 +181,50 @@ test('desempenho: simulação 60 Hz fixa, atlas leve em 1080p, Supabase fora do 
   expect(loaded.some((u) => /carlos-anim-hd\.webp/.test(u))).toBe(false);
   expect(loaded.some((u) => /carlos-anim-md\.webp/.test(u))).toBe(true);
 });
+
+test('golpe cômico é Trás + Leve e não quebra o combo', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(150000);
+  await fight(page, 'pedro', 'juraci');
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    const [a, d] = e.fighters;
+    const reset = () => {
+      a.x = -2; d.x = 2; a.facing = 1; d.facing = -1; a.y = 0; d.y = 0;
+      a.state = 'idle'; a.activeMove = null; a.bufferedAttack = null; a.comboCount = 0; a.comboResetTimer = 0;
+      d.state = 'idle';
+    };
+    const press = (code, fn) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+      fn();
+      window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+    };
+    reset();
+    press('KeyA', () => e.tryAttack(a, 'light')); // trás (P1 olhando para a direita)
+    const back = a.commandId;
+    reset();
+    press('KeyD', () => e.tryAttack(a, 'light')); // frente: agora é o Leve normal
+    const forward = a.commandId;
+    reset();
+    d.state = 'hitstun'; // no meio do combo
+    press('KeyA', () => e.tryAttack(a, 'light'));
+    const midCombo = a.commandId;
+    reset();
+    a.comboCount = 2; a.comboResetTimer = 1.3; // acabou de acertar
+    press('KeyA', () => e.tryAttack(a, 'light'));
+    const justHit = a.commandId;
+    reset();
+    a.comboCount = 2; a.comboResetTimer = 0.6; // combo já esfriou
+    press('KeyA', () => e.tryAttack(a, 'light'));
+    const cooled = a.commandId;
+    const { commandListFor, commandText } = await import('/src/data/commands.ts');
+    const gagEntry = commandListFor('pedro').find((c) => c.id === 'gag');
+    return { back, forward, midCombo, justHit, cooled, text: commandText(gagEntry, 'touch') };
+  });
+  expect(r.back).toBe('gag');
+  expect(r.forward).toBe('light');
+  expect(r.midCombo).toBe('light');
+  expect(r.justHit).toBe('light');
+  expect(r.cooled).toBe('gag');
+  expect(r.text).toContain('←');
+});

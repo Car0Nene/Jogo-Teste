@@ -201,9 +201,9 @@ function DesktopCommandBar({
     [[g('taunt')], 'Provocar'],
     [[dirs.d, g('heavy')], 'Rasteira'],
   ];
-  // golpe cômico: frente + Leve
+  // golpe cômico: trás + Leve (fora do combo)
   const gag = FIGHTERS[hud.p1.id].moves.gag;
-  if (gag) keys.push([[dirs.r, g('light')], gag.label]);
+  if (gag) keys.push([[dirs.l, g('light')], gag.label]);
   const hold = (action: string) => ({
     onPointerDown: () => onVirtualHold(0, action, true),
     onPointerUp: () => onVirtualHold(0, action, false),

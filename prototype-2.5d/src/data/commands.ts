@@ -11,7 +11,7 @@ import { isBatizado } from './igreja';
 import { DEFAULT_KEY_BINDINGS, formatKeyCode, type Player1KeyBindings } from './settings';
 
 /** Botões de ação (apertar). */
-export type CommandButton = 'light' | 'heavy' | 'special' | 'jump' | 'taunt' | 'grab' | 'subSpecial';
+export type CommandButton = 'light' | 'heavy' | 'special' | 'jump' | 'taunt' | 'grab' | 'subSpecial' | 'guard';
 /** Direção relativa a quem luta: "frente" é sempre na direção do adversário. */
 export type CommandDir = 'neutral' | 'forward' | 'back' | 'down' | 'air';
 /** Entrada simples: direção (segurada) + botão (apertado). */
@@ -158,7 +158,7 @@ export function commandListFor(id: FighterId): CommandEntry[] {
   ];
   out.push({ id: 'grab', group: 'command', name: GRAB_MOVE.label, inputs: [step('forward', 'heavy')], meter: 0, level: 'unblockable', note: 'Bem perto. Também sai no botão Agarrar (Ç/; · LB/L1 · toque). Não dá para defender: escapa apertando Leve ou Forte na hora.', frames: moveFrames(GRAB_MOVE) });
   if (mv.gag) {
-    out.push({ id: 'gag', group: 'command', name: mv.gag.label, inputs: [step('forward', 'light')], meter: 0, level: 'mid', note: 'Golpe cômico do personagem.', frames: moveFrames(mv.gag) });
+    out.push({ id: 'gag', group: 'command', name: mv.gag.label, inputs: [step('back', 'light')], meter: 0, level: 'mid', note: 'Golpe cômico do personagem (Trás + Leve). No meio do combo, vira o Leve normal: não quebra a sequência.', frames: moveFrames(mv.gag) });
   }
   out.push(
     { id: 'chainMedium', group: 'chain', name: `${mv.light.label} → ${mv.medium.label}`, inputs: [step('neutral', 'light'), step('neutral', 'light')], meter: 0, level: 'mid', note: 'Aperte de novo quando o primeiro acertar.', frames: moveFrames(mv.medium) },
@@ -175,7 +175,7 @@ export function commandListFor(id: FighterId): CommandEntry[] {
     { id: 'special', group: 'special', name: fd.specialName, inputs: [step('neutral', 'special')], meter: 100, level: 'unblockable', note: 'Adversário fica sem defesa durante o especial.' },
     { id: 'subSpecial', group: 'special', name: fd.subSpecialName, inputs: [step('down', 'special')], meter: 50, level: 'mid', note: 'Versão curta: custa meia barra.' },
     { id: 'jump', group: 'system', name: 'Pulo', inputs: [step('neutral', 'jump')], meter: 0, level: 'none', note: 'Segure frente/trás para pular na direção.' },
-    { id: 'guard', group: 'system', name: 'Defesa', inputs: [step('back', 'light')], meter: 0, level: 'none', note: 'Segure Trás (ou o botão Defesa). Agachado defende golpes baixos.' },
+    { id: 'guard', group: 'system', name: 'Defesa', inputs: [step('neutral', 'guard')], meter: 0, level: 'none', note: 'Segure Trás (ou o botão Defesa). Agachado defende golpes baixos.' },
     { id: 'taunt', group: 'system', name: 'Provocar', inputs: [step('neutral', 'taunt')], meter: 0, level: 'none', note: 'Ganha um pouco de barra, mas fica aberto.' }
   );
   if (isBatizado(id)) {
