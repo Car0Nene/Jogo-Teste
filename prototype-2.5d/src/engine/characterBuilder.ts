@@ -211,6 +211,12 @@ export interface AnimContext {
   down?: boolean;
   /** quanto dura a queda até ficar de pé (estado knockdown) */
   knockdownDur?: number;
+  /** altura do chão (m): caído no ar = arremessado/nocauteado voando */
+  airY?: number;
+  /** caído: tempo (s) já no chão */
+  downTime?: number;
+  /** caído: tempo mínimo no chão antes de levantar */
+  downMin?: number;
   /** abertura de cinema: está falando (gesticula com os quadros "talk", se tiver) */
   talking?: boolean;
 }
@@ -263,6 +269,12 @@ export interface CharacterRig {
   baseScale: number;
   baseShadowOpacity: number;
   hitFlashTimer: number;
+  /** transição entre movimentos: o quadro anterior some por cima do novo (só visual) */
+  ghostMesh: THREE.Mesh;
+  ghostGeo: THREE.BufferGeometry;
+  ghostMat: THREE.MeshStandardMaterial;
+  ghostT: number;
+  lastAnimKey: string;
 }
 
 function createSpriteQuadGeometry(): THREE.BufferGeometry {
@@ -415,6 +427,24 @@ export function buildCharacterRig(
   spriteMesh.visible = false;
   motionGroup.add(spriteMesh);
 
+  // transição entre movimentos (idle → andar, agachar, cair do pulo, fim de golpe, levantar):
+  // cópia do quadro anterior que some em ~0,1 s por cima do novo, sem quadros novos desenhados
+  const ghostGeo = createSpriteQuadGeometry();
+  const ghostMat = new THREE.MeshStandardMaterial({
+    map: atlasTex,
+    alphaTest: 0.05,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    roughness: 0.66,
+    metalness: 0.05,
+  });
+  const ghostMesh = new THREE.Mesh(ghostGeo, ghostMat);
+  ghostMesh.visible = false;
+  ghostMesh.renderOrder = 1;
+  billboardGroup.add(ghostMesh);
+
   // Motion-blur afterimage trails for dashes/runs
   const trailMeshes: THREE.Mesh[] = [];
   for (let i = 0; i < 2; i++) {
@@ -496,6 +526,11 @@ export function buildCharacterRig(
     contactShadow,
     anisotropy,
     atlasHd6Tex,
+    ghostMesh,
+    ghostGeo,
+    ghostMat,
+    ghostT: 0,
+    lastAnimKey: '',
     getTex(tier) {
       const t =
         tier === 6
@@ -1023,7 +1058,27 @@ function resolveSpritePose(
       break;
     }
     case 'knockdown': {
-      if (S.knockdown && S.knockdown.length >= 4) {
+      const airborne = (ctx.airY ?? 0) > 0.06;
+      const down = ctx.downTime ?? 0;
+      // voou se passou algum tempo no ar (queda no chão: o tempo caído acompanha o do estado)
+      const launched = airborne || (ctx.downTime !== undefined && t - down > 0.05);
+      if (S.knockdown && S.knockdown.length >= 4 && launched) {
+        // queda voando (nocaute, arremesso): de costas no ar, gira um pouco; no chão deita, levanta pelos joelhos
+        const kd = S.knockdown;
+        const dur = ctx.knockdownDur ?? 0.85;
+        const canRise = !ctx.down && S.getup && S.getup.length >= 2;
+        // levanta quando os dois tempos passarem: o do estado e o mínimo no chão
+        const toRise = Math.max(dur - t, (ctx.downMin ?? 0.45) - down);
+        if (airborne) {
+          pose.frame = t < 0.1 ? kd[0] : kd[1];
+          // tomba para trás enquanto voa (no máximo ~60°)
+          pose.rot = -Math.min(1.05, t * 2.4);
+        } else if (!canRise || toRise > 0.24) {
+          pose.frame = down < 0.07 && kd[2] ? kd[2] : kd[3];
+          // assenta no chão: sai da rotação do voo
+          pose.rot = -Math.max(0, 1.05 * (1 - down / 0.08)) * (down < 0.08 ? 1 : 0);
+        } else pose.frame = toRise > 0.12 ? S.getup![0] : S.getup![1];
+      } else if (S.knockdown && S.knockdown.length >= 4) {
         // queda completa: cai para trás → senta → deita (quica no chão) → levanta pelos joelhos → de pé
         const kd = S.knockdown;
         const dur = ctx.knockdownDur ?? 0.85;
@@ -1055,6 +1110,40 @@ function resolveSpritePose(
   }
 
   return pose;
+}
+
+/** Duração (s) e opacidade inicial da transição entre movimentos. */
+const BLEND_DUR = 0.1;
+const BLEND_START_OPACITY = 0.6;
+/** Estados que entram na hora, sem transição: golpe, impacto, queda, especial (resposta imediata). */
+const NO_BLEND_INTO = new Set<AnimState>(['light', 'medium', 'heavy', 'combo', 'air', 'special', 'hitstun', 'knockdown', 'transform']);
+
+function blendsInto(prevKey: string, next: AnimState): boolean {
+  if (NO_BLEND_INTO.has(next)) return false;
+  // levantar do chão e sair de um golpe/atordoamento ficam suaves; o resto também (andar, agachar, pular, defender)
+  return prevKey !== '';
+}
+
+/** Copia o quadro que está na tela (forma, recorte do atlas e posição) para o fantasma da transição. */
+function copyFrameToGhost(rig: CharacterRig) {
+  const srcPos = rig.spriteGeo.getAttribute('position') as THREE.BufferAttribute;
+  const srcUv = rig.spriteGeo.getAttribute('uv') as THREE.BufferAttribute;
+  const dstPos = rig.ghostGeo.getAttribute('position') as THREE.BufferAttribute;
+  const dstUv = rig.ghostGeo.getAttribute('uv') as THREE.BufferAttribute;
+  (dstPos.array as Float32Array).set(srcPos.array as Float32Array);
+  (dstUv.array as Float32Array).set(srcUv.array as Float32Array);
+  dstPos.needsUpdate = true;
+  dstUv.needsUpdate = true;
+  rig.ghostGeo.computeBoundingSphere();
+  if (rig.ghostMat.map !== rig.spriteMat.map) {
+    rig.ghostMat.map = rig.spriteMat.map;
+    rig.ghostMat.needsUpdate = true;
+  }
+  // o fantasma fica onde o quadro estava (mesmo deslocamento, inclinação e escala)
+  rig.ghostMesh.position.copy(rig.motionGroup.position);
+  rig.ghostMesh.position.z = rig.motionGroup.position.z + 0.01;
+  rig.ghostMesh.rotation.copy(rig.motionGroup.rotation);
+  rig.ghostMesh.scale.copy(rig.motionGroup.scale);
 }
 
 export function applyRigFormAndFlash(
@@ -1199,6 +1288,22 @@ export function animateCharacterRig(
       (tm.material as THREE.MeshBasicMaterial).needsUpdate = true;
     }
   }
+
+  // transição: o movimento mudou → o quadro que estava na tela vira o "fantasma" que some
+  const animKey = state === 'light' || state === 'medium' || state === 'heavy' || state === 'combo' ? `${state}:${ctx.moveAnim ?? ''}` : state;
+  if (rig.lastAnimKey && animKey !== rig.lastAnimKey && rig.spriteMesh.userData.drawn && blendsInto(rig.lastAnimKey, state)) {
+    copyFrameToGhost(rig);
+    rig.ghostT = BLEND_DUR;
+  }
+  rig.lastAnimKey = animKey;
+  if (rig.ghostT > 0) {
+    rig.ghostT = Math.max(0, rig.ghostT - dt);
+    const k = rig.ghostT / BLEND_DUR;
+    rig.ghostMat.opacity = BLEND_START_OPACITY * k * k;
+    rig.ghostMesh.visible = rig.ghostT > 0;
+    rig.ghostMat.color.copy(rig.spriteMat.color);
+    rig.ghostMat.emissive.copy(rig.spriteMat.emissive);
+  } else if (rig.ghostMesh.visible) rig.ghostMesh.visible = false;
 
   rig.spriteMesh.visible = true;
   rig.spriteMesh.userData.drawn = true;

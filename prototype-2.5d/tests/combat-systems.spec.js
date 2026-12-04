@@ -114,3 +114,70 @@ test('provocação: os 9 têm 3 falas gravadas, com legenda, e o botão fala com
     expect(res.ok(), `${x.id}/${k}.mp3`).toBe(true);
   }
 });
+
+async function fightKd(page, mode = 'versus') {
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.evaluate((m) => window.__ffEngine.startMatch('carlos', 'pedro', 'quintal', m, 'normal'), mode);
+  await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting' && window.__ffEngine.fighters?.[0]?.state === 'idle', null, { timeout: 90000 });
+}
+
+test('nocaute: quem perde voa para trás, quica e fica deitado (não congela na pose)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(150000);
+  await fightKd(page);
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    const [a, d] = e.fighters;
+    a.x = -1; d.x = 0.2; a.facing = 1; d.facing = -1;
+    d.hp = 0;
+    e.triggerKO(a, d);
+    const x0 = d.x;
+    let maxY = 0;
+    const until = performance.now() + 4000;
+    while (performance.now() < until && !(d.y === 0 && d.downTime > 0.2)) {
+      maxY = Math.max(maxY, d.y);
+      await new Promise((res) => setTimeout(res, 50));
+    }
+    return { phase: e.matchPhase, state: d.state, moved: d.x - x0, maxY, y: d.y, down: d.downTime };
+  });
+  expect(r.state).toBe('knockdown');
+  expect(r.moved).toBeGreaterThan(1);
+  expect(r.maxY).toBeGreaterThan(0.4);
+  expect(r.y).toBe(0);
+  expect(r.down).toBeGreaterThan(0.2);
+});
+
+test('agarrão: arremessa (frente) e, segurando trás, joga por cima para o outro lado', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(180000);
+  await fightKd(page, 'training');
+  const run = async (back) => page.evaluate(async (back) => {
+    const e = window.__ffEngine;
+    const [a, d] = e.fighters;
+    d.state = 'idle'; d.hp = d.maxHp ?? d.hp; a.state = 'idle';
+    a.x = -1; d.x = -0.1; a.facing = 1; d.facing = -1; a.vx = d.vx = 0;
+    const realHeld = e.isHeld.bind(e);
+    e.isHeld = (i, dir) => (back && i === a.index && dir === 'left') || realHeld(i, dir);
+    e.tryGrab(a);
+    let maxY = 0, kd = false;
+    const until = performance.now() + 6000;
+    while (performance.now() < until) {
+      maxY = Math.max(maxY, d.y);
+      if (d.state === 'knockdown') kd = true;
+      if (kd && d.y === 0 && d.state !== 'knockdown') break;
+      if (kd && d.y === 0 && d.downTime > 0.1) break;
+      await new Promise((res) => setTimeout(res, 50));
+    }
+    e.isHeld = realHeld;
+    return { kd, maxY, side: Math.sign(d.x - a.x) };
+  }, back);
+  const fwd = await run(false);
+  expect(fwd.kd).toBe(true);
+  expect(fwd.maxY).toBeGreaterThan(0.3);
+  expect(fwd.side).toBe(1);
+  await page.waitForTimeout(2500);
+  const bk = await run(true);
+  expect(bk.kd).toBe(true);
+  expect(bk.side).toBe(-1);
+});

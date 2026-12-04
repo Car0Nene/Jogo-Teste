@@ -65,6 +65,13 @@ const MUTED_SOUND = new Proxy({} as typeof soundEngine, { get: () => () => false
 /** Tempos (s) do anúncio do narrador na abertura: nome 1 → "versus" → nome 2 → ("couple fight!"). */
 const INTRO_ANNOUNCE = { versus: 0.95, p2: 1.75, end: 2.75, coupleExtra: 1.1 };
 
+/** Arco do nocaute/arremesso (velocidades iniciais; o chão e a gravidade de cada lutador fazem o resto). */
+const KO_LAUNCH = { vx: 6.2, vy: 8.6 };
+/** Agarrão: distância (m) em que a vítima fica presa na frente de quem agarrou. */
+const GRAB_HOLD_DIST = 0.85;
+/** Caído: tempo mínimo no chão (s) antes de levantar. */
+const KD_GROUND_MIN = 0.45;
+
 /** Tempo (s) que a contagem de combo fica viva depois de um acerto. */
 const COMBO_RESET_TIME = 1.4;
 /** Logo depois de acertar (s), Trás + Leve ainda é o Leve do combo, não o golpe cômico. */
@@ -247,6 +254,10 @@ interface FighterRuntime {
   grabHold: number;
   /** CPU agarrada: momento (stateTimer) em que ela aperta para escapar, ou -1 */
   grabEscapeAt: number;
+  /** caído: tempo (s) já no chão (a queda pode ser no ar, arremessado ou nocauteado) */
+  downTime: number;
+  /** caído: já quicou uma vez no chão */
+  kdBounced: boolean;
   /** batizado(a): já orou neste round (uma oração por round) */
   prayUsed?: boolean;
   /** bênção da oração: segundos restantes (dano ×1,2, sofre ×0,8, aura dourada) */
@@ -1314,6 +1325,8 @@ export class GameEngine {
       grabTech: 0,
       grabHold: 0,
       grabEscapeAt: -1,
+      downTime: 0,
+      kdBounced: false,
     };
   }
 
@@ -1877,6 +1890,68 @@ export class GameEngine {
     this.snd.playHit(false, true);
   }
 
+  /**
+   * Derruba voando: para longe de quem bateu, num arco (nocaute, fim de luta e arremesso do agarrão).
+   * `power` 1 = nocaute normal.
+   */
+  private launchDown(from: FighterRuntime, who: FighterRuntime, power: number, dir?: 1 | -1) {
+    const away: 1 | -1 = dir ?? (who.x === from.x ? (-from.facing as 1 | -1) : who.x > from.x ? 1 : -1);
+    who.state = 'knockdown';
+    who.stateTimer = 0;
+    who.activeMove = null;
+    who.activeMoveAnim = undefined;
+    who.downTime = 0;
+    who.kdBounced = false;
+    who.vx = away * KO_LAUNCH.vx * power;
+    who.vy = KO_LAUNCH.vy * power;
+    who.y = Math.max(who.y, 0.05);
+    // olha para quem bateu enquanto voa (cai de costas)
+    who.facing = (-away) as 1 | -1;
+  }
+
+  /**
+   * Fim de round/partida: sem controle, só o corpo — o relógio da animação anda, quem está caído
+   * segue a física da queda (voo, quique, arrasto) e ninguém levanta.
+   */
+  private stepAftermath(f: FighterRuntime, dt: number) {
+    f.stateTimer += dt;
+    if (f.state === 'knockdown') {
+      if (f.y > 0.02) f.vx *= Math.exp(-0.6 * dt);
+      else {
+        f.vx *= Math.exp(-6 * dt);
+        f.downTime += dt;
+      }
+    } else {
+      f.vx *= Math.exp(-10 * dt);
+    }
+    f.x = Math.max(-ARENA_HALF_W, Math.min(ARENA_HALF_W, f.x + f.vx * dt));
+    if (f.y > 0 || f.vy > 0) {
+      f.vy -= FIGHTERS[f.id].gravity * dt;
+      f.y += f.vy * dt;
+      if (f.y <= 0) {
+        const impact = -f.vy;
+        f.y = 0;
+        f.vy = 0;
+        if (f.state === 'knockdown' && impact > 4) this.knockdownLanding(f, impact);
+      }
+    }
+  }
+
+  /** Bateu no chão caído: um quique só, poeira e tremida (mais forte quanto maior a queda). */
+  private knockdownLanding(f: FighterRuntime, impact: number) {
+    if (!f.kdBounced && impact > 7) {
+      f.kdBounced = true;
+      f.vy = impact * 0.26;
+      f.y = 0.001;
+    }
+    if (this.resim) return;
+    const k = Math.min(1, impact / 12);
+    this.spawnSparks(f.x, 0.15, 0xc8a27a, Math.round(6 + 10 * k));
+    this.shakeTimer = Math.max(this.shakeTimer, 0.12 + 0.18 * k);
+    this.shakeAmp = Math.max(this.shakeAmp, 0.08 + 0.2 * k);
+    this.snd.playHit(true, false);
+  }
+
   private escapeGrab(def: FighterRuntime) {
     if (!this.fighters) return;
     const att = this.fighters[def.index === 0 ? 1 : 0];
@@ -1907,8 +1982,7 @@ export class GameEngine {
     const loser = this.fighters[this.finishWinner === 0 ? 1 : 0];
     this.finishWinner = null;
     this.finishTimer = 0;
-    loser.state = 'knockdown';
-    loser.stateTimer = 0;
+    this.launchDown(winner, loser, humiliation ? 1.25 : 1.1);
     loser.noGuardTimer = 0;
     loser.rig.hitFlashTimer = 0.15;
     winner.state = 'victory';
@@ -2668,6 +2742,9 @@ export class GameEngine {
       f.vx = nf.vx;
       f.vy = nf.vy;
       f.facing = nf.f;
+      // caído: o tempo no chão não vem pela rede, conta aqui (só para a animação da queda)
+      if (nf.st === 'knockdown') f.downTime = nf.y <= 0.02 ? (f.state === 'knockdown' ? f.downTime + dt : nf.t) : 0;
+      else f.downTime = 0;
       f.state = nf.st;
       f.stateTimer = nf.t;
       f.lowGuard = nf.lg;
@@ -3110,10 +3187,17 @@ export class GameEngine {
       this.stepDoves(dt);
       }
     } else if (this.matchPhase === 'ko') {
+      // depois do nocaute os dois continuam se mexendo: quem caiu voa, quica e deita; quem venceu comemora
+      this.stepAftermath(f1, dt);
+      this.stepAftermath(f2, dt);
+      this.stepPopTexts(dt);
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         this.advanceAfterRound();
       }
+    } else if (this.matchPhase === 'matchOver') {
+      this.stepAftermath(f1, dt);
+      this.stepAftermath(f2, dt);
     }
 
     this.updateFightVisuals(dt, f1, f2);
@@ -3148,6 +3232,9 @@ export class GameEngine {
           slip: f.slipTimer > 0,
           down: f.hp <= 0,
           knockdownDur: 0.85,
+          airY: f.y,
+          downTime: f.downTime,
+          downMin: KD_GROUND_MIN,
           talking: this.matchPhase === 'intro' && this.introPreroll <= 0 && this.introQueue[this.introIndex]?.speaker === (f.index === 0 ? 'p1' : 'p2'),
         }
       );
@@ -3329,8 +3416,13 @@ export class GameEngine {
         f.lowGuard = false;
       }
     } else if (f.state === 'knockdown') {
-      f.vx *= Math.exp(-6 * dt);
-      if (f.stateTimer >= 0.85 && f.hp > 0) {
+      // no ar (arremessado/nocauteado) mantém o embalo; no chão arrasta e para
+      if (f.y > 0.02) f.vx *= Math.exp(-0.6 * dt);
+      else {
+        f.vx *= Math.exp(-6 * dt);
+        f.downTime += dt;
+      }
+      if (f.stateTimer >= 0.85 && f.downTime >= KD_GROUND_MIN && f.hp > 0) {
         f.state = 'idle';
         f.hitInvuln = 0.35;
       }
@@ -3343,6 +3435,10 @@ export class GameEngine {
         f.moveElapsed = Math.min(f.moveElapsed, m.startup + m.active * 0.5);
         opp.grabTech = Math.max(0, opp.grabTech - dt);
         opp.stateTimer = 0;
+        // puxa a vítima para as mãos de quem agarrou (e levanta um pouco do chão)
+        const holdX = f.x + f.facing * GRAB_HOLD_DIST;
+        opp.x += (holdX - opp.x) * (1 - Math.exp(-22 * dt));
+        opp.vx = 0;
         if (opp.grabEscapeAt >= 0 && GRAB_TECH_WINDOW - opp.grabTech >= opp.grabEscapeAt) {
           this.escapeGrab(opp);
         } else if (opp.grabTech <= 1e-6) {
@@ -3352,7 +3448,20 @@ export class GameEngine {
           if (opp.state === 'hitstun') {
             opp.noGuardTimer = Math.max(opp.noGuardTimer, 0.05);
             f.activeMoveAnim = 'heavy';
+            // arremesso: para frente, ou por cima do ombro se estiver segurando Trás
+            const backThrow = this.isHeld(f.index, f.facing === 1 ? 'left' : 'right');
+            const dir = (backThrow ? -f.facing : f.facing) as 1 | -1;
             this.applyHit(f, opp, m.damage * formSpec.atk, m.push * formSpec.push, m.hitstop, true, true, m);
+            if ((opp.state as FighterRuntime['state']) === 'knockdown') {
+              if (backThrow) opp.x = Math.max(-ARENA_HALF_W, Math.min(ARENA_HALF_W, f.x - f.facing * 0.2));
+              this.launchDown(f, opp, backThrow ? 0.9 : 0.85, dir);
+              opp.vy *= backThrow ? 1.18 : 1;
+              if (!this.resim) {
+                this.spawnPop(backThrow ? 'POR CIMA!' : 'ARREMESSO!', opp.x, opp.y + 2.2, '#fbbf24');
+                this.shakeTimer = Math.max(this.shakeTimer, 0.18);
+                this.shakeAmp = Math.max(this.shakeAmp, 0.14);
+              }
+            }
           }
         } else {
           f.grabHold = opp.grabTech;
@@ -3465,8 +3574,10 @@ export class GameEngine {
       f.vy -= spec.gravity * dt;
       f.y += f.vy * dt;
       if (f.y <= 0) {
+        const impact = -f.vy;
         f.y = 0;
         f.vy = 0;
+        if (f.state === 'knockdown' && impact > 4) this.knockdownLanding(f, impact);
         if (f.state === 'attack' && f.activeMove?.id === 'air') {
           f.state = 'idle';
           f.activeMove = null;
@@ -3905,8 +4016,8 @@ export class GameEngine {
     winner.stateTimer = 0;
     this.setBark(winner, 'win');
     if (winner.id === 'davi') winner.bark = 'Vamos jogar videogame.';
-    loser.state = 'knockdown';
-    loser.stateTimer = 0;
+    // o golpe final arremessa: voa para trás, cai, quica e arrasta no chão
+    this.launchDown(winner, loser, this.finishWinner !== null ? 1.15 : 1);
     this.snd.playKO();
     this.snd.playAnnouncer(perfect ? 'perfect' : 'ko');
     // a fala de quem caiu entra logo depois do "K.O.!" do narrador (sem embolar)
@@ -4044,6 +4155,9 @@ export class GameEngine {
       const age = 1.7 - this.koCamTimer;
       const inK = Math.min(1, age / 0.35);
       const outK = Math.min(1, this.koCamTimer / 0.45);
+      // acompanha quem voou (cai longe de onde tomou o golpe)
+      const downed = this.fighters?.find((x) => x.state === 'knockdown');
+      if (downed) this.koCamX += (downed.x - this.koCamX) * (1 - Math.exp(-6 * dt));
       return { x: this.koCamX, k: 0.62 * Math.min(inK, outK), lift: 0.15, orbit: this.koCamSide * Math.min(1, age / 1.4) };
     }
     return null;
