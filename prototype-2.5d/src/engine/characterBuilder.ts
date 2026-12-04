@@ -372,46 +372,52 @@ export function buildCharacterRig(
     uRimWidth: { value: 2.8 },
   };
   spriteMat.userData.rimUniform = rimUniform;
+  
+  // Xbox Edge pode ter problemas com shaders complexos: adiciona try-catch seguro
   spriteMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uRimTint = rimUniform.uRimTint;
-    shader.uniforms.uRimPower = rimUniform.uRimPower;
-    shader.uniforms.uRimDir = rimUniform.uRimDir;
-    shader.uniforms.uRimWidth = rimUniform.uRimWidth;
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-         varying float vSpriteLocalY;`
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-         vSpriteLocalY = position.y;`
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-         uniform vec3 uRimTint;
-         uniform float uRimPower;
-         uniform vec2 uRimDir;
-         uniform float uRimWidth;
-         varying float vSpriteLocalY;`
-      )
-      .replace(
-        '#include <dithering_fragment>',
-        `#ifdef USE_MAP
-         // deslocamento em pixels de tela na direção da luz (já considera o espelhamento do sprite)
-         vec2 lightPx = normalize(uRimDir) * uRimWidth;
-         vec2 offUv = dFdx(vMapUv) * lightPx.x + dFdy(vMapUv) * lightPx.y;
-         float aHere = texture2D(map, vMapUv).a;
-         float aOut = 0.5 * (texture2D(map, vMapUv + offUv).a + texture2D(map, vMapUv + offUv * 0.5).a);
-         float rimEdge = clamp(aHere - aOut, 0.0, 1.0);
-         float groundBounce = smoothstep(0.0, 0.85, vSpriteLocalY);
-         gl_FragColor.rgb += uRimTint * (rimEdge * uRimPower * (0.55 + 0.45 * groundBounce));
-         #endif
-         #include <dithering_fragment>`
-      );
+    try {
+      shader.uniforms.uRimTint = rimUniform.uRimTint;
+      shader.uniforms.uRimPower = rimUniform.uRimPower;
+      shader.uniforms.uRimDir = rimUniform.uRimDir;
+      shader.uniforms.uRimWidth = rimUniform.uRimWidth;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           varying float vSpriteLocalY;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           vSpriteLocalY = position.y;`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           uniform vec3 uRimTint;
+           uniform float uRimPower;
+           uniform vec2 uRimDir;
+           uniform float uRimWidth;
+           varying float vSpriteLocalY;`
+        )
+        .replace(
+          '#include <dithering_fragment>',
+          `#ifdef USE_MAP
+           // deslocamento em pixels de tela na direção da luz (já considera o espelhamento do sprite)
+           vec2 lightPx = normalize(uRimDir) * uRimWidth;
+           vec2 offUv = dFdx(vMapUv) * lightPx.x + dFdy(vMapUv) * lightPx.y;
+           float aHere = texture2D(map, vMapUv).a;
+           float aOut = 0.5 * (texture2D(map, vMapUv + offUv).a + texture2D(map, vMapUv + offUv * 0.5).a);
+           float rimEdge = clamp(aHere - aOut, 0.0, 1.0);
+           float groundBounce = smoothstep(0.0, 0.85, vSpriteLocalY);
+           gl_FragColor.rgb += uRimTint * (rimEdge * uRimPower * (0.55 + 0.45 * groundBounce));
+           #endif
+           #include <dithering_fragment>`
+        );
+    } catch (err) {
+      console.warn('Aviso de shader customizado (desabilitado):', err);
+    }
   };
 
   const depthMat = new THREE.MeshDepthMaterial({

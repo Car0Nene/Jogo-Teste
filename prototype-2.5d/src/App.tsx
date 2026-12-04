@@ -43,6 +43,7 @@ import { handleGameEvent, recordArcadeClear, recordResult, setMatchContext, unlo
 import { buildArcadeLadder, HOME_STAGE, LESSONS, TUTORIAL_FIGHTER, TUTORIAL_OPPONENT } from './data/progression';
 import { AchievementToasts, ArcadeEndingScreen, ArcadeLadderScreen } from './components/ProgressUI';
 import { TutorialDone, TutorialOverlay } from './components/TutorialOverlay';
+import { reportError } from './services/errorLog';
 
 const platformState = () => platform.state;
 
@@ -206,80 +207,86 @@ export default function App() {
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return;
-    const engine = new GameEngine(el, (snapshot) => {
-      setHud(snapshot);
-      onlineSession.relayHud(snapshot);
-    });
-    engineRef.current = engine;
-    setFightProbe(() => Boolean(engineRef.current?.inFightScreen));
-    engine.onGraphicsLost = (lost) => setGraphicsLost(lost ? Date.now() : null);
-    engine.onFatal = () => setEngineFatal(true);
-    engine.onGameEvent = handleGameEvent;
-    // online: o anfitrião aplica no 2P os comandos do convidado; o convidado desenha os retratos do anfitrião
-    onlineSession.onWorld = (snap) => engineRef.current?.pushNetWorld(snap);
-    onlineSession.onFx = (ev) => engineRef.current?.applyNetFx(ev);
-    onlineSession.hostInput = {
-      hold: (action, down) => engineRef.current?.triggerVirtualHold(1, action, down),
-      press: (action: PressAction) => engineRef.current?.triggerVirtualPress(1, action),
-      clear: () => ['left', 'right', 'up', 'down', 'guard'].forEach((a) => engineRef.current?.triggerVirtualHold(1, a, false)),
-    };
-    // Modo diagnóstico (?diag=1 ou F3): painel de desempenho e acesso ao motor para medições.
-    const diag = new Diagnostics(() => engineRef.current);
-    const exposeEngine = () => {
-      (window as unknown as { __ffEngine?: GameEngine; __ffDiag?: Diagnostics }).__ffEngine = engine;
-      (window as unknown as { __ffDiag?: Diagnostics }).__ffDiag = diag;
-      (window as unknown as { __ffOnline?: typeof onlineSession }).__ffOnline = onlineSession;
-    };
-    if (import.meta.env.DEV) {
-      exposeEngine();
-      // só no modo de desenvolvimento: abre uma luta direto (gravação de trailer, testes visuais)
-      (window as unknown as { __ffDevFight?: unknown }).__ffDevFight = (p1: FighterId, p2: FighterId, stage: StageId, mode: GameMode = 'cpu') => {
-        setP1Id(p1);
-        setP2Id(p2);
-        setStageId(stage);
-        setGameMode(mode);
-        setPaused(false);
-        setScreen('fight');
-        engineRef.current?.startMatch(p1, p2, stage, mode, 'normal');
+    try {
+      const engine = new GameEngine(el, (snapshot) => {
+        setHud(snapshot);
+        onlineSession.relayHud(snapshot);
+      });
+      engineRef.current = engine;
+      setFightProbe(() => Boolean(engineRef.current?.inFightScreen));
+      engine.onGraphicsLost = (lost) => setGraphicsLost(lost ? Date.now() : null);
+      engine.onFatal = () => setEngineFatal(true);
+      engine.onGameEvent = handleGameEvent;
+      // online: o anfitrião aplica no 2P os comandos do convidado; o convidado desenha os retratos do anfitrião
+      onlineSession.onWorld = (snap) => engineRef.current?.pushNetWorld(snap);
+      onlineSession.onFx = (ev) => engineRef.current?.applyNetFx(ev);
+      onlineSession.hostInput = {
+        hold: (action, down) => engineRef.current?.triggerVirtualHold(1, action, down),
+        press: (action: PressAction) => engineRef.current?.triggerVirtualPress(1, action),
+        clear: () => ['left', 'right', 'up', 'down', 'guard'].forEach((a) => engineRef.current?.triggerVirtualHold(1, a, false)),
       };
-      (window as unknown as { __ffDevScreen?: unknown }).__ffDevScreen = setScreen;
-    }
-    if (Diagnostics.wanted()) {
-      exposeEngine();
-      diag.start();
-    }
-    const onDiagKey = (ev: KeyboardEvent) => {
-      if (ev.key !== 'F3') return;
-      ev.preventDefault();
-      exposeEngine();
-      diag.toggle();
-    };
-    window.addEventListener('keydown', onDiagKey);
+      // Modo diagnóstico (?diag=1 ou F3): painel de desempenho e acesso ao motor para medições.
+      const diag = new Diagnostics(() => engineRef.current);
+      const exposeEngine = () => {
+        (window as unknown as { __ffEngine?: GameEngine; __ffDiag?: Diagnostics }).__ffEngine = engine;
+        (window as unknown as { __ffDiag?: Diagnostics }).__ffDiag = diag;
+        (window as unknown as { __ffOnline?: typeof onlineSession }).__ffOnline = onlineSession;
+      };
+      if (import.meta.env.DEV) {
+        exposeEngine();
+        // só no modo de desenvolvimento: abre uma luta direto (gravação de trailer, testes visuais)
+        (window as unknown as { __ffDevFight?: unknown }).__ffDevFight = (p1: FighterId, p2: FighterId, stage: StageId, mode: GameMode = 'cpu') => {
+          setP1Id(p1);
+          setP2Id(p2);
+          setStageId(stage);
+          setGameMode(mode);
+          setPaused(false);
+          setScreen('fight');
+          engineRef.current?.startMatch(p1, p2, stage, mode, 'normal');
+        };
+        (window as unknown as { __ffDevScreen?: unknown }).__ffDevScreen = setScreen;
+      }
+      if (Diagnostics.wanted()) {
+        exposeEngine();
+        diag.start();
+      }
+      const onDiagKey = (ev: KeyboardEvent) => {
+        if (ev.key !== 'F3') return;
+        ev.preventDefault();
+        exposeEngine();
+        diag.toggle();
+      };
+      window.addEventListener('keydown', onDiagKey);
 
-    const initial = loadSettings();
-    soundEngine.setVolumes({
-      masterVolume: initial.masterVolume,
-      musicVolume: initial.musicVolume,
-      sfxVolume: initial.sfxVolume,
-      voiceVolume: initial.voiceVolume,
-      muted: initial.muted,
-    });
-    engine.applyGraphicsSettings(initial.graphicsQuality, initial.resolutionScale);
-    engine.setKeyBindings(initial.keyBindings);
-    engine.setGamepadEnabled(initial.gamepadEnabled);
-    engine.setComboAssist(initial.comboAssist);
-    const startPf = platformState();
-    engine.setPresentation(startPf.profile.framing[startPf.orientation], startPf.profile.quality);
-    soundEngine.startMusic('theme', 1);
+      const initial = loadSettings();
+      soundEngine.setVolumes({
+        masterVolume: initial.masterVolume,
+        musicVolume: initial.musicVolume,
+        sfxVolume: initial.sfxVolume,
+        voiceVolume: initial.voiceVolume,
+        muted: initial.muted,
+      });
+      engine.applyGraphicsSettings(initial.graphicsQuality, initial.resolutionScale);
+      engine.setKeyBindings(initial.keyBindings);
+      engine.setGamepadEnabled(initial.gamepadEnabled);
+      engine.setComboAssist(initial.comboAssist);
+      const startPf = platformState();
+      engine.setPresentation(startPf.profile.framing[startPf.orientation], startPf.profile.quality);
+      soundEngine.startMusic('theme', 1);
 
-    return () => {
-      window.removeEventListener('keydown', onDiagKey);
-      diag.stop();
-      soundEngine.stopAllVoices();
-      soundEngine.stopMusic();
-      engine.dispose();
-      engineRef.current = null;
-    };
+      return () => {
+        window.removeEventListener('keydown', onDiagKey);
+        diag.stop();
+        soundEngine.stopAllVoices();
+        soundEngine.stopMusic();
+        engine.dispose();
+        engineRef.current = null;
+      };
+    } catch (err) {
+      reportError('engine', err, 'Falha ao inicializar gráficos');
+      setEngineFatal(true);
+      return () => {};
+    }
   }, []);
 
   // Track Fullscreen changes cleanly

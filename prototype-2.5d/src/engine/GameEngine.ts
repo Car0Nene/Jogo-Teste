@@ -461,36 +461,65 @@ export class GameEngine {
     this.onHudUpdate = onHudUpdate;
 
     this.isSoftwareGl = (() => {
-      const probe = document.createElement('canvas').getContext('webgl2');
-      if (!probe) return true;
-      const ext = probe.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-      const gpu = String(probe.getParameter(param));
-      probe.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      let probe: WebGLRenderingContext | WebGL2RenderingContext | null = null;
+      try {
+        // Xbox Edge pode não suportar WebGL2: tenta WebGL2 primeiro, depois WebGL1
+        probe = document.createElement('canvas').getContext('webgl2') ??
+                document.createElement('canvas').getContext('webgl');
+        if (!probe) return true;
+        const ext = probe.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? (ext as any).UNMASKED_RENDERER_WEBGL : (probe as any).RENDERER;
+        const gpu = String(probe.getParameter(param));
+        probe.getExtension('WEBGL_lose_context')?.loseContext();
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render|Xbox/i.test(gpu);
+      } catch (err) {
+        reportError('engine', err, 'Falha ao detectar GPU');
+        return true;
+      }
     })();
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
+    // Xbox Edge: desabilita antialias e reduz qualidade para compatibilidade
+    const isXboxEdge = /Edg/.test(navigator.userAgent) && /Xbox/.test(navigator.userAgent);
+    
+    let renderer: THREE.WebGLRenderer | null = null;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !this.isSoftwareGl && !isXboxEdge,
+        powerPreference: 'high-performance',
+        stencil: false,
+        depth: true,
+        alpha: false,
+        precision: isXboxEdge ? 'mediump' : 'highp',
+      });
+    } catch (err) {
+      reportError('engine', err, 'WebGLRenderer não disponível');
+      throw new Error(
+        `WebGL não está disponível neste navegador. ${
+          isXboxEdge ? 'Xbox Edge pode precisar de atualização. ' : ''
+        }Tente outro navegador.`
+      );
+    }
+    
+    this.renderer = renderer;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // celular / GPU com limite de textura baixo: atlas reduzidos e menos atlas guardados
+    // Xbox Edge: reduz qualidade automáticamente
     {
       const pfState = platform.state;
       const maxTex = this.renderer.capabilities.maxTextureSize;
       const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-      const mobile = pfState.profile.ui === 'touch' || maxTex < 8192 || mem <= 4;
+      const mobile = pfState.profile.ui === 'touch' || maxTex < 8192 || mem <= 4 || isXboxEdge;
       // Lutadores ocupam ~30% da altura da tela: o atlas completo (quadros de 545 px) só compensa
       // de 1440p para cima. Em 1080p o "md" já sobra em nitidez e usa menos da metade da memória de vídeo.
       const screenPx = (window.screen?.height || innerHeight) * Math.min(window.devicePixelRatio || 1, 2);
-      const sharpScreen = screenPx >= 1400;
+      const sharpScreen = screenPx >= 1400 && !isXboxEdge;
       setAtlasProfile(mobile || !sharpScreen ? 'mobile' : 'full', mobile ? 'mobile' : 'full');
     }
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.setPixelRatio(this.getEffectivePixelRatio());
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    // Xbox Edge: desabilita sombras para melhor compatibilidade
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl && !isXboxEdge;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const w = Math.max(1, container.clientWidth);
