@@ -568,7 +568,12 @@ export class GameEngine {
     this.spawnFighters('pedro', 'paula');
 
     if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
+      try {
+        this.renderer.compile(this.scene, this.camera);
+      } catch (err) {
+        console.warn('[engine] aviso ao compilar cena inicial:', err);
+        reportError('engine', err, 'compilação de cena na inicialização');
+      }
     }
 
     this.bindEvents();
@@ -677,7 +682,11 @@ export class GameEngine {
         this.renderSuspended = false;
         // força uma recompilação dos materiais no novo contexto
         if (this.currentStage) {
-          this.renderer.compile(this.currentStage.group, this.camera);
+          try {
+            this.renderer.compile(this.currentStage.group, this.camera);
+          } catch (err) {
+            console.warn('[engine] aviso ao compilar stage após restauração:', err);
+          }
         }
       } catch (err) {
         console.error('[engine] erro ao restaurar contexto WebGL', err);
@@ -1261,9 +1270,15 @@ export class GameEngine {
       this.currentStage.dispose();
     }
     this.currentStageId = stageId;
-    this.currentStage = buildStage(stageId, this.maxAnisotropy);
-    this.currentStage.setParticlesEnabled(this.graphicsQuality !== 'low');
-    this.scene.add(this.currentStage.group);
+    try {
+      this.currentStage = buildStage(stageId, this.maxAnisotropy);
+      this.currentStage.setParticlesEnabled(this.graphicsQuality !== 'low');
+      this.scene.add(this.currentStage.group);
+    } catch (err) {
+      console.error('[engine] erro ao carregar stage:', err);
+      reportError('engine', err, `carregamento do stage ${stageId}`);
+      throw err;
+    }
 
     const spec = STAGES[stageId];
     this.scene.fog = new THREE.FogExp2(spec.fogColor, spec.fogDensity);
