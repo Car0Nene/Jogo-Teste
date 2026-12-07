@@ -56,6 +56,7 @@ import { reportError } from '../services/errorLog';
 import { HitEffects } from './fx/HitEffects';
 import { frameFight } from './camera/fightCamera';
 import { FxEvent, NetFighter, SnapshotBuffer, WorldSnap, packFighter } from './net/worldSync';
+import { gpuProfile, markGpuReset } from '../platform/gpuProfile';
 import { EMPTY_INPUT, HOLD_BITS, PRESS_BITS, RollbackSession, stableHash, type HoldName, type InputFrame, type PressName, type RollbackMsg } from './net/rollback';
 
 /** Som desligado durante a re-simulação do rollback (o quadro refeito não toca de novo). */
@@ -424,6 +425,7 @@ export class GameEngine {
   private lastDrawAt = 0;
   private slowSince = 0;
   private fastSince = 0;
+  private govDownSteps = 0;
   private disposed = false;
 
   private heldKeys = new Set<string>();
@@ -461,45 +463,40 @@ export class GameEngine {
     this.onHudUpdate = onHudUpdate;
 
     this.isSoftwareGl = (() => {
-      let probe: WebGLRenderingContext | WebGL2RenderingContext | null = null;
       try {
-        // Xbox Edge pode não suportar WebGL2: tenta WebGL2 primeiro, depois WebGL1
-        probe = document.createElement('canvas').getContext('webgl2') ??
-                document.createElement('canvas').getContext('webgl');
+        // o three.js atual só funciona com WebGL2: sem ele não há como desenhar (o erro aparece abaixo)
+        const probe = document.createElement('canvas').getContext('webgl2');
         if (!probe) return true;
         const ext = probe.getExtension('WEBGL_debug_renderer_info');
         const param = ext ? (ext as any).UNMASKED_RENDERER_WEBGL : (probe as any).RENDERER;
         const gpu = String(probe.getParameter(param));
         probe.getExtension('WEBGL_lose_context')?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render|Xbox/i.test(gpu);
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
       } catch (err) {
         reportError('engine', err, 'Falha ao detectar GPU');
         return true;
       }
     })();
 
-    // Xbox Edge: desabilita antialias e reduz qualidade para compatibilidade
-    const isXboxEdge = /Edg/.test(navigator.userAgent) && /Xbox/.test(navigator.userAgent);
-    
+    // modo leve (Xbox, celular fraco, GPU que já reiniciou): sem antisserrilhado nem sombras,
+    // atlas menores e canvas ~720p. Precisão continua "highp": o contorno dos lutadores depende dela.
+    this.lite = gpuProfile.lite;
     let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !this.isSoftwareGl && !isXboxEdge,
-        powerPreference: 'high-performance',
+        antialias: !this.isSoftwareGl && !this.lite,
+        powerPreference: this.lite ? 'default' : 'high-performance',
         stencil: false,
         depth: true,
         alpha: false,
-        precision: isXboxEdge ? 'mediump' : 'highp',
       });
     } catch (err) {
       reportError('engine', err, 'WebGLRenderer não disponível');
       throw new Error(
-        `WebGL não está disponível neste navegador. ${
-          isXboxEdge ? 'Xbox Edge pode precisar de atualização. ' : ''
-        }Tente outro navegador.`
+        `Não foi possível ligar os gráficos (WebGL2) neste navegador${gpuProfile.xbox ? ' do Xbox' : ''}. ` +
+          `Detalhe: ${err instanceof Error ? err.message : String(err)}`
       );
     }
-    
     this.renderer = renderer;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // celular / GPU com limite de textura baixo: atlas reduzidos e menos atlas guardados
@@ -508,18 +505,17 @@ export class GameEngine {
       const pfState = platform.state;
       const maxTex = this.renderer.capabilities.maxTextureSize;
       const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-      const mobile = pfState.profile.ui === 'touch' || maxTex < 8192 || mem <= 4 || isXboxEdge;
+      const mobile = pfState.profile.ui === 'touch' || maxTex < 8192 || mem <= 4 || this.lite;
       // Lutadores ocupam ~30% da altura da tela: o atlas completo (quadros de 545 px) só compensa
       // de 1440p para cima. Em 1080p o "md" já sobra em nitidez e usa menos da metade da memória de vídeo.
       const screenPx = (window.screen?.height || innerHeight) * Math.min(window.devicePixelRatio || 1, 2);
-      const sharpScreen = screenPx >= 1400 && !isXboxEdge;
+      const sharpScreen = screenPx >= 1400 && !this.lite;
       setAtlasProfile(mobile || !sharpScreen ? 'mobile' : 'full', mobile ? 'mobile' : 'full');
     }
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.setPixelRatio(this.getEffectivePixelRatio());
-    // Xbox Edge: desabilita sombras para melhor compatibilidade
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl && !isXboxEdge;
+    this.renderer.shadowMap.enabled = this.shadowsAllowed('high');
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const w = Math.max(1, container.clientWidth);
@@ -545,7 +541,7 @@ export class GameEngine {
 
     this.keyLight = new THREE.DirectionalLight(0xfff0d4, 2.3);
     this.keyLight.position.set(8, 13, 10);
-    this.keyLight.castShadow = !this.isSoftwareGl;
+    this.keyLight.castShadow = this.shadowsAllowed('high');
     this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.camera.left = -13;
     this.keyLight.shadow.camera.right = 13;
@@ -629,14 +625,15 @@ export class GameEngine {
   }
 
   private getEffectivePixelRatio() {
-    const baseDpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.dprCap);
+    const baseDpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, this.lite ? 1.5 : this.dprCap);
     let ratio = this.isSoftwareGl
       ? Math.min(1, this.resolutionScale)
       : Math.max(0.6, Math.min(2.25, baseDpr * (this.graphicsQuality === 'low' ? 0.85 : 1) * this.resolutionScale * this.dynScale));
     // limite de pixels físicos do canvas (monitores 4K/5K, celulares 3x)
     const w = Math.max(1, this.container?.clientWidth || innerWidth);
     const h = Math.max(1, this.container?.clientHeight || innerHeight);
-    if (w * h * ratio * ratio > this.maxPixels) ratio = Math.max(0.65, Math.sqrt(this.maxPixels / (w * h)));
+    const maxPixels = this.lite ? Math.min(this.maxPixels, gpuProfile.liteMaxPixels) : this.maxPixels;
+    if (w * h * ratio * ratio > maxPixels) ratio = Math.max(this.lite ? 0.5 : 0.65, Math.sqrt(maxPixels / (w * h)));
     return ratio;
   }
 
@@ -669,6 +666,7 @@ export class GameEngine {
     // impede o navegador de descartar o contexto de vez
     e.preventDefault();
     this.contextLostTime = Date.now();
+    markGpuReset();
     // suspende renderização para evitar erros adicionais com um contexto inválido
     this.renderSuspended = true;
     reportError('engine', new Error('contexto WebGL perdido (GPU reiniciou ou memória acabou)'));
@@ -908,9 +906,7 @@ export class GameEngine {
     this.resolutionScale = resolutionScale;
     this.renderer.setPixelRatio(this.getEffectivePixelRatio());
 
-    const shadowsOn = !this.isSoftwareGl && quality !== 'low';
-    this.renderer.shadowMap.enabled = shadowsOn;
-    this.keyLight.castShadow = shadowsOn;
+    this.setShadows(this.shadowsAllowed(quality));
     const mapSize = quality === 'high' ? 1024 : 512;
     if (this.keyLight.shadow.mapSize.x !== mapSize) {
       this.keyLight.shadow.mapSize.set(mapSize, mapSize);
@@ -918,8 +914,41 @@ export class GameEngine {
       this.keyLight.shadow.map = null;
     }
 
-    this.currentStage?.setParticlesEnabled(quality !== 'low');
+    this.currentStage?.setParticlesEnabled(quality !== 'low' && !this.lite);
     this.handleResize();
+  }
+
+  /** modo leve desta abertura (Xbox, celular fraco ou GPU que reiniciou) */
+  public readonly lite: boolean;
+  /** o governador de resolução desligou as sombras nesta sessão: não religa (evita recompilar tudo de novo) */
+  private shadowsDropped = false;
+
+  /**
+   * Sombras em tempo real: só em PC/tablet com GPU de verdade. No celular a sombra de contato
+   * embaixo de cada lutador já resolve, e o mapa de sombras custa caro em telas de alta densidade.
+   */
+  private shadowsAllowed(quality: GraphicsQuality): boolean {
+    return (
+      !this.isSoftwareGl &&
+      !this.lite &&
+      !this.shadowsDropped &&
+      quality !== 'low' &&
+      platform.state.deviceClass !== 'mobile'
+    );
+  }
+
+  /** Liga/desliga o mapa de sombras. Só recompila os materiais quando o estado muda de fato. */
+  private setShadows(on: boolean) {
+    if (this.renderer.shadowMap.enabled === on && this.keyLight.castShadow === on) return;
+    const wasCompiled = this.renderer.info.programs?.length;
+    this.renderer.shadowMap.enabled = on;
+    this.keyLight.castShadow = on;
+    if (wasCompiled) {
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true));
+      });
+    }
   }
 
   public setKeyBindings(bindings: Player1KeyBindings) {
@@ -1272,7 +1301,7 @@ export class GameEngine {
     this.currentStageId = stageId;
     try {
       this.currentStage = buildStage(stageId, this.maxAnisotropy);
-      this.currentStage.setParticlesEnabled(this.graphicsQuality !== 'low');
+      this.currentStage.setParticlesEnabled(this.graphicsQuality !== 'low' && !this.lite);
       this.scene.add(this.currentStage.group);
     } catch (err) {
       console.error('[engine] erro ao carregar stage:', err);
@@ -2985,12 +3014,14 @@ export class GameEngine {
       else if (now - this.slowSince > 1500 && this.dynScale > 0.6) {
         this.dynScale = Math.max(0.6, Math.round((this.dynScale - 0.1) * 100) / 100);
         this.slowSince = now;
+        this.govDownSteps++;
         this.applyDynamicScale();
       }
     } else if (this.frameEma < 15) {
       this.slowSince = 0;
       if (!this.fastSince) this.fastSince = now;
-      else if (now - this.fastSince > 5000 && this.dynScale < 1) {
+      // depois de cair duas vezes, só sobe com folga longa (evita o vai-e-volta que engasga)
+      else if (now - this.fastSince > (this.govDownSteps >= 2 ? 15000 : 5000) && this.dynScale < 1) {
         this.dynScale = Math.min(1, Math.round((this.dynScale + 0.1) * 100) / 100);
         this.fastSince = now;
         this.applyDynamicScale();
@@ -3006,15 +3037,11 @@ export class GameEngine {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(w, h);
-    // último degrau: sombras desligadas (são o efeito mais caro da cena)
-    const shadows = !this.isSoftwareGl && this.graphicsQuality !== 'low' && this.dynScale > 0.65;
-    if (this.renderer.shadowMap.enabled !== shadows) {
-      this.renderer.shadowMap.enabled = shadows;
-      this.keyLight.castShadow = shadows;
-      this.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-        if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true));
-      });
+    // sombras são o efeito mais caro: na primeira queda forte elas saem e não voltam nesta sessão
+    // (religar recompila todos os materiais — era isso que dava os engasgos periódicos no celular)
+    if (this.dynScale <= 0.8 && this.renderer.shadowMap.enabled) {
+      this.shadowsDropped = true;
+      this.setShadows(false);
     }
   }
 

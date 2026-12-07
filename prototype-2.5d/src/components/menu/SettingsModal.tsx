@@ -1,3 +1,4 @@
+import { gpuProfile, litePreference, setLitePreference } from '../../platform/gpuProfile';
 import { SystemPanel } from './SystemPanel';
 import { InputHints } from '../InputHints';
 import React, { useEffect, useState } from 'react';
@@ -324,6 +325,9 @@ export function SettingsModal({
                 </div>
               </div>
 
+              {/* Modo leve (Xbox / celular fraco) */}
+              <LiteModeSetting />
+
               {/* Render Resolution Scale */}
               <div className="bg-[#161221] border border-white/10 p-4">
                 <div className="text-sm font-bold text-white">Resolução de Renderização</div>
@@ -537,6 +541,64 @@ export function SettingsModal({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+
+/** Modo leve: atlas menores, sem sombras e tela ~720p. Vale ao reabrir o jogo. */
+function LiteModeSetting() {
+  const [pref, setPref] = useState<boolean | null>(() => litePreference());
+  const wanted = pref === null ? gpuProfile.xbox : pref;
+  const changed = wanted !== gpuProfile.lite;
+  const options: Array<{ id: 'auto' | 'on' | 'off'; label: string }> = [
+    { id: 'auto', label: 'Automático' },
+    { id: 'on', label: 'Ligado' },
+    { id: 'off', label: 'Desligado' },
+  ];
+  const current = pref === null ? 'auto' : pref ? 'on' : 'off';
+  return (
+    <div className="bg-[#161221] border border-white/10 p-4">
+      <div className="text-sm font-bold text-white">Modo Leve</div>
+      <div className="text-xs text-stone-400 mb-3">
+        Para celular que engasga e para o navegador do Xbox: texturas menores, sem sombras e tela em ~720p.
+        {gpuProfile.lite ? ' Ligado agora.' : ''}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => {
+              soundEngine.playUi('hover');
+              const next = o.id === 'auto' ? null : o.id === 'on';
+              setLitePreference(next);
+              setPref(next);
+            }}
+            className={`py-2.5 min-h-[42px] text-xs font-extrabold uppercase border cursor-pointer ${
+              current === o.id
+                ? 'bg-amber-400 text-stone-950 border-amber-300'
+                : 'bg-[#0e0b16] text-stone-300 border-white/15 hover:border-white/35'
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {changed && (
+        <button
+          type="button"
+          onClick={() => {
+            const url = new URL(location.href);
+            url.searchParams.set('nointro', '1');
+            url.searchParams.delete('leve');
+            location.replace(url.toString());
+          }}
+          className="mt-3 w-full min-h-[42px] border border-amber-300/70 text-xs font-extrabold uppercase text-amber-200"
+        >
+          Reabrir o jogo para aplicar
+        </button>
+      )}
     </div>
   );
 }

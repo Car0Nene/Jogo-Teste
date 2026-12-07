@@ -228,3 +228,27 @@ test('golpe cômico é Trás + Leve e não quebra o combo', async ({ page }, tes
   expect(r.cooled).toBe('gag');
   expect(r.text).toContain('←');
 });
+
+test('Xbox: abre no modo leve (720p, sem sombras) e a página de diagnóstico roda', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(180000);
+  const ctx = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox Series X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
+    viewport: { width: 1920, height: 1080 },
+    baseURL: testInfo.project.use.baseURL,
+  });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 90000 });
+  const r = await page.evaluate(() => {
+    const e = window.__ffEngine;
+    return { lite: e.lite, w: e.renderer.domElement.width, h: e.renderer.domElement.height, shadows: e.renderer.shadowMap.enabled };
+  });
+  expect(r.lite).toBe(true);
+  expect(r.w * r.h).toBeLessThanOrEqual(1280 * 720 + 4000);
+  expect(r.shadows).toBe(false);
+  await page.goto('/diag.html');
+  await page.waitForFunction(() => /Conclusão/.test(document.body.innerText), null, { timeout: 120000 });
+  await expect(page.locator('#t')).toContainText('WebGL2');
+  await ctx.close();
+});

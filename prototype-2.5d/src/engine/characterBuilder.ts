@@ -1141,10 +1141,7 @@ function copyFrameToGhost(rig: CharacterRig) {
   dstPos.needsUpdate = true;
   dstUv.needsUpdate = true;
   rig.ghostGeo.computeBoundingSphere();
-  if (rig.ghostMat.map !== rig.spriteMat.map) {
-    rig.ghostMat.map = rig.spriteMat.map;
-    rig.ghostMat.needsUpdate = true;
-  }
+  rig.ghostMat.map = rig.spriteMat.map;
   // o fantasma fica onde o quadro estava (mesmo deslocamento, inclinação e escala)
   rig.ghostMesh.position.copy(rig.motionGroup.position);
   rig.ghostMesh.position.z = rig.motionGroup.position.z + 0.01;
@@ -1285,14 +1282,11 @@ export function animateCharacterRig(
 
   if (rig.atlasTier !== tier) {
     rig.atlasTier = tier;
+    // trocar uma textura por outra não muda o shader: sem needsUpdate (evita reprocessar o material
+    // a cada golpe que usa outro atlas — custava um engasgo pequeno no celular)
     rig.spriteMat.map = tex;
-    rig.spriteMat.needsUpdate = true;
     rig.depthMat.map = tex;
-    rig.depthMat.needsUpdate = true;
-    for (const tm of rig.trailMeshes) {
-      (tm.material as THREE.MeshBasicMaterial).map = tex;
-      (tm.material as THREE.MeshBasicMaterial).needsUpdate = true;
-    }
+    for (const tm of rig.trailMeshes) (tm.material as THREE.MeshBasicMaterial).map = tex;
   }
 
   // transição: o movimento mudou → o quadro que estava na tela vira o "fantasma" que some

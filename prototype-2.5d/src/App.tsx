@@ -43,7 +43,8 @@ import { handleGameEvent, recordArcadeClear, recordResult, setMatchContext, unlo
 import { buildArcadeLadder, HOME_STAGE, LESSONS, TUTORIAL_FIGHTER, TUTORIAL_OPPONENT } from './data/progression';
 import { AchievementToasts, ArcadeEndingScreen, ArcadeLadderScreen } from './components/ProgressUI';
 import { TutorialDone, TutorialOverlay } from './components/TutorialOverlay';
-import { reportError } from './services/errorLog';
+import { errorLog, reportError } from './services/errorLog';
+import { gpuProfile, reloadInLiteMode } from './platform/gpuProfile';
 
 const platformState = () => platform.state;
 
@@ -57,6 +58,30 @@ function reloadToMenu() {
   } catch {
     location.reload();
   }
+}
+
+/** Último erro registrado + placa de vídeo: dá para tirar foto da tela e mandar (Xbox não tem console). */
+function ErrorDetail() {
+  const last = errorLog.entries[errorLog.entries.length - 1];
+  const gpu = (() => {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) return 'sem WebGL2';
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return name;
+    } catch (e) {
+      return `erro ao consultar (${String(e)})`;
+    }
+  })();
+  return (
+    <div className="mt-4 max-h-40 overflow-auto border border-white/10 bg-black/40 p-2 text-left font-mono text-[11px] leading-snug text-stone-400">
+      <div>GPU: {gpu}</div>
+      <div>Modo leve: {gpuProfile.lite ? `sim (${gpuProfile.reason})` : 'não'}</div>
+      {last && <div className="mt-1 text-amber-200/80">{last.message}</div>}
+    </div>
+  );
 }
 
 /** Aviso de recuperação: gráficos perdidos (espera voltar) ou motor travado (oferece o menu). */
@@ -83,6 +108,12 @@ function RecoveryOverlay({ kind, since, onMenu }: { kind: 'graphics' | 'fatal'; 
             Voltar ao menu
           </button>
         )}
+        {slow && !gpuProfile.lite && (
+          <button type="button" onClick={reloadInLiteMode} className="mt-2 min-h-[44px] w-full border border-amber-300/70 font-bold text-amber-200">
+            Reabrir no modo leve
+          </button>
+        )}
+        {slow && <ErrorDetail />}
       </div>
     </div>
   );
