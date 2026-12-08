@@ -68,12 +68,12 @@ jobs:
       - name: Publish built app at Pages root
         run: |
           # remove a publicação anterior inteira (arquivos de builds antigos não ficam acumulando)
-          rm -rf assets index.html diag.html manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png
+          rm -rf assets index.html diag.html media-manifest.json manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png
           cp -a dist/. .
           rm -rf dist
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -f assets index.html diag.html manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png
+          git add -A -f assets index.html diag.html media-manifest.json manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png
           # o manifesto só serve se cada ícone citado existir na raiz publicada
           node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));for(const i of m.icons){fs.accessSync(i.src)}console.log('icones ok:',m.icons.length)"
           if ! git diff --cached --quiet; then
