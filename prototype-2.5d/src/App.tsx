@@ -228,6 +228,7 @@ export default function App() {
       voiceVolume: next.voiceVolume,
       muted: next.muted,
     });
+    soundEngine.setNarration({ lang: next.narratorLang, commentator: next.commentator });
     engineRef.current?.applyGraphicsSettings(next.graphicsQuality, next.resolutionScale);
     engineRef.current?.setKeyBindings(next.keyBindings);
     engineRef.current?.setGamepadEnabled(next.gamepadEnabled);
@@ -297,6 +298,7 @@ export default function App() {
         voiceVolume: initial.voiceVolume,
         muted: initial.muted,
       });
+      soundEngine.setNarration({ lang: initial.narratorLang, commentator: initial.commentator });
       engine.applyGraphicsSettings(initial.graphicsQuality, initial.resolutionScale);
       engine.setKeyBindings(initial.keyBindings);
       engine.setGamepadEnabled(initial.gamepadEnabled);

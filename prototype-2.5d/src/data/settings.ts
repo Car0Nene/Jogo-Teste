@@ -33,6 +33,10 @@ export interface GameSettings {
   touchLefty: boolean;
   /** combo assistido (estilo "Moderno"): auto = ligado no toque, desligado no teclado/controle */
   comboAssist: ComboAssist;
+  /** narrador: inglês (padrão) ou português */
+  narratorLang: 'en' | 'pt';
+  /** comentarista engraçado durante a luta (português) */
+  commentator: boolean;
 }
 
 export type ComboAssist = 'auto' | 'on' | 'off';
@@ -65,6 +69,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   touchOpacity: 0.92,
   touchLefty: false,
   comboAssist: 'auto',
+  narratorLang: 'en',
+  commentator: true,
 };
 
 const STORAGE_KEY = 'familia-fighter-settings-v1';
@@ -102,6 +108,8 @@ export function loadSettings(): GameSettings {
       touchOpacity: clampRange(parsed.touchOpacity, 0.35, 1, DEFAULT_SETTINGS.touchOpacity),
       touchLefty: Boolean(parsed.touchLefty),
       comboAssist: parsed.comboAssist === 'on' || parsed.comboAssist === 'off' ? parsed.comboAssist : 'auto',
+      narratorLang: parsed.narratorLang === 'pt' ? 'pt' : 'en',
+      commentator: parsed.commentator !== undefined ? Boolean(parsed.commentator) : true,
     };
   } catch {
     return { ...DEFAULT_SETTINGS, keyBindings: { ...DEFAULT_KEY_BINDINGS } };

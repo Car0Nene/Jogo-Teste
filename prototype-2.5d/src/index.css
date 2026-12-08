@@ -1669,3 +1669,9 @@ html:not([data-ffnav]) .ff-app :focus:not(:focus-visible) {
   margin-right: 3px;
 }
 .ff-character-panel-p2 .ff-character-powers b { color: #7dd3fc; }
+
+/* legenda do comentarista: faixa pequena embaixo, entra e sai sozinha */
+.ff-commentary{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22%);transform:translateX(-50%);z-index:25;pointer-events:none;
+  padding:.35rem .9rem;background:rgba(12,8,18,.82);border:1px solid rgba(251,191,36,.55);color:#fde68a;font-weight:800;font-size:clamp(.8rem,1.6vw,1.05rem);
+  letter-spacing:.02em;white-space:nowrap;animation:ff-comment-in 2.6s ease-out forwards}
+@keyframes ff-comment-in{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}

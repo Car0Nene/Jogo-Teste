@@ -49,7 +49,67 @@ const ANNOUNCER_KEYS: AnnouncerKey[] = [
   'ko', 'perfect', 'versus', 'couple_fight',
   ...['juraci', 'carlos', 'pedro', 'paula', 'franciely', 'gabi', 'davi', 'tainara', 'daniel'].map((id) => `name_${id}` as AnnouncerKey),
 ];
-const announcerUrl = (key: AnnouncerKey) => assetUrl(`/assets/voice/arcade/${key}.mp3`);
+/** Narrador: inglês (padrão) ou português (Fish Audio, voz "Epic Game Announcer"), escolhido nos Ajustes. */
+export type NarratorLang = 'en' | 'pt';
+let narratorLang: NarratorLang = 'en';
+const announcerUrl = (key: AnnouncerKey) => assetUrl(`/assets/voice/${narratorLang === 'pt' ? 'arcade-pt' : 'arcade'}/${key}.mp3`);
+
+/** Comentarista engraçado (Fish Audio, PT): reage a combo, arremesso, golpe cômico, vida baixa... */
+export type CommentKind =
+  | 'combo' | 'throw' | 'backthrow' | 'gag' | 'super' | 'counter' | 'low' | 'down' | 'ko' | 'perfect' | 'first' | 'time' | 'idle' | 'block';
+export const COMMENT_POOLS: Record<CommentKind, string[]> = {
+  combo: ['combo_1', 'combo_2', 'combo_3', 'combo_4'],
+  throw: ['throw_1', 'throw_2', 'throw_3'],
+  backthrow: ['backthrow_1', 'backthrow_2'],
+  gag: ['gag_1', 'gag_2', 'gag_3', 'gag_4'],
+  super: ['super_1', 'super_2', 'super_3'],
+  counter: ['counter_1', 'counter_2'],
+  low: ['low_1', 'low_2', 'low_3'],
+  down: ['down_1', 'down_2'],
+  ko: ['ko_1', 'ko_2'],
+  perfect: ['perfect_1'],
+  first: ['first_1'],
+  time: ['time_1'],
+  idle: ['idle_1'],
+  block: ['block_1'],
+};
+/** texto de cada fala do comentarista (legenda) */
+export const COMMENT_TEXT: Record<string, string> = {
+  combo_1: "Que sequência!",
+  combo_2: "Combo de respeito!",
+  combo_3: "Não para, não para!",
+  combo_4: "Isso é combo de almoço de domingo!",
+  throw_1: "Que arremesso!",
+  throw_2: "Foi parar na casa do vizinho!",
+  throw_3: "Arremessou igual saco de batata!",
+  backthrow_1: "Por cima! Que isso, minha gente!",
+  backthrow_2: "Jogou pro outro lado da mesa!",
+  gag_1: "Golpe de família!",
+  gag_2: "Isso é covardia, e eu adorei!",
+  gag_3: "Essa doeu até em mim!",
+  gag_4: "Olha o que tá voando!",
+  super_1: "Lá vem o especial!",
+  super_2: "Segura que lá vem!",
+  super_3: "Agora o bicho pegou!",
+  counter_1: "Contra-ataque!",
+  counter_2: "Leu o golpe!",
+  low_1: "Tá por um fio!",
+  low_2: "Chamem a mãe!",
+  low_3: "Alguém segura essa família!",
+  down_1: "Essa foi feia!",
+  down_2: "Levanta, que o almoço esfria!",
+  ko_1: "Acabou! Foi pro chão!",
+  ko_2: "Nocaute de domingo!",
+  perfect_1: "Nem encostou!",
+  first_1: "Primeiro tapa da tarde!",
+  time_1: "O tempo tá acabando!",
+  idle_1: "Vão lutar ou vão fofocar?",
+  block_1: "Defesa de muralha!",
+};
+const commentUrl = (clip: string) => assetUrl(`/assets/voice/comentarista/${clip}.mp3`);
+
+/** Efeitos cômicos (plateia e desenho animado) — Fish Audio / Adobe Stock, licenças livres. */
+export type FunSfx = 'crowd_ooh' | 'crowd_ooh2' | 'crowd_laugh' | 'crowd_cheer' | 'whistle_fall' | 'whistle_funny' | 'boing';
 
 /**
  * Uma fala tocando. Pode ser Web Audio (buffer já decodificado: sem atraso, sem engasgo) ou,
@@ -95,7 +155,10 @@ function speakerOf(url: string): string | null {
 const VOICE_BUDGET_BYTES = 48 * 1024 * 1024;
 
 /** Efeitos de impacto reais (ElevenLabs Sound Effects), em public/assets/sfx/<nome>.mp3. */
-const SFX_SAMPLES = ['hit_light', 'hit_heavy', 'kick', 'block', 'whoosh_light', 'whoosh_heavy', 'fall'] as const;
+const SFX_SAMPLES = [
+  'hit_light', 'hit_heavy', 'kick', 'block', 'whoosh_light', 'whoosh_heavy', 'fall',
+  'crowd_ooh', 'crowd_ooh2', 'crowd_laugh', 'crowd_cheer', 'whistle_fall', 'whistle_funny', 'boing',
+] as const;
 type SfxSample = (typeof SFX_SAMPLES)[number];
 
 const CLIPS: Record<string, Record<string, string>> = {
@@ -706,6 +769,7 @@ class SoundEngine {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return;
     const urls: string[] = [];
     if (ids.includes('narrator')) urls.push(...ANNOUNCER_KEYS.map(announcerUrl));
+    if (ids.includes('narrator') && this.commentatorOn) urls.push(...this.commentUrls());
     for (const id of ids) urls.push(...effortUrls(id), ...Object.values(CLIPS[id] ?? {}));
     this.queuePreload([...new Set(urls)], true);
   }
@@ -750,6 +814,70 @@ class SoundEngine {
 
   playAnnouncer(key: AnnouncerKey) {
     this.playVoiceFile(announcerUrl(key), 0.94, true);
+  }
+
+  // ------------------------------------------------------------------ narrador PT e comentarista
+  private commentatorOn = true;
+  private lastCommentAt = -1e9;
+  private lastCommentKind = new Map<CommentKind, number>();
+  private lastCommentClip = '';
+
+  setNarration(opts: { lang?: NarratorLang; commentator?: boolean }) {
+    if (opts.lang && opts.lang !== narratorLang) {
+      narratorLang = opts.lang;
+      this.queuePreload(ANNOUNCER_KEYS.map(announcerUrl), false);
+    }
+    if (opts.commentator !== undefined) this.commentatorOn = opts.commentator;
+  }
+
+  get narration() {
+    return { lang: narratorLang, commentator: this.commentatorOn };
+  }
+
+  /** Para os testes e a pré-carga: os arquivos do comentarista. */
+  commentUrls(): string[] {
+    return Object.values(COMMENT_POOLS).flat().map(commentUrl);
+  }
+
+  /**
+   * Uma fala do comentarista. Regras para não virar bagunça: nunca por cima de outra fala
+   * (lutador, narrador, história), intervalo mínimo entre comentários e por tipo, e não repete
+   * a última fala. Devolve true se começou a tocar.
+   */
+  playCommentary(kind: CommentKind): string | false {
+    if (!this.commentatorOn || this.muted || typeof performance === 'undefined') return false;
+    const now = performance.now();
+    if (now - this.lastCommentAt < 5500) return false;
+    if (now - (this.lastCommentKind.get(kind) ?? -1e9) < 14000) return false;
+    for (const v of this.activeVoices) if (!this.isEffort(v)) return false;
+    const pool = COMMENT_POOLS[kind].filter((c) => c !== this.lastCommentClip || COMMENT_POOLS[kind].length === 1);
+    const clip = pool[Math.floor(Math.random() * pool.length)];
+    const h = this.playVoiceFile(commentUrl(clip), 0.82);
+    if (!h) return false;
+    this.lastCommentAt = now;
+    this.lastCommentKind.set(kind, now);
+    this.lastCommentClip = clip;
+    return COMMENT_TEXT[clip] ?? clip;
+  }
+
+  /** Efeito cômico (plateia, apito, boing). */
+  playFun(name: FunSfx, gain = 0.7): boolean {
+    return this.playSample(name, gain);
+  }
+
+  /** Fala avulsa de um arquivo (tutorial, finais, capítulos). Para a anterior do mesmo tipo. */
+  private narrationHandle: VoiceHandle | null = null;
+  playNarration(path: string, onEnd?: () => void): boolean {
+    this.narrationHandle?.stop();
+    this.narrationHandle = null;
+    const h = this.playVoiceFile(assetUrl(path), 0.9, false, { onEnd });
+    this.narrationHandle = h;
+    return Boolean(h);
+  }
+
+  stopNarration() {
+    this.narrationHandle?.stop();
+    this.narrationHandle = null;
   }
 
   private isEffort(v: VoiceHandle): boolean {

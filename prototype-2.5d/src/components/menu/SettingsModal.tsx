@@ -257,6 +257,59 @@ export function SettingsModal({
                 );
               })}
 
+              <div className="bg-[#161221] border border-white/10 p-4">
+                <div className="text-sm font-bold text-white">Narrador</div>
+                <div className="text-xs text-stone-400 mb-3">Idioma do locutor das lutas (rounds, nomes, K.O.)</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ['en', 'Inglês'],
+                      ['pt', 'Português'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      data-testid={`narrator-${id}`}
+                      onClick={() => {
+                        onUpdate({ ...settings, narratorLang: id });
+                        soundEngine.setNarration({ lang: id });
+                        soundEngine.playAnnouncer('fight');
+                      }}
+                      className={`py-2.5 min-h-[42px] text-xs font-extrabold uppercase border cursor-pointer ${
+                        settings.narratorLang === id
+                          ? 'bg-amber-400 text-stone-950 border-amber-300'
+                          : 'bg-[#0e0b16] text-stone-300 border-white/15 hover:border-white/35'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between bg-[#161221] border border-white/10 p-4">
+                <div>
+                  <div className="text-sm font-bold text-white">Comentarista</div>
+                  <div className="text-xs text-stone-400">Comenta combos, arremessos e golpes de família (em português)</div>
+                </div>
+                <button
+                  type="button"
+                  data-testid="commentator-toggle"
+                  onClick={() => {
+                    const on = !settings.commentator;
+                    onUpdate({ ...settings, commentator: on });
+                    soundEngine.setNarration({ commentator: on });
+                    if (on) soundEngine.playCommentary('combo');
+                  }}
+                  className={`px-4 py-2 min-h-[42px] font-bold text-xs uppercase cursor-pointer border ${
+                    settings.commentator ? 'bg-amber-400 text-stone-950 border-amber-300' : 'bg-[#0e0b16] text-stone-300 border-white/15'
+                  }`}
+                >
+                  {settings.commentator ? 'Ligado' : 'Desligado'}
+                </button>
+              </div>
+
               <div className="flex justify-end">
                 <button
                   type="button"

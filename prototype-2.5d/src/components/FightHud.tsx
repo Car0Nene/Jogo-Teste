@@ -316,6 +316,11 @@ export function FightHud({
       )}
       {hud.phase === 'intro' && hud.introLine && <CinematicIntro hud={hud} onSkip={onSkipIntro} />}
       {hud.superCutin && <SuperCutin key={hud.superCutin.key} c={hud.superCutin} />}
+      {hud.commentary && (
+        <div key={hud.commentary.key} className="ff-commentary" data-testid="commentary" aria-live="polite">
+          <span aria-hidden>🎙️</span> {hud.commentary.text}
+        </div>
+      )}
       {gameMode === 'training' && hud.training && hud.phase === 'fighting' && (
         <TrainingPanel
           t={hud.training}

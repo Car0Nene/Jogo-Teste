@@ -56,6 +56,16 @@ export function TutorialOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // locutor explica cada lição (a primeira vem com as boas-vindas)
+  useEffect(() => {
+    if (!lesson) return;
+    const say = () => soundEngine.playNarration(`/assets/voice/tutorial/${lesson.id}.mp3`);
+    if (step === 0) soundEngine.playNarration('/assets/voice/tutorial/intro.mp3', say);
+    else say();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  useEffect(() => () => soundEngine.stopNarration(), []);
+
   // boneco de cada lição (parado; atacando no contra-ataque)
   useEffect(() => {
     if (!lesson) return;
@@ -130,6 +140,10 @@ export function TutorialOverlay({
 }
 
 export function TutorialDone({ onArcade, onTraining, onMenu }: { onArcade: () => void; onTraining: () => void; onMenu: () => void }) {
+  useEffect(() => {
+    soundEngine.playNarration('/assets/voice/tutorial/done.mp3');
+    return () => soundEngine.stopNarration();
+  }, []);
   return (
     <div data-ff-layer="3" className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4" data-testid="tutorial-done">
       <div className="w-full max-w-md border-2 border-amber-400/60 bg-[#100d18] p-6 text-center">

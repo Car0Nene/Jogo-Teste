@@ -64,12 +64,23 @@ export function StoryPlayer({
     } else finish();
   }, [panel, line, chapter, finish]);
 
-  // cartela do capítulo
+  // cartela do capítulo: o narrador lê o título e a história segue quando ele termina
   useEffect(() => {
     if (panel !== -1) return;
-    timerRef.current = window.setTimeout(advance, 1900);
-    return clearTimer;
-  }, [panel, advance]);
+    const stop =
+      volume > 0
+        ? soundEngine.playLine(assetUrl(`/assets/voice/capitulos/${chapter.id}.mp3`), Math.max(0, Math.min(1, volume)), () => {
+            clearTimer();
+            timerRef.current = window.setTimeout(advance, 350);
+          })
+        : null;
+    audioRef.current = stop;
+    timerRef.current = window.setTimeout(advance, stop ? 6000 : 1900);
+    return () => {
+      clearTimer();
+      stop?.();
+    };
+  }, [panel, advance, chapter, volume]);
 
   // fala atual: toca a voz e segue sozinha quando termina
   useEffect(() => {

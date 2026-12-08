@@ -258,12 +258,37 @@ export function ArcadeLadderScreen({
 export function ArcadeEndingScreen({ fighter, onDone }: { fighter: FighterId; onDone: () => void }) {
   const [shown, setShown] = useState(1);
   const total = ENDINGS[fighter].lines.length;
+  const narrated = useRef(true);
   useEffect(() => {
     soundEngine.playVictory();
-    if (shown >= total) return;
-    const t = window.setTimeout(() => setShown((n) => n + 1), 2200);
-    return () => window.clearTimeout(t);
-  }, [shown, total]);
+    return () => soundEngine.stopNarration();
+  }, []);
+  // narrador conta o final: título, depois cada linha; a linha aparece quando a fala começa
+  // (sem som ou se a fala falhar, segue no tempo de leitura)
+  useEffect(() => {
+    let t = 0;
+    const next = () => setShown((n) => Math.min(total, n + 1));
+    if (narrated.current) {
+      const idx = shown; // 0 = título; as linhas são 1..total
+      const ok = soundEngine.playNarration(`/assets/voice/finais/${fighter}_${shown === 1 ? 0 : idx}.mp3`, () => {
+        if (shown === 1) {
+          soundEngine.playNarration(`/assets/voice/finais/${fighter}_1.mp3`, () => {
+            t = window.setTimeout(next, 350);
+          });
+        } else t = window.setTimeout(next, 350);
+      });
+      if (!ok) narrated.current = false;
+    }
+    if (!narrated.current) {
+      if (shown >= total) return;
+      t = window.setTimeout(next, 2200);
+    }
+    const guard = shown < total ? window.setTimeout(next, 12000) : 0;
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(guard);
+    };
+  }, [shown, total, fighter]);
   const e = ENDINGS[fighter];
   return (
     <div data-ff-layer="3" className="fixed inset-0 z-40 flex items-center justify-center bg-[#09070e]/97 p-6 animate-screen-in" data-testid="arcade-ending">

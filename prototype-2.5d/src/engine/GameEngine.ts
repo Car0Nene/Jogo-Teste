@@ -26,7 +26,7 @@ import { fitsAudience, genderedKey } from '../data/family';
 import { BORDOES, PRAYER, igKey, igrejaDur, isBatizado, isFeminino, type IgrejaKey } from '../data/igreja';
 import { assetUrl } from '../assetUrl';
 import { STAGES, StageId } from '../data/stages';
-import { type AnnouncerKey, CastVoiceEvent, STAGE_MUSIC, castKey, castKeyVariant, clipText, hasClip, soundEngine } from './audio';
+import { type AnnouncerKey, type CommentKind, type FunSfx, CastVoiceEvent, STAGE_MUSIC, castKey, castKeyVariant, clipText, hasClip, soundEngine } from './audio';
 import {
   AnimState,
   CharacterRig,
@@ -188,6 +188,8 @@ export interface HudSnapshot {
   superCutin: { slot: 'p1' | 'p2'; fighterId: FighterId; name: string; move: string; full: boolean; key: number } | null;
   /** golpe cinematográfico em andamento: faixas pretas de cinema na tela */
   cinematic: boolean;
+  /** legenda do comentarista (some sozinha) */
+  commentary?: { text: string; key: number } | null;
   /** muda a cada flash branco de tela (selfie) */
   flashKey: number;
   /** só no modo treino */
@@ -1491,6 +1493,10 @@ export class GameEngine {
     }
     this.roundTimer = 99;
     this.lastCountdownSec = 99;
+    this.cmFirstHit = false;
+    this.cmIdleSaid = false;
+    this.cmLastHitAt = this.worldTime;
+    this.cmBlockStreak = 0;
     if (this.isP2Cpu()) {
       this.cpuAi?.resetRound();
       this.setCpuHolds(1, new Set());
@@ -1908,6 +1914,7 @@ export class GameEngine {
       !!opp && (['hitstun', 'blockstun'].includes(opp.state) || (f.comboCount > 0 && f.comboResetTimer > COMBO_RESET_TIME - GAG_COMBO_LOCK));
     if (btn === 'light' && f.y <= 0.08 && fin?.finisher && !inCombo && this.isHeld(f.index, f.facing === 1 ? 'left' : 'right')) {
       this.startAttackMove(f, fin, 'gag');
+      this.comment('gag', 0.5, 650);
       return;
     }
 
@@ -2354,6 +2361,7 @@ export class GameEngine {
     this.emitGame({ type: 'special', who: f.index, fighter: f.id, sub: actualSub });
     f.specialTag = { id: actualSub ? 'subSpecial' : 'special', until: this.worldTime + 2.5 };
     this.snd.playSpecial();
+    if (!actualSub) this.comment('super', 0.5, 200);
     this.beginSuperCutin(f, !actualSub);
     let moveAnim: string | undefined;
 
@@ -3266,10 +3274,15 @@ export class GameEngine {
           if (sec === 10 && this.fighters) {
             const who = this.fighters.find((x) => FUN_LINES[x.id]?.lines.timeLow);
             if (who) this.funSay(who, 'timeLow');
+            else this.comment('time', 0.8, 200);
           }
         }
         if (this.roundTimer <= 0) {
           this.resolveTimeOver();
+        }
+        if (!this.cmIdleSaid && this.worldTime - this.cmLastHitAt > 9) {
+          this.cmIdleSaid = true;
+          this.comment('idle', 1, 0);
         }
       } else {
         this.stepTraining(dt, f1, f2);
@@ -3440,6 +3453,38 @@ export class GameEngine {
     }, ms);
   }
 
+  /** Comentarista (só som): sorteia, espera um pouco e só fala se ninguém estiver falando. */
+  private comment(kind: CommentKind, chance = 1, delayMs = 350) {
+    if (this.resim || Math.random() > chance) return;
+    this.later(() => {
+      const text = this.snd.playCommentary(kind);
+      if (text) {
+        this.commentCaption = { text, key: ++this.commentKey };
+        this.emitHud();
+        const k = this.commentKey;
+        this.later(() => {
+          if (this.commentCaption?.key === k) {
+            this.commentCaption = null;
+            this.emitHud();
+          }
+        }, 2600);
+      }
+    }, delayMs);
+  }
+  private commentCaption: { text: string; key: number } | null = null;
+  private commentKey = 0;
+
+  private fun(name: FunSfx, gain = 0.7, chance = 1) {
+    if (this.resim || Math.random() > chance) return;
+    this.snd.playFun(name, gain);
+  }
+
+  // estado só do comentarista (fora da simulação)
+  private cmFirstHit = false;
+  private cmIdleSaid = false;
+  private cmLastHitAt = 0;
+  private cmBlockStreak = 0;
+
   private isP2Cpu() {
     return this.gameMode === 'cpu' || (this.gameMode === 'training' && this.trainingOpts.dummy === 'cpu');
   }
@@ -3556,6 +3601,8 @@ export class GameEngine {
               if (backThrow) opp.x = Math.max(-ARENA_HALF_W, Math.min(ARENA_HALF_W, f.x - f.facing * 0.2));
               this.launchDown(f, opp, backThrow ? 0.9 : 0.85, dir);
               opp.vy *= backThrow ? 1.18 : 1;
+              this.comment(backThrow ? 'backthrow' : 'throw', 0.85, 450);
+              this.fun('crowd_ooh', 0.55, 0.8);
               if (!this.resim) {
                 this.spawnPop(backThrow ? 'POR CIMA!' : 'ARREMESSO!', opp.x, opp.y + 2.2, '#fbbf24');
                 this.shakeTimer = Math.max(this.shakeTimer, 0.18);
@@ -3750,7 +3797,9 @@ export class GameEngine {
     att.meter = Math.min(100, att.meter + (isBlocking ? METER_GAIN.blocked : METER_GAIN.hit));
     def.meter = Math.min(100, def.meter + METER_GAIN.defender);
 
+    this.cmLastHitAt = this.worldTime;
     if (isBlocking) {
+      if (++this.cmBlockStreak === 4) this.comment('block', 0.7);
       def.state = 'blockstun';
       def.stateTimer = 0;
       this.snd.playHit(heavy, true);
@@ -3759,8 +3808,18 @@ export class GameEngine {
       def.rig.hitFlashTimer = 0.11;
       att.comboCount++;
       att.comboResetTimer = COMBO_RESET_TIME;
+      this.cmBlockStreak = 0;
       if (att.comboCount === 3) {
         this.snd.playAnnouncer('combo');
+      }
+      if (att.comboCount === 5) this.comment('combo', 0.85, 250);
+      if (!this.cmFirstHit) {
+        this.cmFirstHit = true;
+        if (this.roundNumber === 1) this.comment('first', 0.4, 450);
+      }
+      if (att.commandId === 'gag') {
+        this.fun('boing', 0.75);
+        this.fun('crowd_laugh', 0.55, 0.7);
       }
       def.state = knockdown || def.hp <= 0 ? 'knockdown' : 'hitstun';
       def.stateTimer = 0;
@@ -3768,6 +3827,7 @@ export class GameEngine {
       def.activeMoveAnim = undefined;
       this.snd.playHit(heavy, false);
       if (counter) {
+        this.comment('counter', 0.5);
         this.spawnPop('CONTRA-ATAQUE!', def.x, def.y + 2.15, '#f97316');
         att.meter = Math.min(100, att.meter + 5);
         if (this.gameMode === 'training' && att.index === 0) this.trainingStats.done.add('counter');
@@ -3792,6 +3852,11 @@ export class GameEngine {
     if (def.hp > 0 && !def.lowHpSaid && def.hp / def.maxHp < 0.25) {
       def.lowHpSaid = true;
       if (!this.coupleSay(def, 'lowHp', att, 350)) this.funSay(def, 'lowHp', att, 350);
+      this.comment('low', 0.7, 2200);
+    }
+    if (def.hp > 0 && def.state === 'knockdown' && !isBlocking && !move?.grab) {
+      this.comment('down', 0.35, 900);
+      this.fun('whistle_fall', 0.5, 0.3);
     }
 
     if (!isBlocking) {
@@ -4120,6 +4185,8 @@ export class GameEngine {
     this.launchDown(winner, loser, this.finishWinner !== null ? 1.15 : 1);
     this.snd.playKO();
     this.snd.playAnnouncer(perfect ? 'perfect' : 'ko');
+    this.fun('crowd_cheer', 0.5);
+    this.comment(perfect ? 'perfect' : 'ko', 0.6, 3300);
     // a fala de quem caiu entra logo depois do "K.O.!" do narrador (sem embolar)
     const loserLine = () => {
       if (!this.coupleSay(loser, 'ko', winner) && !this.funSay(loser, 'ko')) this.castVoice(loser, 'ko', 0);
@@ -4392,6 +4459,7 @@ export class GameEngine {
       introLine,
       superCutin: this.superCutin,
       cinematic: false,
+      commentary: this.commentCaption,
       training:
         this.gameMode === 'training'
           ? {
