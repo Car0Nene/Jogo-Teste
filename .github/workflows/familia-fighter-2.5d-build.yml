@@ -79,5 +79,10 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Deploy Familia Fighter 2.5D to Pages root"
             # outro push pode ter chegado durante o build: junta antes de enviar (evita o "failed to push")
-            for i in 1 2 3; do git pull --rebase -X theirs && git push && break; sleep 5; done
+            ok=0
+            for i in 1 2 3; do
+              if git pull --rebase --autostash -X theirs && git push; then ok=1; break; fi
+              sleep 5
+            done
+            test "$ok" = 1
           fi
