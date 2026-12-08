@@ -37,7 +37,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'online', icon: '🌐', name: 'De casa em casa', desc: 'Vença uma luta online.' },
   { id: 'veterano', icon: '🎖️', name: 'Veterano', desc: 'Jogue 50 lutas.' },
   { id: 'todos_venceram', icon: '🧩', name: 'Cada um tem sua vez', desc: 'Vença ao menos uma luta com cada lutador.' },
-  { id: 'humilhacao', icon: '😂', name: 'Termina ele!', desc: 'Finalize a luta com o golpe cômico.', secret: true },
+  { id: 'humilhacao', icon: '😂', name: 'Termina ele!', desc: 'Aplique uma FAMILIALITY! no TERMINA ELE!', secret: true },
 ];
 
 export const ACHIEVEMENT_BY_ID: Record<string, Achievement> = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
