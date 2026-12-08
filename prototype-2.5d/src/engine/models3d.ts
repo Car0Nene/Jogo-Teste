@@ -16,10 +16,11 @@ export type ModelName =
   | 'bolo' | 'pizza' | 'panela' | 'chinelo' | 'arroz' | 'controle' | 'trofeu'
   | 'arco-baloes' | 'cafeteira' | 'caixa-som' | 'caixa-termica' | 'churrasqueira' | 'engradado'
   | 'estante-paes' | 'jukebox' | 'mesa-bolo' | 'mesa-cafe' | 'mesa-plastico' | 'piscina'
-  | 'praia-guarda-sol' | 'quiosque' | 'salva-vidas' | 'vitrine';
+  | 'praia-guarda-sol' | 'quiosque' | 'salva-vidas' | 'vitrine'
+  | 'pizza-caixa' | 'leite-caixa' | 'garrafa';
 
 /** Troca quando os .glb mudarem (cache do navegador). */
-export const MODELS_VERSION = '20261204b';
+export const MODELS_VERSION = '20261208f';
 
 const loader = new GLTFLoader();
 const pending = new Map<ModelName, Promise<THREE.Object3D | null>>();

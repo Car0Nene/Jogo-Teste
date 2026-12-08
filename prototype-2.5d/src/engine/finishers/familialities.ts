@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import type { FighterId } from '../../data/fighters';
 import { getModel, modelHeight, preloadModels, type ModelName } from '../models3d';
 
-export const FAMIL_MODELS: ModelName[] = ['bolo', 'arroz', 'caixa-termica', 'praia-guarda-sol', 'caixa-som', 'panela', 'controle'];
+export const FAMIL_MODELS: ModelName[] = ['bolo', 'arroz', 'pizza-caixa', 'leite-caixa', 'garrafa', 'caixa-termica', 'praia-guarda-sol', 'caixa-som', 'panela', 'controle'];
 
 /** O que o roteiro mexe nos lutadores (subconjunto de FighterRuntime). */
 export interface FamilFighter {
@@ -289,7 +289,9 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
       // torre de caixas de pizza na frente do perdedor: só a cabeça fica de fora
       for (let i = 0; i < 8; i++) {
         const t0 = 0.3 + i * 0.28;
-        const box = v.mesh(`pz${i}`, () => {
+        const pm = v.model(`pzm${i}`, 'pizza-caixa', 0.38);
+        if (pm) pm.scale.y = pm.userData.baseScale * 0.42;
+        const box = pm ?? v.mesh(`pz${i}`, () => {
           const card = std(0xc8955a, 0.85);
           const top = std(0xe8b27a, 0.8);
           return new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.15, 0.95), [card, card, top, card, card, card]);
@@ -328,12 +330,22 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
       const cooler = v.model('isopor', 'caixa-termica', 0.7);
       if (cooler) cooler.position.set(w.x - w.facing * 0.9, 0, 0.3);
       // garrafas voando para trás (bebeu e jogou fora)
-      v.particles('garrafas', 6, 0x2f855a, 'drop', (i) => {
+      for (let i = 0; i < 6; i++) {
         const t0 = 0.4 + i * 0.28;
         const u = t - t0;
-        if (u < 0 || u > 1.2) return null;
-        return [w.x - w.facing * (0.4 + u * 2.2), 2.1 + u * 2 - 4.9 * u * u, 0.2, 1.6];
-      });
+        const b = v.model(`gf${i}`, 'garrafa', 0.34);
+        if (!b) continue;
+        b.visible = u >= 0 && u <= 1.2;
+        b.position.set(w.x - w.facing * (0.4 + u * 2.2), 2.0 + u * 2 - 4.9 * u * u, 0.2);
+        b.rotation.set(0, 0, -w.facing * u * 9);
+      }
+      // garrafa na mão enquanto bebe
+      const hb = v.model('gmao', 'garrafa', 0.32);
+      if (hb) {
+        hb.visible = t < 2.2;
+        hb.position.set(w.x + w.facing * 0.22, 2.05 + Math.abs(Math.sin(t * 6)) * 0.05, 0.25);
+        hb.rotation.set(0, 0, w.facing * (2.4 + Math.sin(t * 6) * 0.2));
+      }
       // balança de bêbado
       if (t > 1.6) {
         w.rig.billboardGroup.rotation.z = Math.sin(t * 5) * 0.12 * clamp01((t - 1.6) / 0.5);
@@ -445,7 +457,8 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
     },
     view(v, t, w, l) {
       // caixa de leite gigante ao lado dela, apontada para o adversário
-      const box = v.mesh('caixa', () => {
+      const lm = v.model('leite3d', 'leite-caixa', 1.8);
+      const box = lm ?? v.mesh('caixa', () => {
         const cv = document.createElement('canvas');
         cv.width = 256;
         cv.height = 512;
@@ -467,11 +480,11 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
         return m;
       });
       const k = easeOut((t - 0.2) / 0.5);
-      box.position.set(w.x + w.facing * 0.85, 0.9 * k + 0.25, 0.35);
-      box.rotation.z = -w.facing * 1.2 * clamp01((t - 0.8) / 0.4);
-      box.scale.setScalar(Math.max(0.001, k));
+      box.position.set(w.x + w.facing * 0.85, lm ? 0.25 + (1 - k) * 0.4 : 0.9 * k + 0.25, 0.35);
+      box.rotation.z = -w.facing * (lm ? 0.9 : 1.2) * clamp01((t - 0.8) / 0.4);
+      box.scale.setScalar(Math.max(0.001, k) * (lm ? lm.userData.baseScale : 1));
       // jato branco
-      const sx = w.x + w.facing * 1.6;
+      const sx = w.x + w.facing * (lm ? 2.2 : 1.6);
       v.particles('leite', 220, 0xffffff, 'drop', (i) => {
         const t0 = 1.0 + i * 0.011;
         const u = t - t0;
