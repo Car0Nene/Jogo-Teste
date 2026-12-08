@@ -1,0 +1,17 @@
+{
+ "c6": {"a": 14, "a_hit": 1.11, "b": 2, "b_hit": 0.74, "c": 10, "c_hit": 0.93},
+ "freeze": {"carlos": 140, "franciely": 120, "pedro": 140, "paula": 130, "juraci": 140, "daniel": 140, "tainara": 120, "gabi": 130, "davi": 120},
+ "gameplay": [
+  {"label": "s-combos", "shots": [["g_combo1", 0, 3.0], ["g_combo2", 0, 3.0], ["g_combo3", 0, 2.4]]},
+  {"label": "s-arremessos", "shots": [["n_throw", 40, 2.2], ["n_throw", 146, 2.0]]},
+  {"label": "s-gags", "shots": [["g_gag", 15, 2.2], ["g_gag", 82, 2.4]]},
+  {"label": "s-arenas", "shots": [["h_a1", 236, 1.0], ["h_a3", 136, 1.0], ["h_a2", 150, 1.0], ["h_a4", 96, 1.0], ["h_b1", 50, 1.0]]},
+  {"label": "s-online", "shots": [["h_a4", 186, 1.8]]},
+  {"label": "s-controle", "shots": [["h_a3", 116, 1.8]]},
+  {"label": "s-celular", "shots": [["h_a2", 160, 1.8]]}
+ ],
+ "filler": ["h_a1", 100],
+ "supers": [["h_a1", 180, 1.5], ["h_a1", 84, 1.5], ["h_a4", 42, 1.5], ["h_a2", 248, 1.5], ["h_a2", 56, 1.5], ["h_a3", 196, 1.5], ["h_a3", 96, 1.5], ["h_a4", 136, 1.5]],
+ "ko": {"f0": 0, "ko": 30},
+ "stinger": {"f0": 6, "dur": 1.17, "rate": 0.6}
+}
