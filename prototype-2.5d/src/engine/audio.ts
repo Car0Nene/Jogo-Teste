@@ -22,6 +22,7 @@ export type AnnouncerKey =
   | 'perfect'
   | 'versus'
   | 'couple_fight'
+  | 'familiality'
   | `name_${string}`;
 
 export const STAGE_MUSIC: Record<StageId, MusicTrackId> = {
@@ -46,7 +47,7 @@ const TRACK_PATHS: Record<MusicTrackId, string> = {
 /** Narrador em inglês (ElevenLabs, voz de locutor de arena). */
 const ANNOUNCER_KEYS: AnnouncerKey[] = [
   'round_1', 'round_2', 'round_3', 'final_round', 'fight', 'combo', 'time', 'you_win', 'you_lose', 'tie',
-  'ko', 'perfect', 'versus', 'couple_fight',
+  'ko', 'perfect', 'versus', 'couple_fight', 'familiality',
   ...['juraci', 'carlos', 'pedro', 'paula', 'franciely', 'gabi', 'davi', 'tainara', 'daniel'].map((id) => `name_${id}` as AnnouncerKey),
 ];
 /** Narrador: inglês (padrão) ou português (Fish Audio, voz "Epic Game Announcer"), escolhido nos Ajustes. */
@@ -858,6 +859,30 @@ class SoundEngine {
     this.lastCommentKind.set(kind, now);
     this.lastCommentClip = clip;
     return COMMENT_TEXT[clip] ?? clip;
+  }
+
+  /** Musiquinha de "game over" de videogame antigo (onda quadrada, sintetizada). */
+  playChiptune() {
+    const ctx = this.ensureContext();
+    const dest = this.getSfxDest();
+    if (!ctx || !dest || this.muted) return;
+    const notes = [659, 622, 587, 554, 523, 494, 466, 440, 392, 330, 262];
+    const t0 = ctx.currentTime + 0.02;
+    notes.forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      const at = t0 + i * (i < 8 ? 0.13 : 0.22);
+      const len = i < 8 ? 0.12 : 0.2;
+      osc.frequency.setValueAtTime(f, at);
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.linearRampToValueAtTime(0.07, at + 0.01);
+      g.gain.setValueAtTime(0.07, at + len - 0.03);
+      g.gain.linearRampToValueAtTime(0.0001, at + len);
+      osc.connect(g).connect(dest);
+      osc.start(at);
+      osc.stop(at + len + 0.02);
+    });
   }
 
   /** Efeito cômico (plateia, apito, boing). */

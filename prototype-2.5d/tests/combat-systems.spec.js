@@ -183,3 +183,39 @@ test('agarrão: arremessa (frente) e, segurando trás, joga por cima para o outr
   expect(bk.kd).toBe(true);
   expect(bk.side).toBe(-1);
 });
+
+test('FAMILIALITY: no TERMINA ELE! os comandos viram um botão, que aplica o finalizador do vencedor', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(240000);
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine && window.__ffDevFight, null, { timeout: 60000 });
+  await page.evaluate(() => window.__ffDevFight('carlos', 'pedro', 'quintal', 'versus'));
+  await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting' || window.__ffEngine.matchPhase === 'intro' || window.__ffEngine.matchPhase === 'banner', null, { timeout: 90000 });
+  await page.evaluate(() => {
+    const e = window.__ffEngine;
+    e.skipIntro?.();
+    e.matchPhase = 'fighting';
+    e.phaseTimer = 0;
+  });
+  await page.evaluate(() => {
+    const e = window.__ffEngine;
+    e.runCpuAi = () => {};
+    const [a, d] = e.fighters;
+    a.x = -1; d.x = 0.4; a.facing = 1; d.facing = -1;
+    a.roundsWon = 1;
+    d.hp = 0;
+    e.triggerKO(a, d);
+  });
+  const btn = page.getByTestId('familiality-btn');
+  await expect(btn).toBeVisible({ timeout: 60000 });
+  await expect(btn).toContainText('APLICAR FAMILIALITY');
+  // sem comandos escondidos: a barra normal some enquanto o botão está na tela
+  await expect(page.locator('.ff-desktop-bar')).toHaveCount(0);
+  await btn.dispatchEvent('pointerdown');
+  const card = page.getByTestId('familiality-card');
+  await expect(card).toBeVisible({ timeout: 15000 });
+  await expect(card).toContainText('Entrega Expressa');
+  await expect(btn).toHaveCount(0);
+  await page.waitForFunction(() => window.__ffEngine.bannerText === 'FAMILIALITY!', null, { timeout: 120000 });
+  await expect(card).toHaveCount(0);
+});

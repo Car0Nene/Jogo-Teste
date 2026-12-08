@@ -281,7 +281,7 @@ export function FightHud({
       style={hudScale !== 1 ? { '--hud-user-scale': hudScale } as React.CSSProperties : undefined}
     >
       {/* Placar: vida, especial, rounds e cronômetro */}
-      <div className="ff-hud-top w-full mx-auto flex items-start justify-between gap-3 md:gap-6">
+      <div className={`ff-hud-top w-full mx-auto flex items-start justify-between gap-3 md:gap-6 ${hud.familiality ? 'ff-hud-cine' : ''}`}>
         <FighterMeterBlock f={hud.p1} align="left" compact={compact} />
 
         <div className="flex flex-col items-center gap-1.5 shrink-0">
@@ -374,8 +374,39 @@ export function FightHud({
         )}
       </div>
 
+      {/* FAMILIALITY: no TERMINA ELE! os comandos viram um botão só */}
+      {hud.finish && (!online || hud.finish.slot === meSlot) && (
+        <div className="ff-famil-cta-wrap" data-ff-layer="1">
+          <button
+            type="button"
+            data-testid="familiality-btn"
+            data-ff-autofocus
+            className="ff-famil-cta"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              onVirtualPress(online ? 0 : hud.finish!.slot === 'p1' ? 0 : 1, 'special');
+            }}
+          >
+            <span className="ff-famil-cta-small">TERMINA ELE!</span>
+            APLICAR FAMILIALITY
+            {!showTouch && <span className="ff-famil-cta-small">qualquer golpe também aplica</span>}
+          </button>
+        </div>
+      )}
+      {hud.familiality && (
+        <div key={hud.familiality.key} className="ff-famil-card" data-testid="familiality-card">
+          <span className="ff-famil-card-tag">FAMILIALITY</span>
+          <span className="ff-famil-card-name">{hud.familiality.name}</span>
+        </div>
+      )}
+      {hud.familiality?.who === 'davi' && (
+        <div key={`go-${hud.familiality.key}`} className="ff-game-over" aria-hidden>
+          GAME OVER
+        </div>
+      )}
+
       {/* Comandos: barra de teclado/mouse no PC; controles de toque no celular/tablet */}
-      {showTouch ? (
+      {hud.finish || hud.familiality ? null : showTouch ? (
         hud.phase !== 'matchOver' && (
           <TouchControls
             meter={mine.meter}

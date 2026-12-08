@@ -57,6 +57,7 @@ import { HitEffects } from './fx/HitEffects';
 import { frameFight } from './camera/fightCamera';
 import { FxEvent, NetFighter, SnapshotBuffer, WorldSnap, packFighter } from './net/worldSync';
 import { gpuProfile, markGpuReset } from '../platform/gpuProfile';
+import { FAMILIALITIES, FamilView, preloadFamilModels, resetFamilLook, type FamilSimCtx } from './finishers/familialities';
 import { EMPTY_INPUT, HOLD_BITS, PRESS_BITS, RollbackSession, stableHash, type HoldName, type InputFrame, type PressName, type RollbackMsg } from './net/rollback';
 
 /** Som desligado durante a re-simulação do rollback (o quadro refeito não toca de novo). */
@@ -82,7 +83,7 @@ const SIM_KEYS = [
   'matchPhase', 'phaseTimer', 'roundNumber', 'roundTimer', 'lastCountdownSec', 'bannerText', 'winnerIndex',
   'finishTimer', 'finishWinner', 'finishGagUsed', 'introIndex', 'introLineTimer', 'introPreroll', 'hitstopTimer', 'superTimer',
   'superDuration', 'superFocusX', 'slowmoTimer', 'superCutin', 'superCutinTimer', 'superKey', 'worldTime',
-  'netIdSeq', 'perfectRounds', 'rngState', 'flashKey',
+  'netIdSeq', 'perfectRounds', 'rngState', 'flashKey', 'familId', 'familT', 'familWinner',
 ] as const;
 /** Campos que só mudam a fala/legenda (escolhas aleatórias de voz): fora da soma de verificação. */
 const COSMETIC_FIGHTER_KEYS = new Set(['bark', 'barkTimer', 'barkVoicedAt', 'lastFunKey']);
@@ -188,6 +189,10 @@ export interface HudSnapshot {
   superCutin: { slot: 'p1' | 'p2'; fighterId: FighterId; name: string; move: string; full: boolean; key: number } | null;
   /** golpe cinematográfico em andamento: faixas pretas de cinema na tela */
   cinematic: boolean;
+  /** TERMINA ELE!: quem pode aplicar a FAMILIALITY (botão no lugar dos comandos) */
+  finish?: { slot: 'p1' | 'p2' } | null;
+  /** FAMILIALITY em andamento: nome da cena e de quem é */
+  familiality?: { who: FighterId; name: string; key: number } | null;
   /** legenda do comentarista (some sozinha) */
   commentary?: { text: string; key: number } | null;
   /** muda a cada flash branco de tela (selfie) */
@@ -732,6 +737,7 @@ export class GameEngine {
   /** Começa uma luta online com rollback: os dois aparelhos chamam com a mesma semente. */
   public startRollbackMatch(p1: FighterId, p2: FighterId, stage: StageId, localIndex: 0 | 1, seed: number, send: (m: RollbackMsg, reliable?: boolean) => void) {
     void preloadModels(['bolo', 'pizza', 'panela', 'chinelo', 'arroz', 'controle', 'trofeu']);
+    preloadFamilModels();
     this.rb = null;
     this.rbInputs = null;
     this.rbPending = 0;
@@ -1130,6 +1136,7 @@ export class GameEngine {
   ) {
     // projéteis e troféu em 3D: baixam em segundo plano (até lá aparece o desenho antigo)
     void preloadModels(['bolo', 'pizza', 'panela', 'chinelo', 'arroz', 'controle', 'trofeu']);
+    preloadFamilModels();
     this.gameMode = mode;
     this.difficulty = difficulty;
     this.setMirror(false);
@@ -1277,6 +1284,11 @@ export class GameEngine {
   }
 
   private performAction(f: FighterRuntime, action: PressAction) {
+    // TERMINA ELE!: qualquer golpe de quem venceu aplica a FAMILIALITY (sem comando escondido)
+    if (this.finishWinner === f.index && !this.familId && action !== 'jump' && action !== 'taunt') {
+      this.startFamiliality(f);
+      return;
+    }
     if (action === 'jump') this.tryJump(f);
     else if (action === 'taunt') this.tryTaunt(f);
     else if (action === 'special') this.trySpecial(f, false);
@@ -2196,14 +2208,10 @@ export class GameEngine {
     loser.vx *= Math.exp(-8 * dt);
     if (Math.random() < dt * 3) this.spawnSparks(loser.x, loser.y + 2.05, 0xfde047, 2);
     // CPU vencedora: chega perto (se o golpe for corpo a corpo) e solta o golpe cômico
-    if (this.gameMode === 'cpu' && winner.index === 1 && winner.state !== 'attack' && this.finishTimer < 3.8) {
-      const gag = FIGHTERS[winner.id].moves.gag;
-      const melee = gag?.finisher === 'bundada' || gag?.finisher === 'selfie';
-      const dist = Math.abs(winner.x - loser.x);
-      if (gag && (!melee || dist <= 2.2)) {
-        this.setCpuHolds(1, new Set());
-        this.startAttackMove(winner, gag);
-      } else this.setCpuHolds(1, new Set<HoldAction>([loser.x > winner.x ? 'right' : 'left']));
+    if (this.gameMode === 'cpu' && winner.index === 1 && this.finishTimer < 3.6) {
+      this.setCpuHolds(1, new Set());
+      this.startFamiliality(winner);
+      return;
     }
     this.stepFighter(winner, loser, dt);
     this.resolveBodyPush(f1, f2);
@@ -3259,7 +3267,9 @@ export class GameEngine {
         }
       }
 
-      if (this.finishWinner !== null) {
+      if (this.familId) {
+        this.stepFamiliality(dt, f1, f2);
+      } else if (this.finishWinner !== null) {
         this.stepFinish(dt, f1, f2);
       } else {
       this.stepChatter(dt);
@@ -3316,6 +3326,157 @@ export class GameEngine {
     this.updateFightVisuals(dt, f1, f2);
   }
 
+  // ------------------------------------------------------------------ FAMILIALITY
+  private familId: FighterId | null = null;
+  private familT = 0;
+  private familWinner: number | null = null;
+  private familKey = 0;
+  private familView: FamilView | null = null;
+  private familPixel = false;
+
+  /** Começa a FAMILIALITY de quem venceu (no lugar do golpe do TERMINA ELE!). */
+  private startFamiliality(f: FighterRuntime) {
+    if (this.familId || this.finishWinner !== f.index || !this.fighters) return;
+    this.familId = f.id;
+    this.familT = 0;
+    this.familWinner = f.index;
+    this.familKey++;
+    this.finishWinner = null;
+    this.finishTimer = 0;
+    this.bannerText = '';
+    this.projectiles.forEach((p) => this.removeFx(p.mesh));
+    this.projectiles = [];
+    const loser = this.fighters[f.index === 0 ? 1 : 0];
+    for (const x of [f, loser]) {
+      x.vx = 0;
+      x.vy = 0;
+      x.y = 0;
+      x.activeMove = null;
+      x.activeMoveAnim = undefined;
+    }
+    // os dois de frente, numa distância boa para a cena
+    const mid = Math.max(-ARENA_HALF_W + 2.5, Math.min(ARENA_HALF_W - 2.5, (f.x + loser.x) / 2));
+    const side = loser.x >= f.x ? 1 : -1;
+    f.x = mid - side * 1.4;
+    loser.x = mid + side * 1.4;
+    f.facing = side as 1 | -1;
+    loser.facing = -side as 1 | -1;
+    this.snd.playAnnouncer('familiality' as AnnouncerKey);
+    this.emitHud();
+  }
+
+  private stepFamiliality(dt: number, f1: FighterRuntime, f2: FighterRuntime) {
+    if (!this.familId || this.familWinner === null) return;
+    const script = FAMILIALITIES[this.familId];
+    const w = this.familWinner === 0 ? f1 : f2;
+    const l = this.familWinner === 0 ? f2 : f1;
+    const prev = this.familT;
+    const t = prev + dt;
+    this.familT = t;
+    const ctx: FamilSimCtx = {
+      t,
+      dt,
+      w,
+      l,
+      once: (at, fn) => {
+        if (prev < at && t >= at) fn();
+      },
+      sfx: (name, gain = 0.7) => {
+        if (name === 'hit') this.snd.playHit(false, false);
+        else if (name === 'hitHeavy') this.snd.playHit(true, false);
+        else if (name === 'chiptune') this.snd.playChiptune();
+        else this.snd.playFun(name, gain);
+      },
+      shake: (time, amp) => {
+        this.shakeTimer = Math.max(this.shakeTimer, time);
+        this.shakeAmp = Math.max(this.shakeAmp, amp);
+      },
+      sparks: (x, y, color, n) => this.spawnSparks(x, y, color, n),
+    };
+    script.sim(ctx);
+    w.x = Math.max(-ARENA_HALF_W, Math.min(ARENA_HALF_W, w.x));
+    l.x = Math.max(-ARENA_HALF_W - 3, Math.min(ARENA_HALF_W + 3, l.x));
+    this.stepPopTexts(dt);
+    if (t >= script.dur) this.endFamiliality(w, l);
+  }
+
+  private endFamiliality(w: FighterRuntime, l: FighterRuntime) {
+    if (this.familWinner !== null) this.emitGame({ type: 'humiliation', winner: this.familWinner as 0 | 1 });
+    this.familId = null;
+    this.familWinner = null;
+    w.state = 'victory';
+    w.stateTimer = 0;
+    w.y = Math.max(0, w.y);
+    if (l.state !== 'knockdown') {
+      l.state = 'knockdown';
+      l.stateTimer = 0;
+    }
+    l.downTime = 1;
+    l.kdBounced = true;
+    this.matchPhase = 'ko';
+    this.phaseTimer = 2.8;
+    this.bannerText = 'FAMILIALITY!';
+    this.setBark(w, 'win');
+    this.fun('crowd_cheer', 0.6);
+    this.later(() => {
+      if (!this.disposed) this.snd.playClip('narrator', 'victory');
+    }, 1400);
+    this.emitHud();
+  }
+
+  /** Imagem da FAMILIALITY: objetos, partículas, câmera e filtro (função só do tempo). */
+  private updateFamilVisual() {
+    if (!this.fighters) return;
+    const [f1, f2] = this.fighters;
+    if (this.familId && this.familWinner !== null) {
+      const script = FAMILIALITIES[this.familId];
+      const w = this.familWinner === 0 ? f1 : f2;
+      const l = this.familWinner === 0 ? f2 : f1;
+      if (!this.familView) {
+        this.familView = new FamilView(this.scene);
+        for (const f of [f1, f2]) f.rig.spriteMat.userData.familBase = f.rig.spriteMat.color.clone();
+      }
+      for (const f of [f1, f2]) {
+        const base = f.rig.spriteMat.userData.familBase as THREE.Color | undefined;
+        if (base) f.rig.spriteMat.color.copy(base);
+        resetFamilLook(f);
+      }
+      script.view(this.familView, this.familT, w, l);
+      const c = script.cam(this.familT, w, l);
+      const sx = this.shakeTimer > 0 ? (Math.random() - 0.5) * this.shakeAmp : 0;
+      const sy = this.shakeTimer > 0 ? (Math.random() - 0.5) * this.shakeAmp : 0;
+      this.camera.position.set(c.pos[0] + sx, c.pos[1] + sy, c.pos[2]);
+      this.camera.lookAt(c.look[0], c.look[1], c.look[2]);
+      if (Math.abs(this.camera.fov - c.fov) > 0.01) {
+        this.camera.fov = c.fov;
+        this.camera.updateProjectionMatrix();
+      }
+      this.currentStage?.setParallax?.(this.camera.position.x);
+      // Davi: tela de 8 bits (resolução baixíssima e pixels quadrados)
+      const px = (script.pixel?.(this.familT) ?? 0) > 0;
+      if (px !== this.familPixel) this.setPixelMode(px);
+    } else if (this.familView) {
+      this.familView.dispose();
+      this.familView = null;
+      for (const f of [f1, f2]) {
+        const base = f.rig.spriteMat.userData.familBase as THREE.Color | undefined;
+        if (base) f.rig.spriteMat.color.copy(base);
+        delete f.rig.spriteMat.userData.familBase;
+        resetFamilLook(f);
+      }
+      if (this.familPixel) this.setPixelMode(false);
+      this.handleResize();
+    }
+  }
+
+  private setPixelMode(on: boolean) {
+    this.familPixel = on;
+    const el = this.renderer.domElement;
+    el.style.imageRendering = on ? 'pixelated' : '';
+    if (on) this.renderer.setPixelRatio(Math.max(0.08, 220 / Math.max(1, el.clientHeight)));
+    else this.handleResize();
+  }
+
   /** desenho da luta (rigs, câmera, HUD) — igual no anfitrião e no convidado espelho */
   private updateFightVisuals(dt: number, f1: FighterRuntime, f2: FighterRuntime) {
     for (const f of [f1, f2]) {
@@ -3354,6 +3515,7 @@ export class GameEngine {
     }
     this.syncFighterTransforms();
     this.updateFightCamera(dt);
+    this.updateFamilVisual();
 
     this.hudEmitAccum += dt;
     if (this.hudEmitAccum >= 0.05) {
@@ -4460,6 +4622,8 @@ export class GameEngine {
       superCutin: this.superCutin,
       cinematic: false,
       commentary: this.commentCaption,
+      finish: this.finishWinner !== null && !this.familId ? { slot: this.finishWinner === 0 ? 'p1' : 'p2' } : null,
+      familiality: this.familId ? { who: this.familId, name: FAMILIALITIES[this.familId].name, key: this.familKey } : null,
       training:
         this.gameMode === 'training'
           ? {
