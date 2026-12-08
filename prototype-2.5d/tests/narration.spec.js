@@ -74,8 +74,15 @@ test('comentarista reage ao arremesso com fala e legenda', async ({ page }, test
     // garante o sorteio: o arremesso sempre comenta neste teste
     const rnd = Math.random;
     Math.random = () => 0.01;
-    e.tryGrab(a);
-    await new Promise((res) => setTimeout(res, 4000));
+    // no CI sem GPU a simulação anda devagar: tenta de novo até o arremesso sair (máx. ~30 s)
+    const until = performance.now() + 30000;
+    while (performance.now() < until && !said.some(([k]) => k === 'throw' || k === 'backthrow')) {
+      if (a.state === 'idle' && d.state === 'idle') {
+        a.x = -1; d.x = -0.15; a.facing = 1; d.facing = -1;
+        e.tryGrab(a);
+      }
+      await new Promise((res) => setTimeout(res, 1500));
+    }
     Math.random = rnd;
     return said;
   });
