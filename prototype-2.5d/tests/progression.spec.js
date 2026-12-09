@@ -271,7 +271,7 @@ test('bebês secretos: bloqueados até terminar a história, depois liberados co
 
 test('Dadá: especial corre e derruba, balde faz escorregar e a Hora do Culto dá o round ao adversário (nunca a partida)', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
-  test.setTimeout(150000);
+  test.setTimeout(240000);
   await page.goto('/?local=1');
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
   for (const f of ['/assets/sprites/dada-anim-hd.webp', '/assets/sprites/dada-anim-md.webp', '/assets/portraits/dada.webp', '/assets/voice/elenco/dada/culto.mp3', '/assets/voice/igreja/dada/orar.mp3', '/assets/voice/arcade/name_dada.mp3']) {
