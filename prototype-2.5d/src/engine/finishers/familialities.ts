@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import type { FighterId } from '../../data/fighters';
 import { getModel, modelHeight, preloadModels, type ModelName } from '../models3d';
 
-export const FAMIL_MODELS: ModelName[] = ['bolo', 'arroz', 'pizza-caixa', 'leite-caixa', 'garrafa', 'caixa-termica', 'praia-guarda-sol', 'caixa-som', 'panela', 'controle'];
+export const FAMIL_MODELS: ModelName[] = ['bolo', 'arroz', 'pizza-caixa', 'leite-caixa', 'garrafa', 'prato', 'caixa-termica', 'praia-guarda-sol', 'caixa-som', 'panela', 'controle'];
 
 /** O que o roteiro mexe nos lutadores (subconjunto de FighterRuntime). */
 export interface FamilFighter {
@@ -397,7 +397,27 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
     },
     view(v, t, w, l) {
       // pilhas de pratos crescendo ao lado do perdedor
-      v.particles('pratos', 90, 0xf5f5f4, 'grain', (i) => {
+      // pratos 3D empilhando um a um (se o modelo não carregou, discos simples)
+      let has3d = false;
+      for (let i = 0; i < 48; i++) {
+        const pile = i % 3;
+        const n = Math.floor(i / 3);
+        const tin = 0.6 + n * 0.16;
+        const pm = v.model(`pr${i}`, 'prato', 0.1);
+        if (!pm) break;
+        has3d = true;
+        pm.visible = t >= tin;
+        if (!pm.visible) continue;
+        const drop = 1 - clamp01((t - tin) / 0.14);
+        pm.scale.set(pm.userData.baseScale, pm.userData.baseScale * 0.55, pm.userData.baseScale);
+        pm.position.set(
+          l.x - l.facing * (0.75 + pile * 0.55) + (hash(i) - 0.5) * 0.05,
+          0.01 + n * 0.05 + drop * drop * 0.8,
+          0.2 - pile * 0.25,
+        );
+        pm.rotation.set(0, hash(i, 3) * 6.28, (hash(i, 5) - 0.5) * 0.06);
+      }
+      if (!has3d) v.particles('pratos', 90, 0xf5f5f4, 'grain', (i) => {
         const pile = i % 3;
         const n = Math.floor(i / 3);
         const tin = 0.6 + n * 0.08;
