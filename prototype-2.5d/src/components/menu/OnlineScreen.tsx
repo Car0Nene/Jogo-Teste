@@ -1,5 +1,6 @@
 import React, { FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, Check, Copy, Crown, Globe, Link2, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
+import { playableFighters } from '../../services/progression';
 import { FIGHTERS, FighterId } from '../../data/fighters';
 import { STAGES, StageId } from '../../data/stages';
 import { soundEngine } from '../../engine/audio';
@@ -7,7 +8,8 @@ import { accountService } from '../../services/account';
 import { cleanNick, normalizeCode, onlineSession, OnlinePeer } from '../../services/online';
 import { FighterPortrait } from '../FighterBadgeSvg';
 
-const FIGHTER_IDS = Object.keys(FIGHTERS) as FighterId[];
+// os bebês só aparecem depois de liberados (Modo História)
+const fighterIds = () => playableFighters().map((f) => f.id);
 const STAGE_IDS = Object.keys(STAGES) as StageId[];
 
 interface OnlineScreenProps {
@@ -277,7 +279,7 @@ export function OnlineScreen({ inviteCode, onInviteConsumed, onBack, onHostStart
               <section className="ff-chamfer border border-white/10 bg-[#100d18] p-4">
                 <h2 className="font-display text-lg font-extrabold text-white">Escolha seu lutador</h2>
                 <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-9">
-                  {FIGHTER_IDS.map((id) => (
+                  {fighterIds().map((id) => (
                     <button
                       key={id}
                       type="button"

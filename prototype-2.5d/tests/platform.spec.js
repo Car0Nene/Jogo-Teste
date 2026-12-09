@@ -24,8 +24,8 @@ test('loads the game and accepts fight controls at this viewport', async ({ page
   const characterScreen = page.locator('.ff-character-select-screen');
   await expect(characterScreen).toBeVisible();
   expect(await characterScreen.evaluate((screen) => screen.scrollHeight <= screen.clientHeight)).toBeTruthy();
-  // 10 lutadores + 2 secretos (bebês) em silhueta até terminar a história
-  await expect(page.locator('.ff-character-roster-card')).toHaveCount(12);
+  // 11 lutadores + 2 secretos (bebês) em silhueta até terminar a história
+  await expect(page.locator('.ff-character-roster-card')).toHaveCount(13);
   await expect(page.locator('.ff-character-roster-card.is-locked')).toHaveCount(2);
   for (const card of await page.locator('.ff-character-roster-card').all()) {
     await expect(card).toBeVisible();
@@ -44,7 +44,7 @@ test('loads the game and accepts fight controls at this viewport', async ({ page
     }
   }
   const rosterImages = page.locator('.ff-character-roster-card img');
-  await expect(rosterImages).toHaveCount(12);
+  await expect(rosterImages).toHaveCount(13);
   for (const image of await rosterImages.all()) {
     await expect.poll(() => image.evaluate((img) => img.complete && img.naturalWidth > 0)).toBeTruthy();
     expect(await image.evaluate((img) => {
@@ -351,7 +351,7 @@ test('loads the HD move atlases and builds all detailed arenas', async ({ page }
 
 test('cast voices exist and play on select, specials, KO and victory', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
-  const ids = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'];
+  const ids = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius', 'dada'];
   const files = ['select', 'intro', 'special', 'sub_special', 'win', 'ko'];
   for (const id of ids) {
     for (const file of files) {
@@ -465,7 +465,7 @@ test('move structure, low guard, training data and story assets', async ({ page,
   const r = await page.evaluate(async () => {
     const { commandListFor, lowMoves } = await import('/src/data/commands.ts');
     const { STORY } = await import('/src/data/story.ts');
-    const ids = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'];
+    const ids = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius', 'dada'];
     const lists = ids.map((id) => commandListFor(id).map((c) => c.id));
     const { BANTER } = await import('/src/data/banter.ts');
     const { clipText } = await import('/src/engine/audio.ts');
@@ -477,7 +477,7 @@ test('move structure, low guard, training data and story assets', async ({ page,
   }
   expect(r.low.low).toBe(true);
   expect(r.low.knockdown).toBe(true);
-  expect(r.bt.length).toBe(79); // 30 reações + 16 pares novos × 2 + 8 falas novas (pai, tio, sogro, cunhado) + 9 do Vinicius
+  expect(r.bt.length).toBe(89); // 30 reações + 16 pares novos × 2 + 8 falas novas (pai, tio, sogro, cunhado) + 9 do Vinicius + 10 do Dadá
   for (const [who, key, text] of r.bt) {
     expect(text, `${who}.${key}`).not.toBe('');
     expect((await request.get(`/assets/voice/elenco/${who}/${key.replace('bt_', 'bt-')}.mp3`)).status(), `${who}.${key}`).toBe(200);

@@ -63,6 +63,9 @@ EXTRA = {
     # Alana: cutucada agachada, giro no chão e o arremesso da lancheira (régua = 1º quadro do especial, de pé)
     'alana': {'especiais': {'rows': [[('lowLight', 4)], [('lowHeavy', 4)], [('special', 4)]],
                             'ref': 'special', 'ref_n': 1, 'anchor_low': 0.85}},
+    # Dadá: rodo rasteiro + rasteira, a corrida do "Já vou, Juraci!", o balde e a oração
+    'dada': {'especiais': {'rows': [[('lowLight', 2), ('lowHeavy', 2)], [('special', 4)], [('splash', 2), ('pray', 2)]],
+                           'ref': 'special', 'ref_n': 1, 'anchor_low': 0.85}},
     # Mateus (no andador): chocalho rente ao chão, andador girando e o choro sônico
     'mateus': {'especiais': {'rows': [[('lowLight', 4)], [('lowHeavy', 4)], [('special', 4)]],
                              'ref': 'special', 'ref_n': 1, 'anchor_low': 0.85}},

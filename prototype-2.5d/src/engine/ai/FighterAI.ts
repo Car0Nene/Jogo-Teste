@@ -75,6 +75,8 @@ export const AI_PROFILES: Record<FighterId, AiProfile> = {
   // Craque do videogame: ágil e imprevisível, pula muito… e às vezes bate a preguiça.
   // Barbeiro do Mercado: média distância, solta a máquina de longe e o carrinho para afastar; provoca (vaidoso).
   vinicius: { style: 'Barbeiro de Média Distância', range: [2.2, 3.6], aggression: 0.6, guard: 0.62, lowRead: 0.5, antiAir: 0.55, combo: 0.65, lows: 0.35, jumpIn: 0.18, punish: 0.65, special: 'far', sub: 'mid', taunt: 0.3, gag: 0.35 },
+  // Servo de Deus: paciente, guarda bem e cutuca de longe com o rodo; corre ("Já vou!") quando o adversário se abre.
+  dada: { style: 'Paciência de Servo', range: [1.6, 2.4], aggression: 0.45, guard: 0.75, lowRead: 0.55, antiAir: 0.55, combo: 0.5, lows: 0.4, jumpIn: 0.1, punish: 0.7, special: 'near', sub: 'mid', taunt: 0.2, gag: 0.35 },
   // Bebê do Andador: segura a distância e chora de longe, solta a fralda para fechar o espaço; quando chega, atropela.
   mateus: { style: 'Choro de Longe', range: [2.8, 4.8], aggression: 0.45, guard: 0.6, lowRead: 0.45, antiAir: 0.5, combo: 0.55, lows: 0.35, jumpIn: 0.1, punish: 0.6, special: 'far', sub: 'mid', taunt: 0.3, gag: 0.4 },
   // Prima Pestinha: corre, cola e cutuca baixo; joga a lancheira de longe e faz birra quando acuada.

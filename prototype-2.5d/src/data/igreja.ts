@@ -8,8 +8,8 @@
  */
 import type { FighterId } from './fighters';
 
-/** Batizados na CCB (o Dadá também é, mas aparece só como participação especial). */
-export const BATIZADOS: ReadonlySet<FighterId> = new Set<FighterId>(['juraci', 'carlos', 'paula', 'franciely']);
+/** Batizados na CCB. */
+export const BATIZADOS: ReadonlySet<FighterId> = new Set<FighterId>(['juraci', 'carlos', 'paula', 'franciely', 'dada']);
 export const isBatizado = (id: FighterId | string): boolean => BATIZADOS.has(id as FighterId);
 
 /** Para o tratamento "irmão"/"irmã". */
@@ -101,10 +101,19 @@ export const IGREJA_LINES: Record<string, Partial<Record<IgrejaKey, Line>>> = {
   gabi: { resposta: { text: 'Ai, eu vou sim! Mas só se eu puder cantar!', dur: 3.5 } },
   tainara: { resposta: { text: 'Domingo eu vou, mas vou levar o arroz!', dur: 2.2 } },
   davi: { resposta: { text: 'Tá, eu vou! Depois do videogame!', dur: 2.5 } },
-  // Dadá (participação especial)
+  // Dadá: batizado e homem de oração (também aparece como participação no golpe da Juraci)
   dada: {
-    gloria: { text: 'Ó Glória! Chão limpinho!', dur: 2.3 },
-    abencoe: { text: 'Deus abençoe! A paz de Deus!', dur: 2.6 },
+    ...common(
+      'Entra na comunhão, meu filho!',
+      ['Senhor, dá força pra esse velho servo.', 3.0],
+      ['Bem-aventurados os pacificadores. Domingo tem culto, vamos comigo?', 4.94],
+      ['Deus abençoe, irmão. Levanta, que eu te ajudo.', 3.03],
+      [1.7, 1.54, 2.48, 2.66, 2.66, 3.16, 2.01]
+    ),
+    gloria: { text: 'Ó Glória! Chão limpinho!', dur: 2.66 },
+    abencoe: { text: 'Deus abençoe! A paz de Deus!', dur: 2.66 },
+    comunhao_f: { text: 'Entra na comunhão, minha filha!', dur: 2.06 },
+    fairplay_f: { text: 'Deus abençoe, irmã. Levanta, que eu te ajudo.', dur: 3.03 },
   },
 };
 

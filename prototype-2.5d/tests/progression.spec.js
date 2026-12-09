@@ -268,3 +268,57 @@ test('bebês secretos: bloqueados até terminar a história, depois liberados co
   expect(r.phase).toBe('fighting');
   for (const k of ['lunchbox', 'tears', 'cry', 'diaper']) expect(r.kinds, k).toContain(k);
 });
+
+test('Dadá: especial corre e derruba, balde faz escorregar e a Hora do Culto dá o round ao adversário (nunca a partida)', async ({ page, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(150000);
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  for (const f of ['/assets/sprites/dada-anim-hd.webp', '/assets/sprites/dada-anim-md.webp', '/assets/portraits/dada.webp', '/assets/voice/elenco/dada/culto.mp3', '/assets/voice/igreja/dada/orar.mp3', '/assets/voice/arcade/name_dada.mp3']) {
+    expect((await request.get(f)).status(), f).toBe(200);
+  }
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    const wait = async (fn, ms = 60000) => {
+      const until = performance.now() + ms;
+      while (performance.now() < until && !fn()) await new Promise((r) => setTimeout(r, 50));
+      return fn();
+    };
+    e.startMatch('dada', 'pedro', 'quintal', 'versus', 'normal');
+    await wait(() => e.matchPhase === 'fighting' && e.fighters?.[0]?.state === 'idle');
+    const [d, p] = e.fighters;
+    // especial de barra cheia: corre com rodo e balde
+    d.x = -3; p.x = 0; d.meter = 100;
+    e.pressAction(d, 'special');
+    const run = { anim: d.activeMoveAnim, vx: Math.abs(d.vx) };
+    await wait(() => d.state !== 'attack', 4000);
+    // sub-especial: a água rola pelo chão
+    d.state = 'idle'; d.meter = 50;
+    e.pressAction(d, 'subSpecial');
+    const kinds = (e.projectiles ?? []).map((x) => x.kind);
+    await wait(() => p.slipTimer > 0 || !(e.projectiles ?? []).length, 4000);
+    const slipped = p.slipTimer > 0;
+    // Hora do Culto forçada: round para o Pedro, o Dadá vai embora andando
+    await wait(() => e.matchPhase === 'fighting', 15000);
+    d.state = 'idle'; p.state = 'idle';
+    e.cultoForce = true;
+    e.cultoRound = 0;
+    await wait(() => e.bannerText === 'DADÁ FOI PRO CULTO!', 8000);
+    const culto = { banner: e.bannerText, p2Rounds: p.roundsWon, leaving: d.state };
+    // se o Pedro já tem 1 round, o culto nunca acontece (não decide a partida)
+    await wait(() => e.matchPhase === 'fighting', 15000);
+    d.state = 'idle'; p.state = 'idle';
+    e.cultoForce = true;
+    e.cultoRound = 0;
+    await new Promise((r) => setTimeout(r, 2500));
+    return { run, kinds, slipped, culto, again: e.bannerText, p2After: p.roundsWon, phase: e.matchPhase };
+  });
+  expect(r.run.anim).toBe('special');
+  expect(r.run.vx).toBeGreaterThan(5);
+  expect(r.kinds).toContain('water');
+  expect(r.slipped).toBe(true);
+  expect(r.culto.banner).toBe('DADÁ FOI PRO CULTO!');
+  expect(r.culto.p2Rounds).toBe(1);
+  expect(r.p2After).toBe(1);
+  expect(r.phase).toBe('fighting');
+});

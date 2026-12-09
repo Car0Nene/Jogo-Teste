@@ -1149,7 +1149,7 @@ export class GameEngine {
     this.matchToken++;
     this.snd.preloadFighterVoices([p1, p2, 'narrator']);
     void this.snd.preloadSfx();
-    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier']);
+    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier', 'water']);
     this.warmupFighterTextures();
     this.snd.startMusic(STAGE_MUSIC[stageId] ?? 'theme', 0.58);
     this.screenMode = 'fight';
@@ -2022,6 +2022,14 @@ export class GameEngine {
    */
   private stepAftermath(f: FighterRuntime, dt: number) {
     f.stateTimer += dt;
+    if (this.cultoLeaving === f.index) {
+      // vai embora andando, de costas para a luta, rumo ao culto (sai da tela)
+      const dir: 1 | -1 = f.x >= 0 ? 1 : -1;
+      f.facing = dir;
+      f.state = f.stateTimer < 1.1 ? 'idle' : 'move';
+      if (f.stateTimer >= 1.1) f.x += dir * 2.8 * dt;
+      return;
+    }
     if (f.state === 'knockdown') {
       if (f.y > 0.02) f.vx *= Math.exp(-0.6 * dt);
       else {
@@ -2161,6 +2169,9 @@ export class GameEngine {
       case 'controle':
         this.spawnProjectile('controller', f, 10, 3.4, 66, true, 0.38, 9, undefined, handY, t0);
         break;
+      case 'simsenhora':
+        // efeito no quadro ativo (ver stepAttack): o grito da Juraci assusta todo mundo
+        break;
       case 'chupeta':
         this.spawnProjectile('pacifier', f, 9.6, 3.6, 62, false, 0.34, 9.5, undefined, handY, t0);
         break;
@@ -2188,12 +2199,18 @@ export class GameEngine {
       cry: ['WAAAAH!', '#7dd3fc'],
       diaper: ['ECA!!', '#84cc16'],
       pacifier: ['CHUP!', '#38bdf8'],
+      water: ['ESCORREGOU!', '#60a5fa'],
       count3: ['TRÊS!!', '#ef4444'],
     };
     const pop = pops[kind];
     if (!pop) return;
     this.spawnPop(pop[0], x, Math.min(y + 0.5, 1.9), pop[1]);
     if (kind === 'pan' || kind === 'chinelo') this.snd.playBoing();
+    if (kind === 'water') {
+      // chão molhado: escorrega por um tempinho (anda solto, sem freio)
+      target.slipTimer = 2.2;
+      this.snd.playSplash();
+    }
     if (kind === 'pan' || kind === 'controller') {
       // fica tonto: estrelinhas e um tempinho a mais parado
       this.spawnSparks(target.x, target.y + 2.0, 0xfde047, 12);
@@ -2537,6 +2554,26 @@ export class GameEngine {
         moveAnim = 'medium';
         this.spawnProjectile('cart', f, 8.6, 0, 84, false, 0.55, 0, undefined, f.y + 0.55);
       }
+    } else if (f.id === 'dada') {
+      this.setBark(f, actualSub ? 'subSpecial' : 'special');
+      this.castVoice(f, actualSub ? 'subSpecial' : 'special');
+      if (!actualSub) {
+        // "JÁ VOU, JURACI!": sai correndo com rodo e balde e atropela quem estiver no caminho
+        this.startAttackMove(f, {
+          id: 'special', label: 'Já Vou, Juraci!',
+          startup: 0.2, active: 0.34, recovery: 0.42,
+          damage: 122, minRange: 0, range: 2.4,
+          hitstun: 0.45, blockstun: 0.25, push: 4.8, hitstop: 0.09,
+          lunge: 8.6, heavy: true, knockdown: true,
+        });
+        f.activeMoveAnim = 'special';
+        this.spawnSparks(f.x, f.y + 0.4, 0x93c5fd, 10, true);
+        this.emitHud();
+        return;
+      }
+      // "Cuidado que o chão tá molhado": vira o balde e a água corre rente ao chão (quem pisa escorrega)
+      moveAnim = 'splash';
+      this.spawnProjectile('water', f, 7.2, 0, 72, false, 0.6, 0, undefined, f.y + 0.3, 0.16);
     } else if (f.id === 'mateus') {
       this.setBark(f, actualSub ? 'subSpecial' : 'special');
       this.castVoice(f, actualSub ? 'subSpecial' : 'special');
@@ -2828,7 +2865,7 @@ export class GameEngine {
     this.spawnFighters(p1, p2);
     this.clearEntities();
     this.matchToken++;
-    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier']);
+    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier', 'water']);
     this.warmupFighterTextures();
     this.screenMode = 'fight';
     this.updateProjection();
@@ -3344,7 +3381,7 @@ export class GameEngine {
         }
         if (this.roundTimer <= 0) {
           this.resolveTimeOver();
-        }
+        } else this.stepCulto();
         if (!this.cmIdleSaid && this.worldTime - this.cmLastHitAt > 9) {
           this.cmIdleSaid = true;
           this.comment('idle', 1, 0);
@@ -3618,7 +3655,7 @@ export class GameEngine {
       moveElapsed: f.moveElapsed,
       moveHitConnected: f.moveHitConnected,
       noGuardTimer: f.noGuardTimer,
-      gag: gag?.finisher ? { melee: gag.finisher === 'bundada' || gag.finisher === 'selfie' || gag.finisher === 'fininha' || gag.finisher === 'embora' } : null,
+      gag: gag?.finisher ? { melee: gag.finisher === 'bundada' || gag.finisher === 'selfie' || gag.finisher === 'fininha' || gag.finisher === 'embora' || gag.finisher === 'simsenhora' } : null,
       canPray: isBatizado(f.id) && !f.prayUsed,
       blessed: (f.blessTimer ?? 0) > 0,
     };
@@ -3848,6 +3885,24 @@ export class GameEngine {
             opp.stateTimer = -1.0;
             this.spawnSparks(opp.x, opp.y + 2.0, 0xfde047, 14);
             this.spawnPop('TONTO!', opp.x, opp.y + 1.8, '#fde047');
+          }
+        }
+      }
+      if (m.finisher === 'simsenhora' && !f.bundadaFxDone && f.moveElapsed >= activeStart) {
+        // de algum lugar se ouve "DADÁÁÁ!": ele pula de susto e o grito atordoa quem estiver perto
+        f.bundadaFxDone = true;
+        this.snd.playClip('dada', 'simSenhora', 0, true);
+        this.spawnPop('DADÁÁÁÁ!', f.x - f.facing * 1.2, f.y + 2.6, '#f87171');
+        this.spawnPop('SIM, SENHORA!', f.x, f.y + 1.9, '#93c5fd');
+        const d = Math.abs(opp.x - f.x);
+        if (opp.id === 'juraci') {
+          // contra a própria Juraci não adianta: ela só cruza os braços
+          this.spawnPop('ISSO, DADÁ.', opp.x, opp.y + 2.0, '#fca5a5');
+        } else if (d < 4.2 && Math.abs(opp.y - f.y) < 1.8) {
+          this.applyHit(f, opp, 34, 0.6, 0.1, true, false);
+          if (opp.state === 'hitstun') {
+            opp.stateTimer = -0.85;
+            this.spawnSparks(opp.x, opp.y + 2.0, 0xfde047, 10);
           }
         }
       }
@@ -4295,7 +4350,7 @@ export class GameEngine {
       const hitDist = Math.hypot(p.x - target.x, p.y - (target.y + 1.0));
       // cigarros voam em alturas diferentes: acertam o corpo inteiro (canela até a cabeça)
       const bodyHit =
-        ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier'].includes(p.kind) &&
+        ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier', 'water'].includes(p.kind) &&
         Math.abs(p.x - target.x) <= p.radius + 0.42 &&
         p.y >= target.y + 0.25 &&
         p.y <= target.y + 2.1;
@@ -4451,6 +4506,61 @@ export class GameEngine {
     this.emitHud();
   }
 
+  // ------------------------------------------------------------------ HORA DO CULTO (Dadá)
+  /** Chance por round de o Dadá lembrar do culto (raro). */
+  static CULTO_CHANCE = 0.05;
+  /** Para testes: força o evento no próximo round. */
+  public cultoForce = false;
+  private cultoRound = 0;
+  private cultoAt = -1;
+  private cultoLeaving: number | null = null;
+
+  /** Evento raro: no meio do round o Dadá lembra que está na hora do culto e vai embora — o round fica para o adversário. */
+  private stepCulto() {
+    if (!this.fighters || this.resim) return;
+    if (this.gameMode !== 'cpu' && this.gameMode !== 'versus') return;
+    const i = this.fighters.findIndex((x) => x.id === 'dada');
+    if (i < 0) return;
+    if (this.cultoRound !== this.roundNumber) {
+      this.cultoRound = this.roundNumber;
+      this.cultoAt = -1;
+      if (this.cultoForce || Math.random() < GameEngine.CULTO_CHANCE) {
+        // acontece entre 15 e 55 s do round
+        this.cultoAt = this.cultoForce ? 98 : 99 - (15 + Math.random() * 40);
+        this.cultoForce = false;
+      }
+    }
+    if (this.cultoAt < 0 || this.roundTimer > this.cultoAt) return;
+    const f = this.fighters[i];
+    const opp = this.fighters[i === 0 ? 1 : 0];
+    // nunca decide a partida: se esse round daria a vitória ao adversário, o Dadá fica
+    if (opp.roundsWon + 1 >= 2) {
+      this.cultoAt = -1;
+      return;
+    }
+    // espera ele estar livre (sem apanhar nem atacar)
+    if (!['idle', 'move', 'crouch', 'guard'].includes(f.state) || f.y > 0.01 || !['idle', 'move', 'crouch', 'guard'].includes(opp.state)) return;
+    this.cultoAt = -1;
+    this.cultoLeaving = i;
+    this.projectiles.forEach((p) => this.removeFx(p.mesh));
+    this.projectiles = [];
+    this.bannerText = 'DADÁ FOI PRO CULTO!';
+    this.matchPhase = 'ko';
+    this.phaseTimer = 4.2;
+    opp.roundsWon++;
+    this.emitGame({ type: 'round', winner: opp.index, perfect: false, timeout: true });
+    opp.state = 'idle';
+    f.state = 'move';
+    f.activeMove = null;
+    f.activeMoveAnim = undefined;
+    f.bark = 'Ih, tá na hora do culto! A paz de Deus!';
+    f.barkTimer = 3.2;
+    this.snd.playClip('dada', 'culto', 0, true);
+    this.spawnPop('HORA DO CULTO!', f.x, f.y + 2.4, '#93c5fd');
+    this.spawnSparks(f.x, f.y + 1.6, 0xfde68a, 14);
+    this.emitHud();
+  }
+
   private resolveTimeOver() {
     if (!this.fighters) return;
     const [f1, f2] = this.fighters;
@@ -4473,6 +4583,8 @@ export class GameEngine {
 
   private advanceAfterRound() {
     if (!this.fighters) return;
+    // o Dadá volta do culto para o próximo round
+    this.cultoLeaving = null;
     const [f1, f2] = this.fighters;
     if (f1.roundsWon >= 2 || f2.roundsWon >= 2) {
       this.matchPhase = 'matchOver';

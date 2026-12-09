@@ -725,6 +725,78 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
     },
   },
 
+  // Dadá: faxina completa — passa um rodo gigante, o chão vira sabão e o perdedor sai
+  // deslizando para fora da arena no meio das bolhas; o Dadá faz joinha e volta a esfregar
+  dada: {
+    name: 'Faxina Completa',
+    dur: 5.4,
+    sim(c) {
+      c.w.state = 'victory';
+      c.l.state = c.t < 1.6 ? 'hitstun' : 'knockdown';
+      c.l.stateTimer = c.t < 1.6 ? -99 : Math.min(c.t - 1.6, 0.35);
+      // empurrado pelo rodo e escorregando no sabão até sair da arena
+      const dir = Math.sign(c.l.x - c.w.x) || 1;
+      if (c.t > 1.35) c.l.x += dir * Math.min(11, (c.t - 1.35) * 9) * c.dt;
+      c.once(0.25, () => c.sfx('whistle_funny', 0.6));
+      c.once(1.35, () => {
+        c.sfx('hit', 0.9);
+        c.shake(0.18, 0.12);
+      });
+      c.once(1.6, () => c.sfx('whistle_fall', 0.7));
+      c.once(2.6, () => c.sfx('crowd_laugh', 0.8));
+      c.once(3.6, () => c.sfx('crowd_cheer', 0.5));
+    },
+    view(v, t, w, l) {
+      const dir = Math.sign(l.x - w.x) || 1;
+      // rodo gigante (cabo de madeira + esfregão) varrendo à frente do Dadá
+      const rodo = v.mesh('rodoGigante', () => {
+        const root = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: false }));
+        const cabo = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 10), std(0xb7793e, 0.6));
+        cabo.rotation.z = Math.PI / 2.6;
+        cabo.position.set(-0.55, 1.1, 0);
+        const cabeca = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 1.5), std(0x60a5fa, 0.5));
+        cabeca.position.set(0.55, 0.12, 0);
+        root.add(cabo, cabeca);
+        for (let i = 0; i < 16; i++) {
+          const fio = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.32, 5), std(0xf5f5f4, 0.8));
+          fio.position.set(0.62 + (i % 2) * 0.06, 0.02, -0.7 + (i / 15) * 1.4);
+          fio.rotation.z = 0.4;
+          root.add(fio);
+        }
+        return root;
+      });
+      const sweep = easeOut((t - 0.5) / 0.9);
+      rodo.visible = t < 4.9;
+      rodo.scale.set(dir, 1, 1);
+      rodo.position.set(lerp(w.x + dir * 0.6, w.x + dir * 2.0, sweep) + Math.sin(t * 9) * 0.06 * (t > 1.6 ? 1 : 0), 0, 0.25);
+      // poça de sabão espalhando pelo chão
+      const poca = v.mesh('pocaSabao', () => {
+        const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshStandardMaterial({ color: 0xbfdbfe, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.55 }));
+        m.rotation.x = -Math.PI / 2;
+        return m;
+      });
+      const spread = easeOut((t - 0.9) / 1.2);
+      poca.visible = t > 0.9;
+      poca.scale.set(0.3 + spread * 4.2, 0.3 + spread * 1.2, 1);
+      poca.position.set(w.x + dir * (1.4 + spread * 2.6), 0.015, 0.2);
+      // bolhas de sabão subindo
+      v.particles('bolhas', 46, 0xe0f2fe, 'note', (i) => {
+        const t0 = 1.0 + hash(i) * 3.4;
+        const u = t - t0;
+        if (u < 0 || u > 1.6) return null;
+        const x0 = lerp(w.x + dir * 1.2, l.x, hash(i, 3));
+        return [x0 + Math.sin(u * 4 + i) * 0.25, 0.2 + u * 1.5, (hash(i, 5) - 0.5) * 0.8, 0.6 + hash(i, 7) * 0.8];
+      });
+    },
+    cam(t, w, l) {
+      // a câmera fica com o Dadá e a poça: o perdedor sai deslizando de quadro
+      const dir = Math.sign(l.x - w.x) || 1;
+      const cx = w.x + dir * 2.2;
+      const k = smooth((t - 1.4) / 1.4);
+      return { pos: [cx, 2.0 + k * 0.4, 7.4 + k * 2.4], look: [cx + dir * k * 0.6, 1.1, 0], fov: 40 };
+    },
+  },
+
   // Mateus: hora da soneca — uma chupeta gigante voa até a boca do perdedor, o móbile de berço
   // desce girando com a cantiga de ninar e ele cai no sono ali mesmo, roncando
   mateus: {

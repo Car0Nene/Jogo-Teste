@@ -29,6 +29,7 @@ const SAMPLE_CLIP: Record<FighterId, { key: string; label: string }> = {
   vinicius: { key: 'corte', label: 'Ouvir Próximo da Fila' },
   alana: { key: 'risada', label: 'Ouvir Risadinha' },
   mateus: { key: 'risada', label: 'Ouvir Gugu-Dadá' },
+  dada: { key: 'simSenhora', label: 'Ouvir Sim, Senhora' },
 };
 
 export function ExtrasScreen({ onBack }: ExtrasScreenProps) {

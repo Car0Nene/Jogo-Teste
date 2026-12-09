@@ -61,6 +61,7 @@ export const HOME_STAGE: Record<FighterId, StageId> = {
   vinicius: 'festa',
   alana: 'praia',
   mateus: 'quintal',
+  dada: 'quintal',
 };
 
 /** A chefe da família é a Vó Juraci; jogando com ela, quem fecha a escada é o Pedro. */
@@ -156,6 +157,14 @@ export const ENDINGS: Record<FighterId, Ending> = {
       'O Vinicius venceu a família inteira e abriu uma barbearia no quintal.',
       'O Pedro ganhou um degradê, o Davi ganhou um moicano e o Carlos pediu "só aparar".',
       'A Gabi fez questão de ser a primeira cliente... de graça, claro.',
+    ],
+  },
+  dada: {
+    title: 'Já vou, Juraci!',
+    lines: [
+      'O Dadá venceu a família inteira sem perder a calma — nem a hora do culto.',
+      'Quando a Juraci gritou "DADÁÁÁ!", ele já estava de terno, Bíblia debaixo do braço, na porta.',
+      'Chegou no culto a tempo, agradeceu de joelhos e voltou para terminar de passar o rodo.',
     ],
   },
   mateus: {

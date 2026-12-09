@@ -201,6 +201,7 @@ export function MainMenu({
       vinicius: 'corte',
       alana: 'risada',
       mateus: 'risada',
+      dada: 'simSenhora',
     };
     soundEngine.playClip(id, clipMap[id], 300, true);
   };

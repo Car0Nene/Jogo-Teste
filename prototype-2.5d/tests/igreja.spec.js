@@ -12,8 +12,8 @@ test('igreja: falas gravadas com legenda (batizados, respostas e Dadá)', async 
       for (const k of Object.keys(lines)) out.push({ who, k, ok: a.hasClip(who, g.igKey(k)), text: a.clipText(who, g.igKey(k)) ?? '', path: g.igrejaPath(who, k) });
     return { out, bat: [...g.BATIZADOS] };
   });
-  expect(r.bat.sort()).toEqual(['carlos', 'franciely', 'juraci', 'paula']);
-  expect(r.out).toHaveLength(52);
+  expect(r.bat.sort()).toEqual(['carlos', 'dada', 'franciely', 'juraci', 'paula']);
+  expect(r.out).toHaveLength(62);
   for (const x of r.out) {
     expect(x.ok, `${x.who} ${x.k}`).toBe(true);
     expect(x.text.length, `${x.who} ${x.k} legenda`).toBeGreaterThan(5);

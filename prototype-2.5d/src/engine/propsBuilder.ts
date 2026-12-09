@@ -33,10 +33,11 @@ export type ProjectileKind =
   | 'tears'
   | 'cry'
   | 'diaper'
-  | 'pacifier';
+  | 'pacifier'
+  | 'water';
 
 /** Projéteis de golpes cômicos desenhados em código (canvas), sem atlas. */
-const CANVAS_KINDS = ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier'] as const;
+const CANVAS_KINDS = ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier', 'water'] as const;
 type CanvasKind = (typeof CANVAS_KINDS)[number];
 export function isCanvasProjectile(kind: ProjectileKind): kind is CanvasKind {
   return (CANVAS_KINDS as readonly string[]).includes(kind);
@@ -119,6 +120,7 @@ const PROJECTILE_VISUAL: Record<
   cry: { targetHeight: 1.4, emissive: 0, emissiveIntensity: 0, glowHex: 0x7dd3fc },
   diaper: { targetHeight: 1.3, emissive: 0, emissiveIntensity: 0, glowHex: 0xa3e635 },
   pacifier: { targetHeight: 0.45, emissive: 0, emissiveIntensity: 0, glowHex: 0x7dd3fc },
+  water: { targetHeight: 0.6, emissive: 0, emissiveIntensity: 0, glowHex: 0x60a5fa },
 };
 
 type Draw = (g: CanvasRenderingContext2D, W: number, H: number) => void;
@@ -412,6 +414,24 @@ const CANVAS_DRAW: Record<Exclude<CanvasKind, 'cigarette'>, [number, number, Dra
     roundRect(g, W * 0.45, H * 0.18, W * 0.14, H * 0.64, H * 0.06); g.fill();
     g.fillStyle = 'rgba(253,230,138,0.95)';
     g.beginPath(); g.ellipse(W * 0.76, H * 0.5, W * 0.18, H * 0.16, 0, 0, Math.PI * 2); g.fill();
+  }],
+  // onda de água do balde, rente ao chão, com espuma e gotas
+  water: [520, 240, (g, W, H) => {
+    const grad = g.createLinearGradient(0, H * 0.3, 0, H);
+    grad.addColorStop(0, 'rgba(147,197,253,0.95)');
+    grad.addColorStop(1, 'rgba(37,99,235,0.85)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(0, H);
+    g.quadraticCurveTo(W * 0.25, H * 0.55, W * 0.55, H * 0.5);
+    g.quadraticCurveTo(W * 0.85, H * 0.42, W, H * 0.2);
+    g.quadraticCurveTo(W * 0.9, H * 0.7, W, H);
+    g.closePath();
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    for (const [x, y, r] of [[0.95, 0.22, 0.07], [0.86, 0.34, 0.05], [0.7, 0.44, 0.04], [0.98, 0.08, 0.04], [0.8, 0.14, 0.03]]) {
+      g.beginPath(); g.arc(W * x, H * y, H * r, 0, Math.PI * 2); g.fill();
+    }
   }],
   count1: [300, 300, comicText('1', '#facc15')],
   count2: [300, 300, comicText('2', '#fb923c')],

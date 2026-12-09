@@ -106,6 +106,7 @@ const LOW_NAMES: Record<FighterId, [string, string]> = {
   vinicius: ['Tesourinha na Canela', 'Rasteira do Corredor 7'],
   alana: ['Cutucada de Dedinho', 'Pião de Fralda'],
   mateus: ['Chocalhada na Canela', 'Rodopio do Andador'],
+  dada: ['Rodo na Canela', 'Esfregão Rasteiro'],
 };
 
 export function lowMoves(id: FighterId): { light: MoveSpec; heavy: MoveSpec } {

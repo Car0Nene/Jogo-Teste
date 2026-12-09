@@ -1,7 +1,7 @@
 // Parentesco: todo par de adversários tem diálogo próprio, e cada um trata o outro do jeito certo.
 import { test, expect } from '@playwright/test';
 
-test('família: os 45 pares têm diálogo gravado e o tratamento bate com o parentesco', async ({ page, request }, testInfo) => {
+test('família: os 55 pares têm diálogo gravado e o tratamento bate com o parentesco', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
   test.setTimeout(120000);
   await page.goto('/');

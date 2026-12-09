@@ -43,6 +43,7 @@ export const TRIALS: Record<FighterId, Trial[]> = {
   paula: [SHORT, FULL, { name: 'Pressão baixa', seq: ['lowLight'], tip: 'Acerte o golpe baixo: só se defende agachado.' }],
   tainara: [SHORT, FULL, { name: 'Forte e sub-especial', seq: ['heavy', 'subSpecial'], tip: 'Forte e, no acerto, o sub-especial.' }],
   vinicius: [SHORT, FULL, INTO_SUB, { name: 'Tesourinha baixa', seq: ['lowLight'], tip: 'Acerte o golpe baixo: só se defende agachado.' }],
+  dada: [SHORT, FULL, INTO_SUB, { name: 'Rodo na canela', seq: ['lowLight'], tip: 'Acerte o golpe baixo: só se defende agachado.' }],
   mateus: [SHORT, FULL, INTO_SUB, { name: 'Chocalho baixo', seq: ['lowLight'], tip: 'Acerte o golpe baixo: só se defende agachado.' }],
   alana: [SHORT, FULL, INTO_SUB, { name: 'Cutucada baixa', seq: ['lowLight'], tip: 'Acerte o golpe baixo: só se defende agachado.' }],
   davi: [SHORT, FULL, { name: 'Pressão baixa', seq: ['lowLight'], tip: 'Acerte o golpe baixo: só se defende agachado.' }],

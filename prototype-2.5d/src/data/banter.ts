@@ -5,6 +5,17 @@ export interface BanterLine { who: FighterId; key: string; dur: number }
 export const BANTER: Array<{ a: FighterId; b: FighterId; weight?: number; lines: BanterLine[] }> = [
   // reações da família (vozes clonadas): entre as mulheres todo mundo é "fofa"
   // Vinicius provoca cada um da família (a resposta deles entra quando houver as vozes)
+  // Dadá (voz pronta de senhor, só ele fala)
+  { a: 'dada', b: 'juraci', weight: 2, lines: [{ who: 'dada', key: 'bt_juraci', dur: 4.23 }] },
+  { a: 'dada', b: 'carlos', weight: 2, lines: [{ who: 'dada', key: 'bt_carlos', dur: 4.7 }] },
+  { a: 'dada', b: 'pedro', weight: 2, lines: [{ who: 'dada', key: 'bt_pedro', dur: 3.21 }] },
+  { a: 'dada', b: 'daniel', weight: 2, lines: [{ who: 'dada', key: 'bt_daniel', dur: 3.6 }] },
+  { a: 'dada', b: 'franciely', weight: 2, lines: [{ who: 'dada', key: 'bt_franciely', dur: 4.39 }] },
+  { a: 'dada', b: 'gabi', weight: 2, lines: [{ who: 'dada', key: 'bt_gabi', dur: 3.68 }] },
+  { a: 'dada', b: 'paula', weight: 2, lines: [{ who: 'dada', key: 'bt_paula', dur: 4.13 }] },
+  { a: 'dada', b: 'tainara', weight: 2, lines: [{ who: 'dada', key: 'bt_tainara', dur: 4.05 }] },
+  { a: 'dada', b: 'davi', weight: 2, lines: [{ who: 'dada', key: 'bt_davi', dur: 3.76 }] },
+  { a: 'dada', b: 'vinicius', weight: 2, lines: [{ who: 'dada', key: 'bt_vinicius', dur: 3.94 }] },
   { a: 'vinicius', b: 'carlos', weight: 2, lines: [{ who: 'vinicius', key: 'bt_carlos', dur: 2.56 }] },
   { a: 'vinicius', b: 'daniel', weight: 2, lines: [{ who: 'vinicius', key: 'bt_daniel', dur: 4.02 }] },
   { a: 'vinicius', b: 'davi', weight: 2, lines: [{ who: 'vinicius', key: 'bt_davi', dur: 3.34 }] },

@@ -56,6 +56,7 @@ const VOICE_SELECT_CLIP: Record<FighterId, string> = {
   vinicius: 'corte',
   alana: 'risada',
   mateus: 'risada',
+  dada: 'simSenhora',
 };
 const selectClip = (id: FighterId) => (hasClip(id, VOICE_SELECT_CLIP[id]) ? VOICE_SELECT_CLIP[id] : castKey('select'));
 
@@ -373,15 +374,12 @@ export function CharacterSelectScreen({
                 );
               })}
               {/* moldura em cruz (estilo arcade): casas vazias decorativas em volta do elenco */}
-              {/* as casas de baixo (4 a 6) recebem os lutadores além dos 9 do centro */}
-              {Array.from({ length: 12 }, (_, i) => (
-                <span
-                  key={`e${i}`}
-                  className="ff-roster-empty"
-                  aria-hidden
-                  style={i >= 3 && i < 3 + FIGHTER_LIST.length + SECRET_FIGHTER_LIST.length - 9 ? { display: 'none' } : undefined}
-                />
-              ))}
+              {/* os lutadores além dos 9 do centro ocupam a linha de baixo (casas 4 a 6) e depois a de cima (2, 1, 3) */}
+              {Array.from({ length: 12 }, (_, i) => {
+                const extra = FIGHTER_LIST.length + SECRET_FIGHTER_LIST.length - 9;
+                const taken = [3, 4, 5, 1, 0, 2].slice(0, Math.max(0, extra));
+                return <span key={`e${i}`} className="ff-roster-empty" aria-hidden style={taken.includes(i) ? { display: 'none' } : undefined} />;
+              })}
             </div>
             <div className="ff-character-versus" aria-label={`${p1Spec.name} contra ${p2Spec.name}`}>
               <span>{p1Spec.name}</span>

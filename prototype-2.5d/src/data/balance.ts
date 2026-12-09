@@ -104,6 +104,13 @@ export const STYLE_TUNING: Record<FighterId, StyleTuning> = {
       heavy: { startup: -1 },
     },
   },
+  dada: {
+    summary: 'Alcance do rodo: cutuca de longe e o forte varre muito, mas é lento e pesado para pular.',
+    moves: {
+      light: { range: 0.1 },
+      heavy: { recovery: 1 },
+    },
+  },
   mateus: {
     summary: 'Tanque de fralda: o andador empurra mais e o forte bate bem, mas é o mais lento da família.',
     moves: {
