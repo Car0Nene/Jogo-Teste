@@ -327,15 +327,15 @@ for (const [id, byEvent] of Object.entries(CAST_VARIANTS)) {
 
 /** Provocações a dois (elenco clonado): bt_<adversário> = /assets/voice/elenco/<quem>/bt-<adversário>.mp3 */
 export const BANTER_FILES: Record<string, string[]> = {
-  pedro: ['daniel', 'juraci', 'paula', 'franciely', 'davi', 'gabi', 'tainara', 'carlos'],
-  daniel: ['pedro', 'tainara', 'juraci', 'carlos', 'paula', 'franciely', 'gabi', 'davi'],
-  juraci: ['pedro', 'paula', 'franciely', 'gabi', 'tainara', 'daniel', 'davi'],
-  paula: ['pedro', 'juraci', 'franciely', 'gabi', 'tainara', 'carlos', 'daniel', 'davi'],
-  carlos: ['franciely', 'paula', 'gabi', 'tainara', 'daniel', 'pedro'],
-  franciely: ['carlos', 'gabi', 'juraci', 'paula', 'tainara', 'pedro', 'daniel', 'davi'],
-  tainara: ['daniel', 'juraci', 'paula', 'franciely', 'gabi', 'carlos', 'davi', 'pedro'],
-  gabi: ['franciely', 'juraci', 'paula', 'tainara', 'carlos', 'daniel', 'davi', 'pedro'],
-  davi: ['juraci', 'pedro', 'paula', 'daniel', 'franciely', 'gabi', 'tainara', 'carlos'],
+  pedro: ['daniel', 'juraci', 'paula', 'franciely', 'davi', 'gabi', 'tainara', 'carlos', 'dada', 'vinicius'],
+  daniel: ['pedro', 'tainara', 'juraci', 'carlos', 'paula', 'franciely', 'gabi', 'davi', 'alana'],
+  juraci: ['pedro', 'paula', 'franciely', 'gabi', 'tainara', 'daniel', 'davi', 'mateus'],
+  paula: ['pedro', 'juraci', 'franciely', 'gabi', 'tainara', 'carlos', 'daniel', 'davi', 'dada', 'vinicius'],
+  carlos: ['franciely', 'paula', 'gabi', 'tainara', 'daniel', 'pedro', 'mateus'],
+  franciely: ['carlos', 'gabi', 'juraci', 'paula', 'tainara', 'pedro', 'daniel', 'davi', 'mateus'],
+  tainara: ['daniel', 'juraci', 'paula', 'franciely', 'gabi', 'carlos', 'davi', 'pedro', 'alana'],
+  gabi: ['franciely', 'juraci', 'paula', 'tainara', 'carlos', 'daniel', 'davi', 'pedro', 'vinicius'],
+  davi: ['juraci', 'pedro', 'paula', 'daniel', 'franciely', 'gabi', 'tainara', 'carlos', 'dada', 'vinicius'],
   vinicius: ['juraci', 'pedro', 'paula', 'franciely', 'davi', 'gabi', 'carlos', 'tainara', 'daniel'],
   dada: ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'],
 };

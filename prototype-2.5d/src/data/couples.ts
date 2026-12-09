@@ -2,7 +2,6 @@ import type { FighterId } from './fighters';
 
 /**
  * Casais do elenco jogável. As falas de casal só tocam quando o adversário é o cônjuge.
- * (Juraci e Dadá também são casal, mas o Dadá só aparece como participação no golpe dela.)
  */
 export const SPOUSE: Partial<Record<FighterId, FighterId>> = {
   carlos: 'franciely',
@@ -11,8 +10,12 @@ export const SPOUSE: Partial<Record<FighterId, FighterId>> = {
   paula: 'pedro',
   daniel: 'tainara',
   tainara: 'daniel',
-  // namorados: as falas fininhas do Vinicius tocam contra a Gabi (as dela entram quando a voz dela chegar)
+  // namorados: falas fininhas e melosas dos dois
   vinicius: 'gabi',
+  gabi: 'vinicius',
+  // os avós: a Juraci grita, o Dadá obedece
+  juraci: 'dada',
+  dada: 'juraci',
 };
 
 export const isSpouse = (a: FighterId | string, b: FighterId | string | undefined): boolean =>

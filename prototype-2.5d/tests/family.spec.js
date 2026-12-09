@@ -24,7 +24,7 @@ test('família: os 55 pares têm diálogo gravado e o tratamento bate com o pare
         lines.push({ who: l.who, target, key: l.key, ok: a.hasClip(l.who, l.key), text: a.clipText(l.who, l.key) ?? '' });
       }
     // tratamento curto ("Ô vó", "tia Paula", "Cunhado", "Davi, maninho"...) precisa combinar com o parentesco
-    const TERMS = { vó: ['vó', 'avó'], mãe: ['mãe'], pai: ['pai'], tio: ['tio'], tia: ['tia'], sogr: ['sogr'], genro: ['genro'], cunhad: ['cunhad'], prim: ['prim'], maninh: ['irm'], netinh: ['net'], filh: ['filh', 'enteada'], amor: ['esposa', 'marido'] };
+    const TERMS = { vó: ['vó', 'avó'], mãe: ['mãe'], pai: ['pai'], tio: ['tio'], tia: ['tia'], sogr: ['sogr'], genro: ['genro'], cunhad: ['cunhad'], prim: ['prim'], maninh: ['irm'], netinh: ['net'], filh: ['filh', 'enteada'], amor: ['esposa', 'marido', 'namorad'] };
     const wrong = [];
     for (const l of lines) {
       const rel = KIN[l.who]?.[l.target] ?? '';
@@ -96,7 +96,7 @@ test('casais: cada cônjuge tem as 5 falas de casal gravadas, com legenda, e di�
     const intros = Object.entries(SPOUSE).map(([a1, b1]) => ({ pair: `${a1}>${b1}`, ok: !!INTRO_MATCHUPS[`${a1}>${b1}`]?.length }));
     return { clips, intros, notSpouse: isSpouse('carlos', 'paula') || isSpouse('pedro', 'tainara') || isSpouse('davi', 'gabi') };
   });
-  expect(r.clips.length).toBe(35);
+  expect(r.clips.length).toBe(50);
   for (const c of r.clips) {
     expect(c.ok, `${c.who} ${c.t}`).toBe(true);
     expect(c.text.length, `${c.who} ${c.t} sem legenda`).toBeGreaterThan(5);
