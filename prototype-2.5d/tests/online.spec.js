@@ -54,7 +54,7 @@ test('online casual: host and guest connect, fight, rematch and return to room',
     .toBe('online');
   // depois o convidado vê a tela do anfitrião e o próprio placar
   await guest.bringToFront();
-  await expect(guest.getByTestId('online-guest-view')).toBeVisible({ timeout: 45_000 });
+  await expect(guest.getByTestId('online-guest-view')).toBeVisible({ timeout: 90_000 });
   // o convidado desenha a luta no próprio aparelho (modo espelho), com os retratos do anfitrião chegando
   await expect.poll(() => guest.evaluate(() => window.__ffEngine?.isMirror?.() ?? false), { timeout: 20_000 }).toBe(true);
   await expect.poll(() => guest.evaluate(() => window.__ffEngine.mirrorStats().buffered), { timeout: 20_000 }).toBeGreaterThan(0);

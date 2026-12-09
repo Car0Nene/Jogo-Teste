@@ -737,7 +737,6 @@ export class GameEngine {
   /** Começa uma luta online com rollback: os dois aparelhos chamam com a mesma semente. */
   public startRollbackMatch(p1: FighterId, p2: FighterId, stage: StageId, localIndex: 0 | 1, seed: number, send: (m: RollbackMsg, reliable?: boolean) => void) {
     void preloadModels(['bolo', 'pizza', 'panela', 'chinelo', 'arroz', 'controle', 'trofeu']);
-    preloadFamilModels();
     this.rb = null;
     this.rbInputs = null;
     this.rbPending = 0;
@@ -1136,7 +1135,6 @@ export class GameEngine {
   ) {
     // projéteis e troféu em 3D: baixam em segundo plano (até lá aparece o desenho antigo)
     void preloadModels(['bolo', 'pizza', 'panela', 'chinelo', 'arroz', 'controle', 'trofeu']);
-    preloadFamilModels();
     this.gameMode = mode;
     this.difficulty = difficulty;
     this.setMirror(false);
@@ -4297,6 +4295,8 @@ export class GameEngine {
   }
 
   private triggerKO(winner: FighterRuntime, loser: FighterRuntime) {
+    // objetos das FAMILIALITIES só baixam a partir do 1º nocaute (não pesam no começo da luta)
+    preloadFamilModels();
     // nocaute que decide a partida: TERMINA ELE! (o perdedor fica tonto e o vencedor pode humilhar)
     const perfect = winner.hp >= winner.maxHp - 0.5;
     if (perfect) this.perfectRounds += winner.index === 0 ? 1 : 0;

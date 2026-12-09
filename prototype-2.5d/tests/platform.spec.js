@@ -143,6 +143,8 @@ test('loads the game and accepts fight controls at this viewport', async ({ page
 
   const lightAttack = page.getByRole('button', { name: /Leve/ });
   await expect(lightAttack).toBeVisible();
+  // a fala de abertura (cinema) deixa os controles sem clique; no CI ela demora mais
+  await expect(page.locator('.ff-hud-controls.is-cine')).toHaveCount(0, { timeout: 60_000 });
   if (testInfo.project.name.startsWith('mobile')) {
     const joystick = page.getByRole('group', { name: /Analógico virtual/ });
     await expect(joystick).toBeVisible();
