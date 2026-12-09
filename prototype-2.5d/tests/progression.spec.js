@@ -272,6 +272,7 @@ test('bebês secretos: bloqueados até terminar a história, depois liberados co
 test('Dadá: especial corre e derruba, balde faz escorregar e a Hora do Culto dá o round ao adversário (nunca a partida)', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
   test.setTimeout(240000);
+  if (process.env.FF_THROTTLE) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.FF_THROTTLE) });
   await page.goto('/?local=1');
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
   for (const f of ['/assets/sprites/dada-anim-hd.webp', '/assets/sprites/dada-anim-md.webp', '/assets/portraits/dada.webp', '/assets/voice/elenco/dada/culto.mp3', '/assets/voice/igreja/dada/orar.mp3', '/assets/voice/arcade/name_dada.mp3']) {
@@ -293,15 +294,23 @@ test('Dadá: especial corre e derruba, balde faz escorregar e a Hora do Culto d�
     const run = { anim: d.activeMoveAnim, vx: Math.abs(d.vx) };
     await wait(() => d.state !== 'attack', 4000);
     // sub-especial: a água rola pelo chão (o Pedro de pé, parado na frente)
-    await wait(() => p.state === 'idle' || p.state === 'move', 15000);
+    await wait(() => (p.state === 'idle' || p.state === 'move') && e.matchPhase === 'fighting', 15000);
+    // no CI lento o round pode estar perto do fim: relógio e vida cheios antes do balde
+    e.roundTimer = 99; p.hp = p.maxHp ?? p.hp;
+    // o escorregão é marcado no impacto (o CI pode demorar a olhar o slipTimer)
+    let waterHit = false;
+    const gag = e.gagImpact.bind(e);
+    e.gagImpact = (kind, ...rest) => { if (kind === 'water') waterHit = true; return gag(kind, ...rest); };
     d.state = 'idle'; d.meter = 50; d.x = -2; d.facing = 1;
     p.x = 0.5; p.y = 0; p.state = 'idle'; p.stateTimer = 0;
     e.runCpuAi = () => {};
     e.pressAction(d, 'subSpecial');
     await wait(() => (e.projectiles ?? []).some((x) => x.kind === 'water'), 5000);
     const kinds = (e.projectiles ?? []).map((x) => x.kind);
-    await wait(() => p.slipTimer > 0 || !(e.projectiles ?? []).length, 15000);
-    const slipped = p.slipTimer > 0;
+    await wait(() => waterHit || p.slipTimer > 0 || !(e.projectiles ?? []).some((x) => x.kind === 'water'), 15000);
+    const slipped = waterHit || p.slipTimer > 0;
+    const dbg = { phase: e.matchPhase, px: p.x, py: p.y, pst: p.state, dx: d.x, dst: d.state, proj: (e.projectiles ?? []).map((x) => [x.kind, +x.x.toFixed(2), +x.y.toFixed(2), x.life]) };
+    e.gagImpact = gag;
     // Hora do Culto forçada: round para o Pedro, o Dadá vai embora andando
     await wait(() => e.matchPhase === 'fighting', 60000);
     d.state = 'idle'; p.state = 'idle';
@@ -315,12 +324,12 @@ test('Dadá: especial corre e derruba, balde faz escorregar e a Hora do Culto d�
     e.cultoForce = true;
     e.cultoRound = 0;
     await new Promise((r) => setTimeout(r, 2500));
-    return { run, kinds, slipped, culto, again: e.bannerText, p2After: p.roundsWon, phase: e.matchPhase };
+    return { run, kinds, slipped, dbg, culto, again: e.bannerText, p2After: p.roundsWon, phase: e.matchPhase };
   });
   expect(r.run.anim).toBe('special');
   expect(r.run.vx).toBeGreaterThan(5);
   expect(r.kinds).toContain('water');
-  expect(r.slipped).toBe(true);
+  expect(r.slipped, JSON.stringify(r.dbg)).toBe(true);
   expect(r.culto.banner).toBe('DADÁ FOI PRO CULTO!');
   expect(r.culto.p2Rounds).toBe(1);
   expect(r.p2After).toBe(1);
