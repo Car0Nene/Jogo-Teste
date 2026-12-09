@@ -292,11 +292,15 @@ test('Dadá: especial corre e derruba, balde faz escorregar e a Hora do Culto d�
     e.pressAction(d, 'special');
     const run = { anim: d.activeMoveAnim, vx: Math.abs(d.vx) };
     await wait(() => d.state !== 'attack', 4000);
-    // sub-especial: a água rola pelo chão
-    d.state = 'idle'; d.meter = 50;
+    // sub-especial: a água rola pelo chão (o Pedro de pé, parado na frente)
+    await wait(() => p.state === 'idle' || p.state === 'move', 15000);
+    d.state = 'idle'; d.meter = 50; d.x = -2; d.facing = 1;
+    p.x = 0.5; p.y = 0; p.state = 'idle'; p.stateTimer = 0;
+    e.runCpuAi = () => {};
     e.pressAction(d, 'subSpecial');
+    await wait(() => (e.projectiles ?? []).some((x) => x.kind === 'water'), 5000);
     const kinds = (e.projectiles ?? []).map((x) => x.kind);
-    await wait(() => p.slipTimer > 0 || !(e.projectiles ?? []).length, 4000);
+    await wait(() => p.slipTimer > 0 || !(e.projectiles ?? []).length, 15000);
     const slipped = p.slipTimer > 0;
     // Hora do Culto forçada: round para o Pedro, o Dadá vai embora andando
     await wait(() => e.matchPhase === 'fighting', 60000);
