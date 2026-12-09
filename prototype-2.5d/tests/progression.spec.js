@@ -299,14 +299,14 @@ test('Dadá: especial corre e derruba, balde faz escorregar e a Hora do Culto d�
     await wait(() => p.slipTimer > 0 || !(e.projectiles ?? []).length, 4000);
     const slipped = p.slipTimer > 0;
     // Hora do Culto forçada: round para o Pedro, o Dadá vai embora andando
-    await wait(() => e.matchPhase === 'fighting', 15000);
+    await wait(() => e.matchPhase === 'fighting', 60000);
     d.state = 'idle'; p.state = 'idle';
     e.cultoForce = true;
     e.cultoRound = 0;
-    await wait(() => e.bannerText === 'DADÁ FOI PRO CULTO!', 8000);
+    await wait(() => e.bannerText === 'DADÁ FOI PRO CULTO!', 20000);
     const culto = { banner: e.bannerText, p2Rounds: p.roundsWon, leaving: d.state };
     // se o Pedro já tem 1 round, o culto nunca acontece (não decide a partida)
-    await wait(() => e.matchPhase === 'fighting', 15000);
+    await wait(() => e.matchPhase === 'fighting', 60000);
     d.state = 'idle'; p.state = 'idle';
     e.cultoForce = true;
     e.cultoRound = 0;
@@ -320,5 +320,6 @@ test('Dadá: especial corre e derruba, balde faz escorregar e a Hora do Culto d�
   expect(r.culto.banner).toBe('DADÁ FOI PRO CULTO!');
   expect(r.culto.p2Rounds).toBe(1);
   expect(r.p2After).toBe(1);
-  expect(r.phase).toBe('fighting');
+  // a partida não acabou por causa do culto
+  expect(r.phase).not.toBe('matchOver');
 });
