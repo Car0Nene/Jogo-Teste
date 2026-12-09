@@ -1,6 +1,7 @@
 import React from 'react';
 import { Volume2, VolumeX, Pause } from 'lucide-react';
 import { FIGHTERS } from '../data/fighters';
+import { familVideoUrl } from '../data/familVideos';
 import { DEFAULT_KEY_BINDINGS, formatKeyCode, HudScale, Player1KeyBindings } from '../data/settings';
 import { buttonGlyph, detectPadFamily } from '../data/commands';
 import { GameMode, HudFighterSnapshot, HudSnapshot, TrainingOptions } from '../engine/GameEngine';
@@ -397,6 +398,11 @@ export function FightHud({
         <div key={hud.familiality.key} className="ff-famil-card" data-testid="familiality-card">
           <span className="ff-famil-card-tag">FAMILIALITY</span>
           <span className="ff-famil-card-name">{hud.familiality.name}</span>
+        </div>
+      )}
+      {hud.familiality?.cutin && (
+        <div key={`cut-${hud.familiality.key}`} className="ff-famil-video" data-testid="familiality-video" aria-hidden>
+          <video src={familVideoUrl(hud.familiality.who)} autoPlay muted playsInline preload="auto" />
         </div>
       )}
       {hud.familiality?.who === 'davi' && (

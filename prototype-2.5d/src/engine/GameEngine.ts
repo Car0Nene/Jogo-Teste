@@ -1,3 +1,4 @@
+import { familCutin } from '../data/familVideos';
 import { getModel, modelHeight, preloadModels } from './models3d';
 import * as THREE from 'three';
 import { DesktopProfile, FightFraming, platform } from '../platform/platform';
@@ -192,7 +193,7 @@ export interface HudSnapshot {
   /** TERMINA ELE!: quem pode aplicar a FAMILIALITY (botão no lugar dos comandos) */
   finish?: { slot: 'p1' | 'p2' } | null;
   /** FAMILIALITY em andamento: nome da cena e de quem é */
-  familiality?: { who: FighterId; name: string; key: number } | null;
+  familiality?: { who: FighterId; name: string; key: number; cutin?: boolean } | null;
   /** legenda do comentarista (some sozinha) */
   commentary?: { text: string; key: number } | null;
   /** muda a cada flash branco de tela (selfie) */
@@ -3430,7 +3431,8 @@ export class GameEngine {
   private startFamiliality(f: FighterRuntime) {
     if (this.familId || this.finishWinner !== f.index || !this.fighters) return;
     this.familId = f.id;
-    this.familT = 0;
+    // adultos: a cena em vídeo passa primeiro (tempo fixo); o roteiro começa em t = 0
+    this.familT = -familCutin(f.id);
     this.familWinner = f.index;
     this.familKey++;
     this.finishWinner = null;
@@ -3465,6 +3467,16 @@ export class GameEngine {
     const prev = this.familT;
     const t = prev + dt;
     this.familT = t;
+    if (t < 0) {
+      // durante o vídeo os dois ficam parados de frente
+      for (const x of [w, l]) {
+        x.vx = 0;
+        x.vy = 0;
+      }
+      if (prev < -0.05 && t >= -0.05) this.emitHud();
+      return;
+    }
+    if (prev < 0) this.emitHud();
     const ctx: FamilSimCtx = {
       t,
       dt,
@@ -3520,7 +3532,9 @@ export class GameEngine {
   private updateFamilVisual() {
     if (!this.fighters) return;
     const [f1, f2] = this.fighters;
-    if (this.familId && this.familWinner !== null) {
+    if (this.familId && this.familWinner !== null && this.familT < 0) {
+      // vídeo na frente: a cena 3D fica como estava
+    } else if (this.familId && this.familWinner !== null) {
       const script = FAMILIALITIES[this.familId];
       const w = this.familWinner === 0 ? f1 : f2;
       const l = this.familWinner === 0 ? f2 : f1;
@@ -4822,7 +4836,7 @@ export class GameEngine {
       cinematic: false,
       commentary: this.commentCaption,
       finish: this.finishWinner !== null && !this.familId ? { slot: this.finishWinner === 0 ? 'p1' : 'p2' } : null,
-      familiality: this.familId ? { who: this.familId, name: FAMILIALITIES[this.familId].name, key: this.familKey } : null,
+      familiality: this.familId ? { who: this.familId, name: FAMILIALITIES[this.familId].name, key: this.familKey, cutin: this.familT < 0 } : null,
       training:
         this.gameMode === 'training'
           ? {
