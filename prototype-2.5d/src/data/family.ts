@@ -5,6 +5,7 @@
  * Pedro e Paula: casados. Pedro é pai da Gabi e do Davi e padrasto da Franciely.
  * Paula é mãe da Franciely, da Gabi e do Davi, e tia da Tainara.
  * Carlos: marido da Franciely (genro do Pedro e da Paula, cunhado da Gabi e do Davi).
+ * Vinicius: namorado da Gabi (genro de Pedro e Paula, cunhado de Franciely e Davi).
  * Tainara: sobrinha da Paula (prima da Franciely, da Gabi e do Davi). Daniel é marido dela.
  */
 import type { FighterId } from './fighters';
@@ -14,15 +15,16 @@ export const isMale = (id: FighterId | string) => MALE.has(id);
 
 /** Como A se refere a B (o que B é de A). Ex.: KIN.carlos.paula = 'sogra'. */
 export const KIN: Record<FighterId, Record<FighterId, string>> = {
-  juraci: { juraci: 'eu', pedro: 'filho', paula: 'nora', gabi: 'neta', davi: 'neto', franciely: 'neta (de criação)', carlos: 'marido da neta', tainara: 'sobrinha da nora', daniel: 'marido da sobrinha da nora' },
-  pedro: { pedro: 'eu', juraci: 'mãe', paula: 'esposa', gabi: 'filha', davi: 'filho', franciely: 'enteada', carlos: 'genro', tainara: 'sobrinha', daniel: 'marido da sobrinha' },
-  paula: { paula: 'eu', juraci: 'sogra', pedro: 'marido', gabi: 'filha', davi: 'filho', franciely: 'filha', carlos: 'genro', tainara: 'sobrinha', daniel: 'marido da sobrinha' },
-  franciely: { franciely: 'eu', juraci: 'vó (avó do padrasto)', pedro: 'padrasto', paula: 'mãe', gabi: 'irmã', davi: 'irmão', carlos: 'marido', tainara: 'prima', daniel: 'marido da prima' },
-  gabi: { gabi: 'eu', juraci: 'avó', pedro: 'pai', paula: 'mãe', franciely: 'irmã', davi: 'irmão', carlos: 'cunhado', tainara: 'prima', daniel: 'marido da prima' },
-  davi: { davi: 'eu', juraci: 'avó', pedro: 'pai', paula: 'mãe', franciely: 'irmã', gabi: 'irmã', carlos: 'cunhado', tainara: 'prima', daniel: 'marido da prima' },
-  carlos: { carlos: 'eu', franciely: 'esposa', paula: 'sogra', pedro: 'sogro', juraci: 'vó da esposa', gabi: 'cunhada', davi: 'cunhado', tainara: 'prima da esposa', daniel: 'marido da prima da esposa' },
-  tainara: { tainara: 'eu', paula: 'tia', pedro: 'tio', franciely: 'prima', gabi: 'prima', davi: 'primo', daniel: 'marido', carlos: 'marido da prima', juraci: 'sogra da tia' },
-  daniel: { daniel: 'eu', tainara: 'esposa', paula: 'tia da esposa', pedro: 'tio da esposa', franciely: 'prima da esposa', gabi: 'prima da esposa', davi: 'primo da esposa', carlos: 'marido da prima', juraci: 'vó da família' },
+  juraci: { juraci: 'eu', pedro: 'filho', paula: 'nora', gabi: 'neta', davi: 'neto', franciely: 'neta (de criação)', carlos: 'marido da neta', tainara: 'sobrinha da nora', daniel: 'marido da sobrinha da nora', vinicius: 'namorado da neta' },
+  pedro: { pedro: 'eu', juraci: 'mãe', paula: 'esposa', gabi: 'filha', davi: 'filho', franciely: 'enteada', carlos: 'genro', tainara: 'sobrinha', daniel: 'marido da sobrinha', vinicius: 'genro (namorado da Gabi)' },
+  paula: { paula: 'eu', juraci: 'sogra', pedro: 'marido', gabi: 'filha', davi: 'filho', franciely: 'filha', carlos: 'genro', tainara: 'sobrinha', daniel: 'marido da sobrinha', vinicius: 'genro (namorado da Gabi)' },
+  franciely: { franciely: 'eu', juraci: 'vó (avó do padrasto)', pedro: 'padrasto', paula: 'mãe', gabi: 'irmã', davi: 'irmão', carlos: 'marido', tainara: 'prima', daniel: 'marido da prima', vinicius: 'cunhado' },
+  gabi: { gabi: 'eu', juraci: 'avó', pedro: 'pai', paula: 'mãe', franciely: 'irmã', davi: 'irmão', carlos: 'cunhado', tainara: 'prima', daniel: 'marido da prima', vinicius: 'namorado' },
+  davi: { davi: 'eu', juraci: 'avó', pedro: 'pai', paula: 'mãe', franciely: 'irmã', gabi: 'irmã', carlos: 'cunhado', tainara: 'prima', daniel: 'marido da prima', vinicius: 'cunhado' },
+  carlos: { carlos: 'eu', franciely: 'esposa', paula: 'sogra', pedro: 'sogro', juraci: 'vó da esposa', gabi: 'cunhada', davi: 'cunhado', tainara: 'prima da esposa', daniel: 'marido da prima da esposa', vinicius: 'concunhado' },
+  tainara: { tainara: 'eu', paula: 'tia', pedro: 'tio', franciely: 'prima', gabi: 'prima', davi: 'primo', daniel: 'marido', carlos: 'marido da prima', juraci: 'sogra da tia', vinicius: 'namorado da prima' },
+  vinicius: { vinicius: 'eu', gabi: 'namorada', pedro: 'sogro', paula: 'sogra', franciely: 'cunhada', davi: 'cunhado', juraci: 'vó da namorada', carlos: 'concunhado', tainara: 'prima da namorada', daniel: 'marido da prima da namorada' },
+  daniel: { daniel: 'eu', tainara: 'esposa', paula: 'tia da esposa', pedro: 'tio da esposa', franciely: 'prima da esposa', gabi: 'prima da esposa', davi: 'primo da esposa', carlos: 'marido da prima', juraci: 'vó da família', vinicius: 'namorado da prima da esposa' },
 };
 
 /**

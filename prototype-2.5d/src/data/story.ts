@@ -51,6 +51,7 @@ export const SPEAKER_NAME: Record<StorySpeaker, string> = {
   paula: 'Paula',
   tainara: 'Tainara',
   davi: 'Davi',
+  vinicius: 'Vinicius',
 };
 
 const L = (who: StorySpeaker, clip: string, text: string): StoryLine => ({ who, clip, text });

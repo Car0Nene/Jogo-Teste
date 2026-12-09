@@ -96,6 +96,14 @@ export const STYLE_TUNING: Record<FighterId, StyleTuning> = {
       medium: { blockstun: 1 },
     },
   },
+  vinicius: {
+    summary: 'Barbeiro de média distância: médio com mais alcance, forte rápido para punir; leve bate um pouco menos.',
+    moves: {
+      light: { damage: 0.95 },
+      medium: { range: 0.12 },
+      heavy: { startup: -1 },
+    },
+  },
   davi: {
     summary: 'Imprevisível: leve e médio rápidos, chute aéreo mais longo; o forte bate menos.',
     moves: {

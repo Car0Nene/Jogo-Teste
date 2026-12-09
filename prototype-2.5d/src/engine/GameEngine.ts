@@ -1149,7 +1149,7 @@ export class GameEngine {
     this.matchToken++;
     this.snd.preloadFighterVoices([p1, p2, 'narrator']);
     void this.snd.preloadSfx();
-    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3']);
+    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart']);
     this.warmupFighterTextures();
     this.snd.startMusic(STAGE_MUSIC[stageId] ?? 'theme', 0.58);
     this.screenMode = 'fight';
@@ -2161,6 +2161,9 @@ export class GameEngine {
       case 'controle':
         this.spawnProjectile('controller', f, 10, 3.4, 66, true, 0.38, 9, undefined, handY, t0);
         break;
+      case 'fininha':
+        // efeito no quadro ativo (ver stepAttack): coraçõezinhos e o adversário trava de vergonha
+        break;
     }
     this.emitHud();
   }
@@ -2172,6 +2175,8 @@ export class GameEngine {
       pizza: ['SPLAT!', '#fbbf24'],
       pan: ['BOING!', '#e5e7eb'],
       controller: ['LAG!', '#a78bfa'],
+      clipper: ['ZZZRRR!', '#e5e7eb'],
+      cart: ['OFERTA!', '#facc15'],
       count3: ['TRÊS!!', '#ef4444'],
     };
     const pop = pops[kind];
@@ -2508,6 +2513,19 @@ export class GameEngine {
         this.setBark(f, 'subSpecial');
         this.spawnCameo('kid', f);
       }
+    } else if (f.id === 'vinicius') {
+      this.setBark(f, actualSub ? 'subSpecial' : 'special');
+      this.castVoice(f, actualSub ? 'subSpecial' : 'special');
+      if (!actualSub) {
+        // Degradê na Navalha: a máquina sai da mão girando e derruba
+        moveAnim = 'special';
+        this.spawnProjectile('clipper', f, 11.2, 0, 128, true, 0.42, 0, undefined, f.y + 1.25);
+        this.spawnSparks(f.x + f.facing * 0.7, f.y + 1.3, 0x3f2a1e, 10);
+      } else {
+        // Promoção Relâmpago: carrinho de mercado rolando rente ao chão
+        moveAnim = 'medium';
+        this.spawnProjectile('cart', f, 8.6, 0, 84, false, 0.55, 0, undefined, f.y + 0.55);
+      }
     }
 
     if (f.state !== 'transform') {
@@ -2771,7 +2789,7 @@ export class GameEngine {
     this.spawnFighters(p1, p2);
     this.clearEntities();
     this.matchToken++;
-    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3']);
+    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart']);
     this.warmupFighterTextures();
     this.screenMode = 'fight';
     this.updateProjection();
@@ -3561,7 +3579,7 @@ export class GameEngine {
       moveElapsed: f.moveElapsed,
       moveHitConnected: f.moveHitConnected,
       noGuardTimer: f.noGuardTimer,
-      gag: gag?.finisher ? { melee: gag.finisher === 'bundada' || gag.finisher === 'selfie' } : null,
+      gag: gag?.finisher ? { melee: gag.finisher === 'bundada' || gag.finisher === 'selfie' || gag.finisher === 'fininha' } : null,
       canPray: isBatizado(f.id) && !f.prayUsed,
       blessed: (f.blessTimer ?? 0) > 0,
     };
@@ -3791,6 +3809,20 @@ export class GameEngine {
             opp.stateTimer = -1.0;
             this.spawnSparks(opp.x, opp.y + 2.0, 0xfde047, 14);
             this.spawnPop('TONTO!', opp.x, opp.y + 1.8, '#fde047');
+          }
+        }
+      }
+      if (m.finisher === 'fininha' && !f.bundadaFxDone && f.moveElapsed >= activeStart) {
+        // voz fininha de casal: quem está perto trava de vergonha (contra a Gabi, ela entra na brincadeira)
+        f.bundadaFxDone = true;
+        this.spawnSparks(f.x + f.facing * 0.5, f.y + 1.7, 0xf472b6, 12, true);
+        const d = (opp.x - f.x) * f.facing;
+        if (d > 0 && d < 4.5 && Math.abs(opp.y - f.y) < 1.6) {
+          this.applyHit(f, opp, 34, 1.0, 0.1, true, false);
+          if (opp.state === 'hitstun') {
+            opp.stateTimer = -0.9;
+            this.spawnSparks(opp.x, opp.y + 2.0, 0xf472b6, 14);
+            this.spawnPop(opp.id === 'gabi' ? 'OWNNN!' : 'QUE VERGONHA!', opp.x, opp.y + 1.8, '#f472b6');
           }
         }
       }
@@ -4208,7 +4240,7 @@ export class GameEngine {
       const hitDist = Math.hypot(p.x - target.x, p.y - (target.y + 1.0));
       // cigarros voam em alturas diferentes: acertam o corpo inteiro (canela até a cabeça)
       const bodyHit =
-        ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3'].includes(p.kind) &&
+        ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart'].includes(p.kind) &&
         Math.abs(p.x - target.x) <= p.radius + 0.42 &&
         p.y >= target.y + 0.25 &&
         p.y <= target.y + 2.1;

@@ -103,6 +103,7 @@ const LOW_NAMES: Record<FighterId, [string, string]> = {
   paula: ['Espátula no Tornozelo', 'Rasteira de Avental'],
   tainara: ['Cutucada na Canela', 'Rasteira do Arroz'],
   davi: ['Soco de Controle', 'Rasteira Gamer'],
+  vinicius: ['Tesourinha na Canela', 'Rasteira do Corredor 7'],
 };
 
 export function lowMoves(id: FighterId): { light: MoveSpec; heavy: MoveSpec } {

@@ -48,7 +48,7 @@ const TRACK_PATHS: Record<MusicTrackId, string> = {
 const ANNOUNCER_KEYS: AnnouncerKey[] = [
   'round_1', 'round_2', 'round_3', 'final_round', 'fight', 'combo', 'time', 'you_win', 'you_lose', 'tie',
   'ko', 'perfect', 'versus', 'couple_fight', 'familiality',
-  ...['juraci', 'carlos', 'pedro', 'paula', 'franciely', 'gabi', 'davi', 'tainara', 'daniel'].map((id) => `name_${id}` as AnnouncerKey),
+  ...['juraci', 'carlos', 'pedro', 'paula', 'franciely', 'gabi', 'davi', 'tainara', 'daniel', 'vinicius'].map((id) => `name_${id}` as AnnouncerKey),
 ];
 /** Narrador: inglês (padrão) ou português (Fish Audio, voz "Epic Game Announcer"), escolhido nos Ajustes. */
 export type NarratorLang = 'en' | 'pt';
@@ -144,7 +144,7 @@ function voiceEnvelope(buf: AudioBuffer): Float32Array {
 }
 
 /** Quem fala num arquivo de voz (pasta do lutador, ou prefixo "<id>-" nos gerados). */
-const SPEAKER_IDS = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi'];
+const SPEAKER_IDS = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'];
 function speakerOf(url: string): string | null {
   const parts = url.split('?')[0].split('/');
   for (let i = parts.length - 2; i >= 0; i--) if (SPEAKER_IDS.includes(parts[i])) return parts[i];
@@ -163,6 +163,11 @@ const SFX_SAMPLES = [
 type SfxSample = (typeof SFX_SAMPLES)[number];
 
 const CLIPS: Record<string, Record<string, string>> = {
+  vinicius: {
+    corte: assetUrl('/assets/voice/elenco/vinicius/corte.mp3'),
+    fininha: assetUrl('/assets/voice/elenco/vinicius/fininha.mp3'),
+    vsGabi: assetUrl('/assets/voice/elenco/vinicius/vsGabi.mp3'),
+  },
   davi: {
     vsCarlos: assetUrl('/assets/voice/elenco/davi/vsCarlos.mp3'),
     controle: assetUrl('/assets/voice/elenco/davi/controle.mp3'),
@@ -270,7 +275,7 @@ const CLIPS: Record<string, Record<string, string>> = {
 /** Falas do elenco por momento da luta (ElevenLabs, normalizadas em -16 LUFS). */
 export type CastVoiceEvent = 'select' | 'intro' | 'special' | 'subSpecial' | 'win' | 'ko' | 'taunt';
 
-const CAST_IDS = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi'];
+const CAST_IDS = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'];
 const CAST_FILES: Record<CastVoiceEvent, string> = {
   select: 'select',
   intro: 'intro',
@@ -297,6 +302,7 @@ export const CAST_VARIANTS: Record<string, Partial<Record<'win' | 'ko' | 'taunt'
   gabi: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
   tainara: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
   davi: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
+  vinicius: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
   pedro: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
   daniel: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
 };
@@ -318,6 +324,7 @@ export const BANTER_FILES: Record<string, string[]> = {
   tainara: ['daniel', 'juraci', 'paula', 'franciely', 'gabi', 'carlos', 'davi', 'pedro'],
   gabi: ['franciely', 'juraci', 'paula', 'tainara', 'carlos', 'daniel', 'davi', 'pedro'],
   davi: ['juraci', 'pedro', 'paula', 'daniel', 'franciely', 'gabi', 'tainara', 'carlos'],
+  vinicius: ['juraci', 'pedro', 'paula', 'franciely', 'davi', 'gabi', 'carlos', 'tainara', 'daniel'],
 };
 for (const [id, foes] of Object.entries(BANTER_FILES)) {
   const clips = (CLIPS[id] ??= {});
@@ -341,7 +348,7 @@ for (const [who, lines] of Object.entries(IGREJA_LINES)) {
  * Sons de esforço (ao golpear) e de dor (ao apanhar), gravados com a voz de cada personagem.
  * Ficam em /assets/voice/esforco/<quem>/<atk1..3|hurt1..3>.mp3.
  */
-export const EFFORT_CAST = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi'];
+export const EFFORT_CAST = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'];
 const EFFORT_CLIPS: Record<'atk' | 'hurt' | 'ko', string[]> = {
   atk: ['atk1', 'atk2', 'atk3'],
   hurt: ['hurt1', 'hurt2'],

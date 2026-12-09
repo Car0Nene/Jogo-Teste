@@ -57,6 +57,9 @@ EXTRA = {
     # Pedro: bebendo, virando Monstrão (cresce de propósito: régua só nos quadros normais) e soltando a fumaça
     'pedro': {'especiais': {'rows': [[('drink', 4)], [('hulkPower', 4)], [('smoke', 4)]],
                             'ref': 'drink', 'ref_n': 4, 'anchor_low': 0.85}},
+    # Vinicius: soco baixo, rasteira e o especial da máquina de cortar cabelo (régua = 1º quadro do especial, de pé)
+    'vinicius': {'especiais': {'rows': [[('lowLight', 4)], [('lowHeavy', 4)], [('special', 4)]],
+                               'ref': 'special', 'ref_n': 1, 'anchor_low': 0.85}},
 }
 # Animações com quadros já recortados (PNG com transparência), ex.: tirados de vídeo do Kling.
 # art-source/<id>-hd/<pasta>/<animação>/NN.png; substituem a animação de mesmo nome das folhas.
@@ -77,7 +80,7 @@ FRAME_DIRS = {
 }
 
 # quadros usados de cada animação (índices dentro da linha) — permite descartar um quadro ruim
-PICK = {('pedro', 'drink'): (1,), ('pedro', 'smoke'): (1, 2), ('pedro', 'hulk:run'): (0, 1, 3)}  # o jogo usa 1 quadro bebendo e 2 da fumaça
+PICK = {('vinicius', 'lowLight'): (0, 1, 3), ('vinicius', 'lowHeavy'): (0, 1, 3), ('pedro', 'drink'): (1,), ('pedro', 'smoke'): (1, 2), ('pedro', 'hulk:run'): (0, 1, 3)}  # o jogo usa 1 quadro bebendo e 2 da fumaça
 # quadros que o gerador desenhou virados para a esquerda: (lutador, animação) -> índices a espelhar
 FLIP = {('daniel', 'bundada'): (9, 10)}  # bundada saiu com o bumbum para a esquerda
 

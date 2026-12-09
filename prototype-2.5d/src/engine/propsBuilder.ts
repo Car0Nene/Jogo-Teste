@@ -26,10 +26,12 @@ export type ProjectileKind =
   | 'controller'
   | 'count1'
   | 'count2'
-  | 'count3';
+  | 'count3'
+  | 'clipper'
+  | 'cart';
 
 /** Projéteis de golpes cômicos desenhados em código (canvas), sem atlas. */
-const CANVAS_KINDS = ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3'] as const;
+const CANVAS_KINDS = ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart'] as const;
 type CanvasKind = (typeof CANVAS_KINDS)[number];
 export function isCanvasProjectile(kind: ProjectileKind): kind is CanvasKind {
   return (CANVAS_KINDS as readonly string[]).includes(kind);
@@ -105,6 +107,8 @@ const PROJECTILE_VISUAL: Record<
   count1: { targetHeight: 0.9, emissive: 0, emissiveIntensity: 0, glowHex: 0xfacc15 },
   count2: { targetHeight: 1.0, emissive: 0, emissiveIntensity: 0, glowHex: 0xfb923c },
   count3: { targetHeight: 1.25, emissive: 0, emissiveIntensity: 0, glowHex: 0xef4444 },
+  clipper: { targetHeight: 0.55, emissive: 0, emissiveIntensity: 0, glowHex: 0x93c5fd },
+  cart: { targetHeight: 1.0, emissive: 0, emissiveIntensity: 0, glowHex: 0xfacc15 },
 };
 
 type Draw = (g: CanvasRenderingContext2D, W: number, H: number) => void;
@@ -254,6 +258,50 @@ const CANVAS_DRAW: Record<Exclude<CanvasKind, 'cigarette'>, [number, number, Dra
     g.fillStyle = '#4b5563';
     g.beginPath(); g.arc(W * 0.4, H * 0.6, H * 0.08, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.arc(W * 0.6, H * 0.6, H * 0.08, 0, Math.PI * 2); g.fill();
+  }],
+  // máquina de cortar cabelo genérica (sem marca), com fiapos de cabelo voando
+  clipper: [420, 260, (g, W, H) => {
+    g.fillStyle = 'rgba(42,29,23,0.85)';
+    for (let i = 0; i < 16; i++) {
+      const x = W * (0.02 + (i * 0.037) % 0.3), y = H * (0.2 + ((i * 0.13) % 0.6));
+      g.fillRect(x, y, W * 0.05, H * 0.015);
+    }
+    g.fillStyle = '#111827';
+    roundRect(g, W * 0.3, H * 0.28, W * 0.52, H * 0.44, H * 0.2);
+    g.fill();
+    g.fillStyle = '#374151';
+    roundRect(g, W * 0.36, H * 0.36, W * 0.3, H * 0.1, H * 0.05);
+    g.fill();
+    g.fillStyle = '#d1d5db';
+    g.fillRect(W * 0.8, H * 0.24, W * 0.1, H * 0.52);
+    g.fillStyle = '#9ca3af';
+    for (let i = 0; i < 7; i++) g.fillRect(W * 0.9, H * (0.26 + i * 0.07), W * 0.05, H * 0.03);
+    g.strokeStyle = '#111827';
+    g.lineWidth = H * 0.04;
+    g.beginPath(); g.moveTo(W * 0.3, H * 0.5); g.quadraticCurveTo(W * 0.15, H * 0.9, W * 0.02, H * 0.8); g.stroke();
+  }],
+  // carrinho de mercado com placa de OFERTA
+  cart: [520, 420, (g, W, H) => {
+    g.strokeStyle = '#9ca3af';
+    g.lineWidth = W * 0.018;
+    g.beginPath();
+    g.moveTo(W * 0.08, H * 0.12); g.lineTo(W * 0.2, H * 0.14); g.lineTo(W * 0.3, H * 0.66); g.lineTo(W * 0.86, H * 0.66); g.lineTo(W * 0.94, H * 0.26); g.lineTo(W * 0.24, H * 0.26);
+    g.stroke();
+    g.lineWidth = W * 0.008;
+    for (let i = 1; i < 7; i++) { const x = W * (0.28 + i * 0.09); g.beginPath(); g.moveTo(x, H * 0.27); g.lineTo(x - W * 0.01, H * 0.65); g.stroke(); }
+    for (let j = 1; j < 4; j++) { const y = H * (0.26 + j * 0.1); g.beginPath(); g.moveTo(W * (0.25 + j * 0.012), y); g.lineTo(W * (0.93 - j * 0.02), y); g.stroke(); }
+    g.lineWidth = W * 0.014;
+    g.beginPath(); g.moveTo(W * 0.32, H * 0.66); g.lineTo(W * 0.36, H * 0.82); g.lineTo(W * 0.84, H * 0.82); g.stroke();
+    g.fillStyle = '#1f2937';
+    for (const x of [0.38, 0.8]) { g.beginPath(); g.arc(W * x, H * 0.88, H * 0.055, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#facc15';
+    roundRect(g, W * 0.4, H * 0.02, W * 0.46, H * 0.2, H * 0.04);
+    g.fill();
+    g.fillStyle = '#dc2626';
+    g.font = `900 ${Math.round(H * 0.13)}px sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('OFERTA!', W * 0.63, H * 0.125);
   }],
   count1: [300, 300, comicText('1', '#facc15')],
   count2: [300, 300, comicText('2', '#fb923c')],

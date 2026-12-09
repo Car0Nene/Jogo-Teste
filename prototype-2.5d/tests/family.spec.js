@@ -1,7 +1,7 @@
 // Parentesco: todo par de adversários tem diálogo próprio, e cada um trata o outro do jeito certo.
 import { test, expect } from '@playwright/test';
 
-test('família: os 36 pares têm diálogo gravado e o tratamento bate com o parentesco', async ({ page, request }, testInfo) => {
+test('família: os 45 pares têm diálogo gravado e o tratamento bate com o parentesco', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
   test.setTimeout(120000);
   await page.goto('/');
@@ -96,7 +96,7 @@ test('casais: cada cônjuge tem as 5 falas de casal gravadas, com legenda, e di�
     const intros = Object.entries(SPOUSE).map(([a1, b1]) => ({ pair: `${a1}>${b1}`, ok: !!INTRO_MATCHUPS[`${a1}>${b1}`]?.length }));
     return { clips, intros, notSpouse: isSpouse('carlos', 'paula') || isSpouse('pedro', 'tainara') || isSpouse('davi', 'gabi') };
   });
-  expect(r.clips.length).toBe(30);
+  expect(r.clips.length).toBe(35);
   for (const c of r.clips) {
     expect(c.ok, `${c.who} ${c.t}`).toBe(true);
     expect(c.text.length, `${c.who} ${c.t} sem legenda`).toBeGreaterThan(5);

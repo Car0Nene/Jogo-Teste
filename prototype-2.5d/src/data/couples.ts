@@ -11,6 +11,8 @@ export const SPOUSE: Partial<Record<FighterId, FighterId>> = {
   paula: 'pedro',
   daniel: 'tainara',
   tainara: 'daniel',
+  // namorados: as falas fininhas do Vinicius tocam contra a Gabi (as dela entram quando a voz dela chegar)
+  vinicius: 'gabi',
 };
 
 export const isSpouse = (a: FighterId | string, b: FighterId | string | undefined): boolean =>

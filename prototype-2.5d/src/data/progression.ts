@@ -58,6 +58,7 @@ export const HOME_STAGE: Record<FighterId, StageId> = {
   paula: 'padaria',
   tainara: 'festa',
   davi: 'quintal',
+  vinicius: 'festa',
 };
 
 /** A chefe da família é a Vó Juraci; jogando com ela, quem fecha a escada é o Pedro. */
@@ -145,6 +146,14 @@ export const ENDINGS: Record<FighterId, Ending> = {
       'A Tainara ganhou de todo mundo e fez arroz para a família inteira.',
       'Ninguém reclamou: com a campeã não se discute.',
       'O Daniel repetiu duas vezes e disse que foi por educação.',
+    ],
+  },
+  vinicius: {
+    title: 'Próximo da fila',
+    lines: [
+      'O Vinicius venceu a família inteira e abriu uma barbearia no quintal.',
+      'O Pedro ganhou um degradê, o Davi ganhou um moicano e o Carlos pediu "só aparar".',
+      'A Gabi fez questão de ser a primeira cliente... de graça, claro.',
     ],
   },
   davi: {

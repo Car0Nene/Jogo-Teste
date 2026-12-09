@@ -88,8 +88,8 @@ test('sons de esforço e dor: 6 por personagem, existem e respeitam as falas', a
     const { EFFORT_CAST, effortUrls, soundEngine } = await import('/src/engine/audio.ts');
     return { cast: EFFORT_CAST, urls: EFFORT_CAST.flatMap((w) => effortUrls(w)), hasApi: typeof soundEngine.playEffort === 'function' };
   });
-  expect(r.cast).toHaveLength(9);
-  expect(r.urls).toHaveLength(54);
+  expect(r.cast).toHaveLength(10);
+  expect(r.urls).toHaveLength(60);
   expect(r.hasApi).toBe(true);
   for (const u of r.urls) expect((await request.get(u)).status(), u).toBe(200);
 });
@@ -100,12 +100,12 @@ test('provocação: os 9 têm 3 falas gravadas, com legenda, e o botão fala com
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
   const r = await page.evaluate(async () => {
     const a = await import('/src/engine/audio.ts');
-    const ids = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi'];
+    const ids = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'];
     const out = [];
     for (const id of ids) for (const k of ['cast_taunt', 'cast_taunt2', 'cast_taunt3']) out.push({ id, k, ok: a.hasClip(id, k), text: a.clipText(id, k) ?? '' });
     return out;
   });
-  expect(r).toHaveLength(27);
+  expect(r).toHaveLength(30);
   for (const x of r) {
     expect(x.ok, `${x.id} ${x.k}`).toBe(true);
     expect(x.text.length, `${x.id} ${x.k} legenda`).toBeGreaterThan(5);

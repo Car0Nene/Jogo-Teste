@@ -198,6 +198,7 @@ export function MainMenu({
       paula: 'lunch',
       tainara: 'trabalho',
       davi: 'videogame',
+      vinicius: 'corte',
     };
     soundEngine.playClip(id, clipMap[id], 300, true);
   };

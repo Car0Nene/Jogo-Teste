@@ -52,6 +52,7 @@ const VOICE_SELECT_CLIP: Record<FighterId, string> = {
   paula: 'lunch',
   tainara: 'arroz',
   davi: 'videogame',
+  vinicius: 'corte',
 };
 const selectClip = (id: FighterId) => (hasClip(id, VOICE_SELECT_CLIP[id]) ? VOICE_SELECT_CLIP[id] : castKey('select'));
 

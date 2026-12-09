@@ -10,7 +10,8 @@ export type FighterId =
   | 'gabi'
   | 'paula'
   | 'tainara'
-  | 'davi';
+  | 'davi'
+  | 'vinicius';
 
 export type FormId =
   | 'normal'
@@ -24,7 +25,7 @@ export type FormId =
   | 'daviPurple';
 
 /** Golpes cômicos (Trás + Leve, fora de combo), cada um com câmera de cinema, fala e efeito próprios. */
-export type GagId = 'bundada' | 'cigarro' | 'chinelo' | 'pizza' | 'conta3' | 'selfie' | 'panela' | 'arroz' | 'controle';
+export type GagId = 'bundada' | 'cigarro' | 'chinelo' | 'pizza' | 'conta3' | 'selfie' | 'panela' | 'arroz' | 'controle' | 'fininha';
 
 export interface MoveSpec {
   id: 'light' | 'medium' | 'heavy' | 'air' | 'combo' | 'special' | 'subSpecial';
@@ -259,6 +260,35 @@ export const FORMS: Record<FormId, FormSpec> = {
 };
 
 export const FIGHTERS: Record<FighterId, FighterSpec> = {
+  vinicius: {
+    id: 'vinicius',
+    name: 'VINICIUS',
+    roleTitle: 'Barbeiro do Mercado',
+    quote: '"Senta aí que o corte é por minha conta!"',
+    desc: 'Namorado da Gabi, genro de Pedro e Paula e cunhado de Franciely e Davi. Corta cabelo, trabalha no mercado e solta a máquina de cortar cabelo ou o carrinho da promoção.',
+    portraitUrl: assetUrl('/assets/portraits/vinicius.webp'),
+    powerLevel: 845,
+    accentHex: '#e5e7eb',
+    auraColor: 0x93c5fd,
+    walkSpeed: 4.8,
+    backSpeed: 3.8,
+    jumpVel: 12.6,
+    gravity: 32,
+    specialName: 'Degradê na Navalha',
+    subSpecialName: 'Promoção Relâmpago',
+    specialSummary: 'A máquina de cortar cabelo voa girando e deixa uma chuva de cabelo cortado.',
+    subSpecialSummary: 'Carrinho de mercado desgovernado com placa de OFERTA atravessa a arena.',
+    appearance: {
+      skin: 0xc58c64, shirt: 0xf5f5f4, pants: 0xe7e5e4, shoes: 0xf5f5f5, hair: 0x2a1d17,
+      hairStyle: 'fade', shoeStyle: 'sneakers', earrings: 'stud', build: 'lean', heightScale: 0.98,
+    },
+    moves: {
+      light: { id: 'light', label: 'Tesourada', startup: 0.06, active: 0.09, recovery: 0.12, damage: 41, minRange: 0.2, range: 1.55, hitstun: 0.26, blockstun: 0.15, push: 2.2, hitstop: 0.045, chainTo: 'medium' },
+      medium: { id: 'medium', label: 'Chute do Repositor', startup: 0.09, active: 0.1, recovery: 0.17, damage: 62, minRange: 0.2, range: 1.85, hitstun: 0.32, blockstun: 0.18, push: 2.8, hitstop: 0.06, chainTo: 'heavy' },
+      heavy: { id: 'heavy', label: 'Pente-Garfo Subindo', startup: 0.14, active: 0.11, recovery: 0.25, damage: 90, minRange: 0.2, range: 2.05, hitstun: 0.42, blockstun: 0.22, push: 4.2, hitstop: 0.08, lunge: 1.4, heavy: true },
+      air: { id: 'air', label: 'Voadora do Caixa', startup: 0.07, active: 0.22, recovery: 0.1, damage: 57, minRange: 0.1, range: 1.75, hitstun: 0.32, blockstun: 0.18, push: 2.3, hitstop: 0.055 },
+    },
+  },
   davi: {
     id: 'davi',
     name: 'DAVI',
@@ -642,6 +672,7 @@ export const FIGHTER_LIST: FighterSpec[] = [
   FIGHTERS.paula,
   FIGHTERS.tainara,
   FIGHTERS.davi,
+  FIGHTERS.vinicius,
 ];
 
 export interface DialogueExchange {
@@ -650,6 +681,30 @@ export interface DialogueExchange {
 }
 
 export const INTRO_MATCHUPS: Record<string, DialogueExchange[][]> = {
+  'vinicius>gabi': [[
+    { speaker: 'p1', text: 'Amorziiinho, vou pegar leve, tá?' },
+    { speaker: 'p2', text: 'Ownnn, mozão... pega não!' },
+  ]],
+  'gabi>vinicius': [[
+    { speaker: 'p1', text: 'Mozinhooo, não chora depois, tá bom?' },
+    { speaker: 'p2', text: 'Nunca, princesa... eu acho.' },
+  ]],
+  'vinicius>pedro': [[
+    { speaker: 'p1', text: 'Sogrão, depois da luta faço um corte de graça.' },
+    { speaker: 'p2', text: 'Primeiro me vence, genro!' },
+  ]],
+  'vinicius>paula': [[
+    { speaker: 'p1', text: 'Sogrinha, com todo respeito...' },
+    { speaker: 'p2', text: 'Respeito é me deixar ganhar, Vinicius!' },
+  ]],
+  'vinicius>davi': [[
+    { speaker: 'p1', text: 'Cunhadinho, quer um degradê?' },
+    { speaker: 'p2', text: 'Só se for no videogame.' },
+  ]],
+  'vinicius>franciely': [[
+    { speaker: 'p1', text: 'Cunhada, prometo não bagunçar seu cabelo.' },
+    { speaker: 'p2', text: 'Encosta no meu cabelo pra você ver!' },
+  ]],
   'davi>pedro': [[
     { speaker: 'p1', text: 'Vamos jogar videogame.' },
     { speaker: 'p2', text: 'Primeiro mostra pro pai o que você aprendeu!' },
@@ -827,6 +882,7 @@ export const GAG_MOVES: Record<FighterId, MoveSpec> = {
   paula: gagMove('Panelada do Céu', 'panela', 'win', 0.35, 0.45, 0.35),
   tainara: gagMove('Arroz Queimado', 'arroz', 'light', 0.26, 0.3, 0.4),
   davi: gagMove('Deu Lag!', 'controle', 'light', 0.26, 0.3, 0.42),
+  vinicius: gagMove('Voz Fininha', 'fininha', 'talk', 0.45, 0.15, 0.45),
 };
 for (const id of Object.keys(GAG_MOVES) as FighterId[]) FIGHTERS[id].moves.gag = GAG_MOVES[id];
 
@@ -834,6 +890,11 @@ export const FIGHTER_BARKS: Record<
   FighterId,
   { special: string[]; subSpecial: string[]; win: string[]; hit?: string[] }
 > = {
+  vinicius: {
+    special: ['Degradê na régua!', 'Senta que o corte é por minha conta!'],
+    subSpecial: ['Promoção relâmpago!', 'Olha o carrinho, sai da frente!'],
+    win: ['Próximo!', 'Corte feito, pode pagar no caixa!'],
+  },
   davi: {
     special: ['Já tô com outra.'],
     subSpecial: ['Agora tô c preguiça.'],

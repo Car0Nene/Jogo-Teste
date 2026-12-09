@@ -624,6 +624,107 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
     },
   },
 
+  // Vinicius: corte na régua — capa de barbeiro, máquina zumbindo e o perdedor sai careca, brilhando
+  vinicius: {
+    name: 'Corte na Régua',
+    dur: 5.4,
+    sim(c) {
+      c.w.state = 'victory';
+      // de pé, paradinho na cadeira imaginária (sem a pose de tontura)
+      c.l.state = 'idle';
+      c.l.stateTimer = c.t;
+      c.once(0.3, () => c.sfx('crowd_ooh', 0.5));
+      for (let i = 0; i < 10; i++) c.once(1.3 + i * 0.22, () => c.sfx('hit', 0.18));
+      c.once(3.7, () => {
+        c.sfx('boing', 0.8);
+        c.sfx('crowd_laugh', 0.7);
+      });
+    },
+    view(v, t, w, l) {
+      // topo da cabeça do perdedor, medido uma vez no próprio desenho
+      const head = v.mesh('cabecaRef', () => {
+        const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: false }));
+        const box = new THREE.Box3().setFromObject(l.rig.billboardGroup);
+        m.userData.top = Number.isFinite(box.max.y) ? box.max.y - l.rig.root.position.y : 1.8;
+        return m;
+      });
+      const top = (head.userData.top as number) || 1.8;
+      // cadeira de barbeiro atrás
+      const chair = v.mesh('cadeira', () => {
+        const g = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.8), std(0xb91c1c, 0.5));
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.0, 0.16), std(0xb91c1c, 0.5));
+        back.position.set(0, 0.55, -0.35);
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.35, 0.55, 20), new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.8, roughness: 0.25 }));
+        foot.position.y = -0.36;
+        g.add(back, foot);
+        return g;
+      });
+      chair.visible = t > 0.3;
+      chair.position.set(l.x, 0.5 + (1 - easeOut((t - 0.3) / 0.4)) * 3, -0.5);
+      // capa listrada
+      const cape = v.mesh('capa', () => {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const g = c.getContext('2d')!;
+        for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#ef4444'; g.fillRect(i * 16, 0, 16, 128); }
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.42, 0.75, 24, 1, true), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, side: THREE.DoubleSide }));
+      });
+      const capeK = easeOut((t - 0.8) / 0.35);
+      cape.visible = t > 0.8 && t < 4.9;
+      cape.position.set(l.x, top - 0.98, 0.15);
+      cape.scale.setScalar(Math.max(0.01, capeK));
+      // máquina girando em volta da cabeça
+      const clip = v.mesh('maquina', () => {
+        const g = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.26, 0.08), std(0x111827, 0.35));
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 0.085), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.9, roughness: 0.2 }));
+        blade.position.y = 0.15;
+        g.add(blade);
+        return g;
+      });
+      const cutting = t > 1.2 && t < 3.6;
+      clip.visible = cutting;
+      const a = t * 9;
+      clip.position.set(l.x + Math.cos(a) * 0.24, top - 0.08 + Math.sin(t * 23) * 0.02, 0.25 + Math.sin(a) * 0.18);
+      clip.rotation.set(0.3, a, Math.PI * 0.6);
+      // cabelo voando
+      v.particles('cabelo', 140, 0x2a1d17, 'streak', (i) => {
+        const t0 = 1.2 + (i / 140) * 2.4;
+        const u = t - t0;
+        if (u < 0 || u > 1.1) return null;
+        const dir = hash(i) * Math.PI * 2;
+        return [l.x + Math.cos(dir) * (0.15 + u * 1.2), top - 0.05 + u * 1.2 - 3.5 * u * u, 0.25 + Math.sin(dir) * 0.4, 0.3, dir];
+      });
+      // careca reluzente
+      const bald = v.mesh('careca', () => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.23, 28, 16, 0, Math.PI * 2, 0, Math.PI / 1.8), new THREE.MeshStandardMaterial({ color: 0xd6a07a, roughness: 0.15, metalness: 0.1 }));
+        const shine = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
+        shine.position.set(-0.05, 0.13, 0.11);
+        m.add(shine);
+        return m;
+      });
+      const bk = easeOut((t - 3.6) / 0.25);
+      bald.visible = t > 3.6;
+      bald.position.set(l.x, top - 0.2, 0.06);
+      bald.scale.set(bk, bk * 0.9, bk);
+      // espelhinho na mão do vencedor
+      const mirror = v.mesh('espelho', () => {
+        const g = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), new THREE.MeshStandardMaterial({ color: 0xbfdbfe, metalness: 0.9, roughness: 0.05 }));
+        const rim = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.24, 24), std(0x92400e, 0.6));
+        rim.position.z = 0.001;
+        g.add(rim);
+        return g;
+      });
+      mirror.visible = t > 3.9;
+      mirror.position.set(w.x + w.facing * 0.5, 1.35 + Math.sin(t * 4) * 0.03, 0.3);
+      mirror.rotation.y = -w.facing * 0.6;
+    },
+    cam(t, w, l) {
+      return shot(two(w, l, 7.4, 1.8), close(l, 0, 5.2, 1.65), (t - 1.0) / 0.9);
+    },
+  },
+
   // Gabi: show do Super L — o perdedor dança sem parar até cair cansado
   gabi: {
     name: 'Show do Super L',

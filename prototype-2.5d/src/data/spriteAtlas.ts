@@ -26,6 +26,7 @@ export const CHAR_SPRITE_SCALE: Record<FighterId, number> = {
   paula: 1.20,
   tainara: 1.23,
   davi: 0.96,
+  vinicius: 1.3,
 };
 
 export const SELECT_POSES: Record<FighterId, { anim: string; frame: number }> = {
@@ -38,6 +39,7 @@ export const SELECT_POSES: Record<FighterId, { anim: string; frame: number }> = 
   paula: { anim: 'heavy', frame: 1 },
   tainara: { anim: 'win', frame: 0 },
   davi: { anim: 'win', frame: 0 },
+  vinicius: { anim: 'win', frame: 0 },
 };
 
 // Base 8 HD poses extracted per character [idle, walk, guard, light, heavy, jump, crouch, win]
@@ -255,6 +257,8 @@ const DAVI_ATLAS: SpriteAnimMap = {
 };
 
 export const SPRITE_ATLAS: Record<FighterId | 'cao', SpriteAnimMap> = {
+  // Vinicius: só o atlas HD (as animações entram pelo laço abaixo)
+  vinicius: {},
   juraci: buildHdFighterAnims(JURACI_HD, {
     special: [JURACI_SP.cake_up, JURACI_SP.cake_throw],
     subSpecial: [JURACI_SP.call_dada, JURACI_SP.spoon_ready],
@@ -391,10 +395,11 @@ export const ANIM_PEAK: Record<string, number> = {
   'paula:special': 2,
   'tainara:special': 2,
   'davi:special': 2,
+  'vinicius:special': 2,
 };
 
 export const BASE_SPRITE_HEIGHT: Record<FighterId, number> = Object.fromEntries(
-  (['juraci','carlos','pedro','daniel','franciely','gabi','paula','tainara','davi'] as FighterId[]).map((id) => {
+  (['juraci','carlos','pedro','daniel','franciely','gabi','paula','tainara','davi','vinicius'] as FighterId[]).map((id) => {
     const heights = (SPRITE_ATLAS[id].idle || []).map((f) => f[3]).sort((a, b) => a - b);
     return [id, heights.length ? heights[Math.floor(heights.length / 2)] : 220];
   })

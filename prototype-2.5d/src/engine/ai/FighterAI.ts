@@ -73,6 +73,8 @@ export const AI_PROFILES: Record<FighterId, AiProfile> = {
   // Guardiã do Arroz: equilibrada e sólida, liga o poder cedo, solta os aliados de média distância.
   tainara: { style: 'Equilibrada', range: [1.8, 3.0], aggression: 0.55, guard: 0.72, lowRead: 0.6, antiAir: 0.6, combo: 0.7, lows: 0.35, jumpIn: 0.12, punish: 0.7, special: 'buff', sub: 'mid', taunt: 0.1, gag: 0.3, trait: 'buffEarly' },
   // Craque do videogame: ágil e imprevisível, pula muito… e às vezes bate a preguiça.
+  // Barbeiro do Mercado: média distância, solta a máquina de longe e o carrinho para afastar; provoca (vaidoso).
+  vinicius: { style: 'Barbeiro de Média Distância', range: [2.2, 3.6], aggression: 0.6, guard: 0.62, lowRead: 0.5, antiAir: 0.55, combo: 0.65, lows: 0.35, jumpIn: 0.18, punish: 0.65, special: 'far', sub: 'mid', taunt: 0.3, gag: 0.35 },
   davi: { style: 'Imprevisível (e com preguiça)', range: [1.6, 3.2], aggression: 0.7, guard: 0.5, lowRead: 0.45, antiAir: 0.5, combo: 0.75, lows: 0.3, jumpIn: 0.35, punish: 0.6, special: 'near', sub: 'buff', taunt: 0.1, gag: 0.3, trait: 'lazy' },
 };
 
