@@ -224,3 +224,47 @@ test('extras: galerias de conquistas e finais', async ({ page }, testInfo) => {
   await expect(page.getByTestId('endings-gallery')).toBeVisible();
   await expect(page.getByRole('button', { name: /Final de Carlos bloqueado/i })).toBeDisabled();
 });
+
+test('bebês secretos: bloqueados até terminar a história, depois liberados com aviso e jogáveis', async ({ page, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(150000);
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  const before = await page.evaluate(async () => {
+    const p = await import('/src/services/progression.ts');
+    return { unlocked: p.secretFightersUnlocked(), ids: p.playableFighters().map((f) => f.id) };
+  });
+  expect(before.unlocked).toBe(false);
+  expect(before.ids).not.toContain('alana');
+  expect(before.ids).not.toContain('mateus');
+  await page.evaluate(async () => (await import('/src/services/progression.ts')).unlock('historia'));
+  await expect(page.getByTestId('secret-unlock')).toBeVisible();
+  await expect(page.getByTestId('secret-unlock')).toContainText('ALANA');
+  await expect(page.getByTestId('secret-unlock')).toContainText('MATEUS');
+  const after = await page.evaluate(async () => (await import('/src/services/progression.ts')).playableFighters().map((f) => f.id));
+  expect(after).toEqual(expect.arrayContaining(['alana', 'mateus']));
+  for (const id of ['alana', 'mateus']) {
+    for (const f of [`/assets/sprites/${id}-anim-hd.webp`, `/assets/sprites/${id}-anim-md.webp`, `/assets/portraits/${id}.webp`, `/assets/voice/arcade/name_${id}.mp3`, `/assets/voice/arcade-pt/name_${id}.mp3`]) {
+      expect((await request.get(f)).status(), f).toBe(200);
+    }
+  }
+  // luta de bebê: especial, sub-especial e o golpe cômico soltam o objeto certo
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    e.startMatch('alana', 'mateus', 'quintal', 'versus', 'normal');
+    const until = performance.now() + 60000;
+    while (performance.now() < until && !(e.matchPhase === 'fighting' && e.fighters?.[0]?.state === 'idle')) await new Promise((r) => setTimeout(r, 100));
+    const kinds = [];
+    for (const [who, act] of [[0, 'special'], [0, 'subSpecial'], [1, 'special'], [1, 'subSpecial']]) {
+      const f = e.fighters[who];
+      f.state = 'idle';
+      f.meter = 100;
+      f.super = 100;
+      e.pressAction(f, act);
+      kinds.push(...(e.projectiles ?? []).map((p) => p.kind));
+    }
+    return { phase: e.matchPhase, kinds };
+  });
+  expect(r.phase).toBe('fighting');
+  for (const k of ['lunchbox', 'tears', 'cry', 'diaper']) expect(r.kinds, k).toContain(k);
+});

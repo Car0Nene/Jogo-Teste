@@ -41,7 +41,7 @@ import { setFightProbe } from './input/uiNav';
 import { saveStore, useSave } from './services/save';
 import { handleGameEvent, recordArcadeClear, recordResult, setMatchContext, unlock } from './services/progression';
 import { buildArcadeLadder, HOME_STAGE, LESSONS, TUTORIAL_FIGHTER, TUTORIAL_OPPONENT } from './data/progression';
-import { AchievementToasts, ArcadeEndingScreen, ArcadeLadderScreen } from './components/ProgressUI';
+import { AchievementToasts, ArcadeEndingScreen, ArcadeLadderScreen, SecretFightersUnlocked } from './components/ProgressUI';
 import { TutorialDone, TutorialOverlay } from './components/TutorialOverlay';
 import { errorLog, reportError } from './services/errorLog';
 import { gpuProfile, reloadInLiteMode } from './platform/gpuProfile';
@@ -1089,6 +1089,7 @@ export default function App() {
       )}
       {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
       <AchievementToasts />
+      <SecretFightersUnlocked />
       {rbWaiting && screen === 'fight' && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70" role="status" data-testid="rb-waiting">
           <div className="border-2 border-amber-400/50 bg-[#100d18] px-6 py-4 text-center">

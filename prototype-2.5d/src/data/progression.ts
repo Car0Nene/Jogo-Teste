@@ -23,7 +23,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'arcade', icon: '🏆', name: 'Campeão do domingo', desc: 'Termine o Arcade com qualquer lutador.' },
   { id: 'arcade_dificil', icon: '🔥', name: 'Sem dó da família', desc: 'Termine o Arcade no Difícil.' },
   { id: 'arcade_todos', icon: '👨‍👩‍👧‍👦', name: 'A família inteira', desc: 'Termine o Arcade com os 9 lutadores.' },
-  { id: 'historia', icon: '📖', name: 'Almoço servido', desc: 'Termine o Modo História.' },
+  { id: 'historia', icon: '📖', name: 'Almoço servido', desc: 'Termine o Modo História (libera lutadores secretos!).' },
   { id: 'perfeito', icon: '✨', name: 'Nem encostou', desc: 'Vença um round sem levar dano.' },
   { id: 'combo5', icon: '👊', name: 'Sequência de respeito', desc: 'Acerte um combo de 5 golpes.' },
   { id: 'contra', icon: '⚡', name: 'Na hora certa', desc: 'Acerte um contra-ataque.' },
@@ -59,6 +59,8 @@ export const HOME_STAGE: Record<FighterId, StageId> = {
   tainara: 'festa',
   davi: 'quintal',
   vinicius: 'festa',
+  alana: 'praia',
+  mateus: 'quintal',
 };
 
 /** A chefe da família é a Vó Juraci; jogando com ela, quem fecha a escada é o Pedro. */
@@ -154,6 +156,22 @@ export const ENDINGS: Record<FighterId, Ending> = {
       'O Vinicius venceu a família inteira e abriu uma barbearia no quintal.',
       'O Pedro ganhou um degradê, o Davi ganhou um moicano e o Carlos pediu "só aparar".',
       'A Gabi fez questão de ser a primeira cliente... de graça, claro.',
+    ],
+  },
+  mateus: {
+    title: 'O campeão da soneca',
+    lines: [
+      'O Mateus venceu a família inteira sem sair do andador.',
+      'Depois mamou, arrotou e dormiu no colo da bisa no meio da comemoração.',
+      'O Carlos e a Franciely juram que ele puxou dos dois.',
+    ],
+  },
+  alana: {
+    title: 'Não quero ir embora!',
+    lines: [
+      'A Alana venceu a família inteira e ninguém conseguiu explicar como.',
+      'Na hora de ir embora, fez a birra mais poderosa da história do domingo.',
+      'Resultado: todo mundo ficou mais uma hora. O Daniel e a Tainara agradecem.',
     ],
   },
   davi: {

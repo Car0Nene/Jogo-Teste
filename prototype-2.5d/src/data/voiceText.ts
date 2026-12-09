@@ -1,5 +1,21 @@
 /** Transcrição exata de cada fala (ElevenLabs Scribe) — o texto da tela sempre mostra o que é falado. */
 export const VOICE_TEXT: Record<string, string> = {
+  // Alana (2 anos): sons de bebê gerados, sem voz clonada — a legenda descreve o som
+  // Mateus (4 meses): sons de bebê gerados, sem voz clonada
+  "/assets/voice/elenco/mateus/select.mp3": "Gugu... hihi!",
+  "/assets/voice/elenco/mateus/intro.mp3": "Aaah! Gá-gá!",
+  "/assets/voice/elenco/mateus/special.mp3": "WAAAAAH!",
+  "/assets/voice/elenco/mateus/sub_special.mp3": "Prrrt... hihi! (fralda)",
+  "/assets/voice/elenco/mateus/win.mp3": "Hahahaha! (gargalhada de bebê)",
+  "/assets/voice/elenco/mateus/ko.mp3": "Uaaah... zzz (soninho)",
+  "/assets/voice/elenco/mateus/taunt.mp3": "Pfffbt! (bolhinha)",
+  "/assets/voice/elenco/alana/select.mp3": "Hihihi!",
+  "/assets/voice/elenco/alana/intro.mp3": "Iii! Hihi!",
+  "/assets/voice/elenco/alana/special.mp3": "Iáá! (lancheira!)",
+  "/assets/voice/elenco/alana/sub_special.mp3": "BUÁÁÁ! Não quero!",
+  "/assets/voice/elenco/alana/win.mp3": "Hihihi! (palminhas)",
+  "/assets/voice/elenco/alana/ko.mp3": "Hmmmf... (biquinho)",
+  "/assets/voice/elenco/alana/taunt.mp3": "Pbbbt! Hihi!",
   // Vinicius (voz clonada com autorização dele)
   "/assets/voice/elenco/vinicius/bt-juraci.mp3": "Vó Juraci, depois da luta faço um corte de graça pra senhora!",
   "/assets/voice/elenco/vinicius/bt-pedro.mp3": "Sogrão, com todo respeito... hoje o degradê é em você!",

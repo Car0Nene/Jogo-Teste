@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { assetUrl } from '../../assetUrl';
 import { ArrowLeft, Map, Shield, Sparkles, Swords, Trophy, Volume2 } from 'lucide-react';
 import { AchievementsGallery, EndingsGallery } from '../ProgressUI';
-import { FIGHTERS, FIGHTER_LIST, FighterId } from '../../data/fighters';
+import { FIGHTERS, FighterId } from '../../data/fighters';
+import { playableFighters } from '../../services/progression';
 import { STAGE_LIST } from '../../data/stages';
 import { soundEngine } from '../../engine/audio';
 import { AnimatedFighterCanvas, FighterPortrait } from '../FighterBadgeSvg';
@@ -26,6 +27,8 @@ const SAMPLE_CLIP: Record<FighterId, { key: string; label: string }> = {
   tainara: { key: 'arroz', label: 'Ouvir Poder do Arroz' },
   davi: { key: 'videogame', label: 'Ouvir Vamos Jogar Videogame' },
   vinicius: { key: 'corte', label: 'Ouvir Próximo da Fila' },
+  alana: { key: 'risada', label: 'Ouvir Risadinha' },
+  mateus: { key: 'risada', label: 'Ouvir Gugu-Dadá' },
 };
 
 export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
@@ -94,7 +97,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
         {tab === 'fighters' && (
           <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-5">
             <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
-              {FIGHTER_LIST.map((f) => (
+              {playableFighters().map((f) => (
                 <button
                   key={f.id}
                   type="button"

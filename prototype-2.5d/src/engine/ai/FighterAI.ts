@@ -75,6 +75,10 @@ export const AI_PROFILES: Record<FighterId, AiProfile> = {
   // Craque do videogame: ágil e imprevisível, pula muito… e às vezes bate a preguiça.
   // Barbeiro do Mercado: média distância, solta a máquina de longe e o carrinho para afastar; provoca (vaidoso).
   vinicius: { style: 'Barbeiro de Média Distância', range: [2.2, 3.6], aggression: 0.6, guard: 0.62, lowRead: 0.5, antiAir: 0.55, combo: 0.65, lows: 0.35, jumpIn: 0.18, punish: 0.65, special: 'far', sub: 'mid', taunt: 0.3, gag: 0.35 },
+  // Bebê do Andador: segura a distância e chora de longe, solta a fralda para fechar o espaço; quando chega, atropela.
+  mateus: { style: 'Choro de Longe', range: [2.8, 4.8], aggression: 0.45, guard: 0.6, lowRead: 0.45, antiAir: 0.5, combo: 0.55, lows: 0.35, jumpIn: 0.1, punish: 0.6, special: 'far', sub: 'mid', taunt: 0.3, gag: 0.4 },
+  // Prima Pestinha: corre, cola e cutuca baixo; joga a lancheira de longe e faz birra quando acuada.
+  alana: { style: 'Pestinha Corre-Corre', range: [1.2, 2.6], aggression: 0.8, guard: 0.45, lowRead: 0.4, antiAir: 0.45, combo: 0.6, lows: 0.5, jumpIn: 0.3, punish: 0.55, special: 'far', sub: 'near', taunt: 0.25, gag: 0.4 },
   davi: { style: 'Imprevisível (e com preguiça)', range: [1.6, 3.2], aggression: 0.7, guard: 0.5, lowRead: 0.45, antiAir: 0.5, combo: 0.75, lows: 0.3, jumpIn: 0.35, punish: 0.6, special: 'near', sub: 'buff', taunt: 0.1, gag: 0.3, trait: 'lazy' },
 };
 

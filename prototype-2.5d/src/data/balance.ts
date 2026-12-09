@@ -104,6 +104,21 @@ export const STYLE_TUNING: Record<FighterId, StyleTuning> = {
       heavy: { startup: -1 },
     },
   },
+  mateus: {
+    summary: 'Tanque de fralda: o andador empurra mais e o forte bate bem, mas é o mais lento da família.',
+    moves: {
+      medium: { range: 0.1 },
+      heavy: { startup: 1 },
+    },
+  },
+  alana: {
+    summary: 'Pequenininha: golpes rápidos e alvo difícil, mas bate menos e o forte tem pouco alcance.',
+    moves: {
+      light: { startup: -1 },
+      medium: { startup: -1, damage: 0.95 },
+      heavy: { damage: 0.92 },
+    },
+  },
   davi: {
     summary: 'Imprevisível: leve e médio rápidos, chute aéreo mais longo; o forte bate menos.',
     moves: {

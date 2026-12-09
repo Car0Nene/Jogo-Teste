@@ -11,7 +11,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { FIGHTERS, FIGHTER_LIST, FighterId } from '../../data/fighters';
+import { FIGHTERS, FIGHTER_LIST, SECRET_FIGHTER_LIST, isSecretFighter, FighterId } from '../../data/fighters';
+import { secretFightersUnlocked } from '../../services/progression';
 import { STAGE_LIST } from '../../data/stages';
 import { castKey, hasClip, soundEngine } from '../../engine/audio';
 import { CpuDifficulty, GameMode } from '../../engine/GameEngine';
@@ -53,6 +54,8 @@ const VOICE_SELECT_CLIP: Record<FighterId, string> = {
   tainara: 'arroz',
   davi: 'videogame',
   vinicius: 'corte',
+  alana: 'risada',
+  mateus: 'risada',
 };
 const selectClip = (id: FighterId) => (hasClip(id, VOICE_SELECT_CLIP[id]) ? VOICE_SELECT_CLIP[id] : castKey('select'));
 
@@ -309,7 +312,24 @@ export function CharacterSelectScreen({
               <span className="ff-character-roster-rule" />
             </div>
             <div className="ff-character-roster-grid" data-ff-group="wrap">
-              {FIGHTER_LIST.map((f) => {
+              {[...FIGHTER_LIST, ...SECRET_FIGHTER_LIST].map((f) => {
+                if (isSecretFighter(f.id) && !secretFightersUnlocked()) {
+                  // lutador secreto: silhueta e "???" até terminar o Modo História
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      disabled
+                      data-fighter-locked={f.id}
+                      aria-label="Lutador secreto: termine o Modo História para liberar"
+                      title="Termine o Modo História para liberar"
+                      className="ff-character-roster-card is-locked"
+                    >
+                      <FighterPortrait id={f.id} size="md" className="ff-roster-portrait" />
+                      <span className="ff-character-roster-name">???</span>
+                    </button>
+                  );
+                }
                 const isP1 = p1Id === f.id;
                 const isP2 = p2Id === f.id;
                 return (
@@ -353,8 +373,14 @@ export function CharacterSelectScreen({
                 );
               })}
               {/* moldura em cruz (estilo arcade): casas vazias decorativas em volta do elenco */}
+              {/* as casas de baixo (4 a 6) recebem os lutadores além dos 9 do centro */}
               {Array.from({ length: 12 }, (_, i) => (
-                <span key={`e${i}`} className="ff-roster-empty" aria-hidden />
+                <span
+                  key={`e${i}`}
+                  className="ff-roster-empty"
+                  aria-hidden
+                  style={i >= 3 && i < 3 + FIGHTER_LIST.length + SECRET_FIGHTER_LIST.length - 9 ? { display: 'none' } : undefined}
+                />
               ))}
             </div>
             <div className="ff-character-versus" aria-label={`${p1Spec.name} contra ${p2Spec.name}`}>

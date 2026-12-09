@@ -725,6 +725,197 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
     },
   },
 
+  // Mateus: hora da soneca — uma chupeta gigante voa até a boca do perdedor, o móbile de berço
+  // desce girando com a cantiga de ninar e ele cai no sono ali mesmo, roncando
+  mateus: {
+    name: 'Hora da Soneca',
+    dur: 5.6,
+    sim(c) {
+      c.w.state = 'victory';
+      if (c.t < 3.0) {
+        c.l.state = 'idle';
+        c.l.stateTimer = c.t;
+      } else {
+        c.l.state = 'knockdown';
+        c.l.stateTimer = c.t - 3.0;
+      }
+      c.once(0.4, () => c.sfx('whistle_funny', 0.6));
+      c.once(0.9, () => c.sfx('boing', 0.8));
+      c.once(1.4, () => c.sfx('crowd_ooh', 0.5));
+      c.once(3.0, () => c.sfx('whistle_fall', 0.5));
+      c.once(3.6, () => c.sfx('crowd_laugh', 0.7));
+    },
+    view(v, t, w, l) {
+      const head = v.mesh('cabecaRefM', () => {
+        const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: false }));
+        const box = new THREE.Box3().setFromObject(l.rig.billboardGroup);
+        m.userData.top = Number.isFinite(box.max.y) ? box.max.y - l.rig.root.position.y : 1.8;
+        return m;
+      });
+      // a caixa do desenho inclui sobra transparente: limita à altura de uma pessoa
+      const top = Math.min(1.95, Math.max(1.3, (head.userData.top as number) || 1.8));
+      // chupeta gigante voando do andador até a boca do perdedor
+      const pac = v.mesh('chupetaGigante', () => {
+        const g = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 28), std(0x7dd3fc, 0.3));
+        g.rotation.x = Math.PI / 2;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 10, 24), std(0x38bdf8, 0.3));
+        ring.position.z = -0.08;
+        const bico = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.4, transparent: true, opacity: 0.9 }));
+        bico.position.z = 0.09;
+        bico.scale.set(1, 1, 1.4);
+        const holder = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: false }));
+        holder.add(g, ring, bico);
+        return holder;
+      });
+      const fly = easeOut((t - 0.3) / 0.6);
+      pac.visible = t > 0.3;
+      const mouthY = top - 0.24;
+      const sleepK = smooth((t - 3.0) / 0.5);
+      // deitado, a cabeça fica do lado oposto ao vencedor
+      const px = lerp(lerp(w.x + w.facing * 0.4, l.x + l.facing * 0.05, fly), l.x - l.facing * 0.95, sleepK);
+      pac.position.set(px, lerp(lerp(1.0, mouthY, fly) + Math.sin(fly * Math.PI) * 1.2, 0.5, sleepK), 0.35);
+      pac.rotation.y = -l.facing * Math.PI / 2;
+      pac.rotation.z = (1 - fly) * 8;
+      // móbile de berço descendo e girando sobre o perdedor
+      const mobile = v.mesh('mobile', () => {
+        const g = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 8, 40), std(0xfde68a, 0.4));
+        g.rotation.x = Math.PI / 2;
+        const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 8), std(0xe5e7eb, 0.4));
+        holder.position.y = 0.6;
+        const toys = [0xf9a8d4, 0x7dd3fc, 0xfde047, 0xa7f3d0, 0xc4b5fd];
+        const root = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: false }));
+        root.add(g, holder);
+        toys.forEach((col, i) => {
+          const a = (i / toys.length) * Math.PI * 2;
+          const str = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.4, 4), std(0xe5e7eb, 0.5));
+          str.position.set(Math.cos(a) * 0.55, -0.2, Math.sin(a) * 0.55);
+          const toy = i % 2 ? new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), std(col, 0.4)) : new THREE.Mesh(new THREE.OctahedronGeometry(0.13), std(col, 0.4));
+          toy.position.set(Math.cos(a) * 0.55, -0.44, Math.sin(a) * 0.55);
+          root.add(str, toy);
+        });
+        return root;
+      });
+      mobile.visible = t > 1.0;
+      mobile.position.set(l.x, top + 0.75 + (1 - easeOut((t - 1.0) / 0.8)) * 4 - sleepK * (top - 0.9), 0);
+      mobile.rotation.y = t * 1.6;
+      // notinhas da cantiga e os Zzz
+      v.particles('cantiga', 16, 0xfde68a, 'note', (i) => {
+        if (t < 1.4) return null;
+        const ph = ((t + hash(i) * 2) % 2) / 2;
+        return [l.x + Math.cos(i * 2.4 + t) * 0.9, top + 0.2 + ph * 1.4, Math.sin(i * 2.4 + t) * 0.5, 0.7 * (1 - ph)];
+      });
+      // "Zzz" subindo enquanto ele dorme
+      for (let i = 0; i < 3; i++) {
+        const z = v.mesh(`zzz${i}`, () => {
+          const c = document.createElement('canvas');
+          c.width = 128; c.height = 128;
+          const g = c.getContext('2d')!;
+          g.font = '900 96px "Arial Black", sans-serif';
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.lineWidth = 10; g.strokeStyle = '#1e3a8a'; g.strokeText('Z', 64, 66);
+          g.fillStyle = '#bfdbfe'; g.fillText('Z', 64, 66);
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          return new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+        });
+        const ph = ((t - 3.3 + i * 0.6) % 1.8) / 1.8;
+        z.visible = t > 3.3 + i * 0.3;
+        z.position.set(l.x - l.facing * 0.5 + ph * 0.5, 0.7 + ph * 1.3, 0.5);
+        z.scale.setScalar(0.5 + ph * 0.8);
+        (z.material as THREE.MeshBasicMaterial).opacity = 1 - ph * 0.8;
+      }
+    },
+    cam(t, w, l) {
+      return shot(two(w, l, 7.4, 1.9), close(l, 0, 5.0, 1.5), (t - 1.2) / 1.0);
+    },
+  },
+
+  // Alana: hora do lanche — uma lancheira cor-de-rosa gigante cai do céu e engole o perdedor;
+  // a tampa abre e ele sai lá de dentro de chupeta, no meio de uma chuva de figurinhas
+  alana: {
+    name: 'Lancheira Gigante',
+    dur: 5.4,
+    sim(c) {
+      c.w.state = 'victory';
+      c.l.state = 'hitstun';
+      c.l.stateTimer = -99;
+      c.once(0.2, () => c.sfx('whistle_fall', 0.7));
+      c.once(1.0, () => {
+        c.sfx('hitHeavy', 1);
+        c.sfx('boing', 0.7);
+        c.shake(0.3, 0.25);
+        c.sparks(c.l.x, 0.5, 0xf472b6, 24);
+      });
+      c.once(2.7, () => c.sfx('boing', 0.9));
+      c.once(3.0, () => c.sfx('crowd_laugh', 0.7));
+      // sai pela tampa aberta
+      c.l.y = c.t < 2.7 ? 0 : 1.15 * easeOut((c.t - 2.7) / 0.45);
+      c.l.vy = 0;
+    },
+    view(v, t, w, l) {
+      const pink = 0xec4899;
+      const box = v.mesh('lancheira', () => {
+        const g = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.25, 1.2), std(pink, 0.6));
+        const band = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.12, 1.22), std(0xfbcfe8, 0.5));
+        band.position.y = 0.2;
+        const latch = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.06), std(0xffffff, 0.3));
+        latch.position.set(0, 0.42, 0.62);
+        g.add(band, latch);
+        return g;
+      });
+      const lid = v.mesh('tampa', () => {
+        const pivot = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: false }));
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.18, 1.2), std(0xdb2777, 0.55));
+        top.position.set(0, 0.09, 0.6);
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.06, 8, 20, Math.PI), std(0xffffff, 0.35));
+        handle.position.set(0, 0.18, 0.6);
+        // corações de adesivo na tampa
+        for (const dx of [-0.55, 0.55]) {
+          const h = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          h.rotation.x = -Math.PI / 2;
+          h.position.set(dx, 0.185, 0.6);
+          top.add(h);
+          h.position.set(dx, 0.095, 0);
+        }
+        pivot.add(top, handle);
+        return pivot;
+      });
+      const fall = easeOut((t - 0.3) / 0.7);
+      const visible = t > 0.3 && t < 5.2;
+      box.visible = lid.visible = visible;
+      const by = 0.625 + (1 - fall) * 6;
+      const squash = t > 1.0 && t < 1.3 ? 1 - Math.sin(((t - 1.0) / 0.3) * Math.PI) * 0.12 : 1;
+      box.position.set(l.x, by * squash, 0);
+      box.scale.set(1 + (1 - squash), squash, 1);
+      lid.position.set(l.x, by + 0.625 * squash, -0.6);
+      lid.rotation.x = t > 2.6 ? -1.9 * easeOut((t - 2.6) / 0.35) : 0;
+      // dentro da lancheira o perdedor some até a tampa abrir
+      l.rig.billboardGroup.visible = !(t > 1.0 && t < 2.7);
+      // chupeta no perdedor quando ele sai
+      const pac = v.mesh('chupeta', () => {
+        const g = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 8, 18), std(0x60a5fa, 0.3));
+        const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 18), std(0x93c5fd, 0.3));
+        shield.rotation.x = Math.PI / 2;
+        shield.position.z = -0.03;
+        g.add(shield);
+        return g;
+      });
+      pac.visible = t > 2.9;
+      pac.position.set(l.x + l.facing * 0.12, l.y + 1.35, 0.3);
+      // chuva de figurinhas e estrelinhas
+      v.particles('figurinhas', 70, 0xfde047, 'note', (i) => {
+        const t0 = 2.7 + hash(i, 2) * 0.6;
+        const u = t - t0;
+        if (u < 0 || u > 1.8) return null;
+        const dir = hash(i) * Math.PI * 2;
+        return [l.x + Math.cos(dir) * u * 1.4, 1.8 + u * 2.4 - 2.6 * u * u, Math.sin(dir) * 0.6, 0.9, u * 6];
+      });
+    },
+    cam(t, w, l) {
+      return shot(two(w, l, 7.6, 2.0), { pos: [l.x, 2.2, 6.4], look: [l.x, 1.4, 0], fov: 38 }, (t - 2.3) / 0.9);
+    },
+  },
+
   // Gabi: show do Super L — o perdedor dança sem parar até cair cansado
   gabi: {
     name: 'Show do Super L',

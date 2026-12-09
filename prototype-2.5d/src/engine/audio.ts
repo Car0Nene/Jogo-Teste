@@ -48,7 +48,7 @@ const TRACK_PATHS: Record<MusicTrackId, string> = {
 const ANNOUNCER_KEYS: AnnouncerKey[] = [
   'round_1', 'round_2', 'round_3', 'final_round', 'fight', 'combo', 'time', 'you_win', 'you_lose', 'tie',
   'ko', 'perfect', 'versus', 'couple_fight', 'familiality',
-  ...['juraci', 'carlos', 'pedro', 'paula', 'franciely', 'gabi', 'davi', 'tainara', 'daniel', 'vinicius'].map((id) => `name_${id}` as AnnouncerKey),
+  ...['juraci', 'carlos', 'pedro', 'paula', 'franciely', 'gabi', 'davi', 'tainara', 'daniel', 'vinicius', 'alana', 'mateus'].map((id) => `name_${id}` as AnnouncerKey),
 ];
 /** Narrador: inglês (padrão) ou português (Fish Audio, voz "Epic Game Announcer"), escolhido nos Ajustes. */
 export type NarratorLang = 'en' | 'pt';
@@ -144,7 +144,7 @@ function voiceEnvelope(buf: AudioBuffer): Float32Array {
 }
 
 /** Quem fala num arquivo de voz (pasta do lutador, ou prefixo "<id>-" nos gerados). */
-const SPEAKER_IDS = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'];
+const SPEAKER_IDS = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius', 'alana', 'mateus'];
 function speakerOf(url: string): string | null {
   const parts = url.split('?')[0].split('/');
   for (let i = parts.length - 2; i >= 0; i--) if (SPEAKER_IDS.includes(parts[i])) return parts[i];
@@ -163,6 +163,14 @@ const SFX_SAMPLES = [
 type SfxSample = (typeof SFX_SAMPLES)[number];
 
 const CLIPS: Record<string, Record<string, string>> = {
+  alana: {
+    risada: assetUrl('/assets/voice/elenco/alana/select.mp3'),
+    birra: assetUrl('/assets/voice/elenco/alana/sub_special.mp3'),
+  },
+  mateus: {
+    risada: assetUrl('/assets/voice/elenco/mateus/select.mp3'),
+    choro: assetUrl('/assets/voice/elenco/mateus/special.mp3'),
+  },
   vinicius: {
     corte: assetUrl('/assets/voice/elenco/vinicius/corte.mp3'),
     fininha: assetUrl('/assets/voice/elenco/vinicius/fininha.mp3'),
@@ -275,7 +283,8 @@ const CLIPS: Record<string, Record<string, string>> = {
 /** Falas do elenco por momento da luta (ElevenLabs, normalizadas em -16 LUFS). */
 export type CastVoiceEvent = 'select' | 'intro' | 'special' | 'subSpecial' | 'win' | 'ko' | 'taunt';
 
-const CAST_IDS = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'];
+// bebês: sons de bebê gerados (ElevenLabs Sound Effects), nunca voz clonada
+const CAST_IDS = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius', 'alana', 'mateus'];
 const CAST_FILES: Record<CastVoiceEvent, string> = {
   select: 'select',
   intro: 'intro',
@@ -348,7 +357,7 @@ for (const [who, lines] of Object.entries(IGREJA_LINES)) {
  * Sons de esforço (ao golpear) e de dor (ao apanhar), gravados com a voz de cada personagem.
  * Ficam em /assets/voice/esforco/<quem>/<atk1..3|hurt1..3>.mp3.
  */
-export const EFFORT_CAST = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'];
+export const EFFORT_CAST = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius', 'alana', 'mateus'];
 const EFFORT_CLIPS: Record<'atk' | 'hurt' | 'ko', string[]> = {
   atk: ['atk1', 'atk2', 'atk3'],
   hurt: ['hurt1', 'hurt2'],

@@ -11,7 +11,9 @@ export type FighterId =
   | 'paula'
   | 'tainara'
   | 'davi'
-  | 'vinicius';
+  | 'vinicius'
+  | 'alana'
+  | 'mateus';
 
 export type FormId =
   | 'normal'
@@ -25,7 +27,7 @@ export type FormId =
   | 'daviPurple';
 
 /** Golpes cômicos (Trás + Leve, fora de combo), cada um com câmera de cinema, fala e efeito próprios. */
-export type GagId = 'bundada' | 'cigarro' | 'chinelo' | 'pizza' | 'conta3' | 'selfie' | 'panela' | 'arroz' | 'controle' | 'fininha';
+export type GagId = 'bundada' | 'cigarro' | 'chinelo' | 'pizza' | 'conta3' | 'selfie' | 'panela' | 'arroz' | 'controle' | 'fininha' | 'embora' | 'chupeta';
 
 export interface MoveSpec {
   id: 'light' | 'medium' | 'heavy' | 'air' | 'combo' | 'special' | 'subSpecial';
@@ -260,6 +262,64 @@ export const FORMS: Record<FormId, FormSpec> = {
 };
 
 export const FIGHTERS: Record<FighterId, FighterSpec> = {
+  mateus: {
+    id: 'mateus',
+    name: 'MATEUS',
+    roleTitle: 'Bebê do Andador',
+    quote: '"Gugu... DADÁ!"',
+    desc: 'Filho de Carlos e Franciely, neto de Pedro e Paula, bisneto da Vó Juraci e do Dadá, sobrinho de Davi e Gabi. Tem 4 meses e meio, luta de andador e chora tão alto que derruba qualquer um.',
+    portraitUrl: assetUrl('/assets/portraits/mateus.webp'),
+    powerLevel: 770,
+    accentHex: '#7dd3fc',
+    auraColor: 0xbae6fd,
+    walkSpeed: 4.4,
+    backSpeed: 3.6,
+    jumpVel: 11.8,
+    gravity: 32,
+    specialName: 'Choro Sônico',
+    subSpecialName: 'Fralda Nuclear',
+    specialSummary: 'Enche o pulmão e solta um choro tão alto que a onda sonora derruba quem estiver na frente.',
+    subSpecialSummary: 'Uma nuvem verde sai da fralda e vai flutuando devagar pela arena. Ninguém aguenta.',
+    appearance: {
+      skin: 0xb98563, shirt: 0xbfdbfe, pants: 0xbfdbfe, shoes: 0xb98563, hair: 0x3b2a20,
+      hairStyle: 'fade', build: 'lean', heightScale: 0.55,
+    },
+    moves: {
+      light: { id: 'light', label: 'Tapinha de Bebê', startup: 0.06, active: 0.08, recovery: 0.12, damage: 37, minRange: 0.1, range: 1.45, hitstun: 0.25, blockstun: 0.14, push: 2.0, hitstop: 0.04, chainTo: 'medium' },
+      medium: { id: 'medium', label: 'Chutinho do Andador', startup: 0.09, active: 0.1, recovery: 0.17, damage: 58, minRange: 0.1, range: 1.7, hitstun: 0.3, blockstun: 0.17, push: 2.6, hitstop: 0.055, chainTo: 'heavy' },
+      heavy: { id: 'heavy', label: 'Andador Desgovernado', startup: 0.15, active: 0.13, recovery: 0.26, damage: 92, minRange: 0.1, range: 1.95, hitstun: 0.42, blockstun: 0.22, push: 4.6, hitstop: 0.08, lunge: 2.0, heavy: true },
+      air: { id: 'air', label: 'Voadora de Andador', startup: 0.08, active: 0.22, recovery: 0.11, damage: 55, minRange: 0.1, range: 1.7, hitstun: 0.31, blockstun: 0.17, push: 2.4, hitstop: 0.055 },
+    },
+  },
+  alana: {
+    id: 'alana',
+    name: 'ALANA',
+    roleTitle: 'Prima Pestinha',
+    quote: '"Não quero ir embora!"',
+    desc: 'Filha de Daniel e Tainara, a prima de 2 anos. Pequenininha, rápida e dona da birra mais poderosa da família — e da lancheira cor-de-rosa.',
+    portraitUrl: assetUrl('/assets/portraits/alana.webp'),
+    powerLevel: 780,
+    accentHex: '#f472b6',
+    auraColor: 0xf9a8d4,
+    walkSpeed: 5.1,
+    backSpeed: 4.2,
+    jumpVel: 12.2,
+    gravity: 31,
+    specialName: 'Lancheira Voadora',
+    subSpecialName: 'Birra Turbo',
+    specialSummary: 'Arremessa a lancheira cor-de-rosa com as duas mãos e derruba quem estiver na frente.',
+    subSpecialSummary: 'Se joga no chão girando e solta uma onda de choro que rola pela arena.',
+    appearance: {
+      skin: 0xc9956b, shirt: 0x1e2a4a, pants: 0x1e2a4a, shoes: 0xf5f5f5, hair: 0x2a1d17,
+      hairStyle: 'ponytail', shoeStyle: 'sneakers', build: 'lean', heightScale: 0.6,
+    },
+    moves: {
+      light: { id: 'light', label: 'Tapinha', startup: 0.05, active: 0.08, recovery: 0.11, damage: 36, minRange: 0.1, range: 1.25, hitstun: 0.25, blockstun: 0.14, push: 1.9, hitstop: 0.04, chainTo: 'medium' },
+      medium: { id: 'medium', label: 'Pisão de Pantufa', startup: 0.08, active: 0.1, recovery: 0.16, damage: 56, minRange: 0.1, range: 1.45, hitstun: 0.3, blockstun: 0.17, push: 2.5, hitstop: 0.055, chainTo: 'heavy' },
+      heavy: { id: 'heavy', label: 'Cabeçada de Birra', startup: 0.13, active: 0.12, recovery: 0.24, damage: 84, minRange: 0.1, range: 1.75, hitstun: 0.4, blockstun: 0.21, push: 4.0, hitstop: 0.075, lunge: 1.7, heavy: true },
+      air: { id: 'air', label: 'Barrigada Voadora', startup: 0.07, active: 0.22, recovery: 0.1, damage: 52, minRange: 0.1, range: 1.55, hitstun: 0.3, blockstun: 0.17, push: 2.2, hitstop: 0.05 },
+    },
+  },
   vinicius: {
     id: 'vinicius',
     name: 'VINICIUS',
@@ -675,12 +735,41 @@ export const FIGHTER_LIST: FighterSpec[] = [
   FIGHTERS.vinicius,
 ];
 
+/** Lutadores secretos: liberados ao terminar o Modo História (conquista "historia"). */
+export const SECRET_FIGHTER_LIST: FighterSpec[] = [FIGHTERS.alana, FIGHTERS.mateus];
+export const SECRET_FIGHTER_IDS: FighterId[] = SECRET_FIGHTER_LIST.map((f) => f.id);
+export const isSecretFighter = (id: FighterId) => SECRET_FIGHTER_IDS.includes(id);
+
 export interface DialogueExchange {
   speaker: 'p1' | 'p2';
   text: string;
 }
 
 export const INTRO_MATCHUPS: Record<string, DialogueExchange[][]> = {
+  'alana>daniel': [[
+    { speaker: 'p1', text: 'Papai! Lancheira!' },
+    { speaker: 'p2', text: 'Filha, pega leve com o papai, tá?' },
+  ]],
+  'alana>tainara': [[
+    { speaker: 'p1', text: 'Mamãe! Não quero ir embora!' },
+    { speaker: 'p2', text: 'Alana, a gente nem chegou ainda!' },
+  ]],
+  'mateus>carlos': [[
+    { speaker: 'p1', text: 'Gugu... DADÁ!' },
+    { speaker: 'p2', text: 'Filhão, o papai vai pegar leve... eu acho.' },
+  ]],
+  'mateus>franciely': [[
+    { speaker: 'p1', text: 'Uééé!' },
+    { speaker: 'p2', text: 'Mamãe já vai, meu amor! Só depois da luta.' },
+  ]],
+  'mateus>alana': [[
+    { speaker: 'p1', text: 'Gá!' },
+    { speaker: 'p2', text: 'Priminho, a lancheira é MINHA!' },
+  ]],
+  'mateus>juraci': [[
+    { speaker: 'p1', text: 'Hihihi!' },
+    { speaker: 'p2', text: 'Ai, o bisneto da bisa! Vem cá que a bisa não bate em neném... muito.' },
+  ]],
   'vinicius>gabi': [[
     { speaker: 'p1', text: 'Amorziiinho, vou pegar leve, tá?' },
     { speaker: 'p2', text: 'Ownnn, mozão... pega não!' },
@@ -883,6 +972,8 @@ export const GAG_MOVES: Record<FighterId, MoveSpec> = {
   tainara: gagMove('Arroz Queimado', 'arroz', 'light', 0.26, 0.3, 0.4),
   davi: gagMove('Deu Lag!', 'controle', 'light', 0.26, 0.3, 0.42),
   vinicius: gagMove('Voz Fininha', 'fininha', 'talk', 0.45, 0.15, 0.45),
+  alana: gagMove('Não Quero Ir Embora!', 'embora', 'knockdown', 0.3, 0.5, 0.4),
+  mateus: gagMove('Chupeta Voadora', 'chupeta', 'light', 0.24, 0.3, 0.4),
 };
 for (const id of Object.keys(GAG_MOVES) as FighterId[]) FIGHTERS[id].moves.gag = GAG_MOVES[id];
 
@@ -890,6 +981,16 @@ export const FIGHTER_BARKS: Record<
   FighterId,
   { special: string[]; subSpecial: string[]; win: string[]; hit?: string[] }
 > = {
+  mateus: {
+    special: ['WAAAAAH!', 'BUÁÁÁÁ!'],
+    subSpecial: ['Ops... fralda!', 'Gugu... prrr!'],
+    win: ['Gugu-dadá!', 'Hihihi!'],
+  },
+  alana: {
+    special: ['Toma lancheira!', 'É minha!'],
+    subSpecial: ['BUÁÁÁ!', 'Não quero!'],
+    win: ['Ganhei! Ganhei!', 'De novo! De novo!'],
+  },
   vinicius: {
     special: ['Degradê na régua!', 'Senta que o corte é por minha conta!'],
     subSpecial: ['Promoção relâmpago!', 'Olha o carrinho, sai da frente!'],

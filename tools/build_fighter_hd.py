@@ -60,6 +60,12 @@ EXTRA = {
     # Vinicius: soco baixo, rasteira e o especial da máquina de cortar cabelo (régua = 1º quadro do especial, de pé)
     'vinicius': {'especiais': {'rows': [[('lowLight', 4)], [('lowHeavy', 4)], [('special', 4)]],
                                'ref': 'special', 'ref_n': 1, 'anchor_low': 0.85}},
+    # Alana: cutucada agachada, giro no chão e o arremesso da lancheira (régua = 1º quadro do especial, de pé)
+    'alana': {'especiais': {'rows': [[('lowLight', 4)], [('lowHeavy', 4)], [('special', 4)]],
+                            'ref': 'special', 'ref_n': 1, 'anchor_low': 0.85}},
+    # Mateus (no andador): chocalho rente ao chão, andador girando e o choro sônico
+    'mateus': {'especiais': {'rows': [[('lowLight', 4)], [('lowHeavy', 4)], [('special', 4)]],
+                             'ref': 'special', 'ref_n': 1, 'anchor_low': 0.85}},
 }
 # Animações com quadros já recortados (PNG com transparência), ex.: tirados de vídeo do Kling.
 # art-source/<id>-hd/<pasta>/<animação>/NN.png; substituem a animação de mesmo nome das folhas.

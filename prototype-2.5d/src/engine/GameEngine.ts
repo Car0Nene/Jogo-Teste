@@ -1149,7 +1149,7 @@ export class GameEngine {
     this.matchToken++;
     this.snd.preloadFighterVoices([p1, p2, 'narrator']);
     void this.snd.preloadSfx();
-    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart']);
+    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier']);
     this.warmupFighterTextures();
     this.snd.startMusic(STAGE_MUSIC[stageId] ?? 'theme', 0.58);
     this.screenMode = 'fight';
@@ -2161,6 +2161,12 @@ export class GameEngine {
       case 'controle':
         this.spawnProjectile('controller', f, 10, 3.4, 66, true, 0.38, 9, undefined, handY, t0);
         break;
+      case 'chupeta':
+        this.spawnProjectile('pacifier', f, 9.6, 3.6, 62, false, 0.34, 9.5, undefined, handY, t0);
+        break;
+      case 'embora':
+        // efeito no quadro ativo (ver stepAttack): a birra empurra e deixa o adversário sem graça
+        break;
       case 'fininha':
         // efeito no quadro ativo (ver stepAttack): coraçõezinhos e o adversário trava de vergonha
         break;
@@ -2177,6 +2183,11 @@ export class GameEngine {
       controller: ['LAG!', '#a78bfa'],
       clipper: ['ZZZRRR!', '#e5e7eb'],
       cart: ['OFERTA!', '#facc15'],
+      lunchbox: ['LANCHINHO!', '#f9a8d4'],
+      tears: ['BUÁÁÁ!', '#7dd3fc'],
+      cry: ['WAAAAH!', '#7dd3fc'],
+      diaper: ['ECA!!', '#84cc16'],
+      pacifier: ['CHUP!', '#38bdf8'],
       count3: ['TRÊS!!', '#ef4444'],
     };
     const pop = pops[kind];
@@ -2526,6 +2537,34 @@ export class GameEngine {
         moveAnim = 'medium';
         this.spawnProjectile('cart', f, 8.6, 0, 84, false, 0.55, 0, undefined, f.y + 0.55);
       }
+    } else if (f.id === 'mateus') {
+      this.setBark(f, actualSub ? 'subSpecial' : 'special');
+      this.castVoice(f, actualSub ? 'subSpecial' : 'special');
+      if (!actualSub) {
+        // Choro Sônico: onda de choro na altura do rosto, rápida, derruba
+        moveAnim = 'special';
+        this.spawnProjectile('cry', f, 12.4, 0, 122, true, 0.5, 0, undefined, f.y + 1.05);
+        this.shakeTimer = 0.18;
+        this.shakeAmp = 0.12;
+      } else {
+        // Fralda Nuclear: nuvem verde lenta que flutua pela arena
+        moveAnim = 'medium';
+        this.spawnProjectile('diaper', f, 3.4, 0, 86, false, 0.62, 0, undefined, f.y + 0.75);
+        this.spawnSparks(f.x - f.facing * 0.2, f.y + 0.6, 0x84cc16, 12, true);
+      }
+    } else if (f.id === 'alana') {
+      this.setBark(f, actualSub ? 'subSpecial' : 'special');
+      this.castVoice(f, actualSub ? 'subSpecial' : 'special');
+      if (!actualSub) {
+        // Lancheira Voadora: arremesso com as duas mãos, em arco baixo, derruba
+        moveAnim = 'special';
+        this.spawnProjectile('lunchbox', f, 10.4, 2.2, 118, true, 0.42, 9, undefined, f.y + 0.95);
+      } else {
+        // Birra Turbo: se joga no chão girando e solta uma onda de choro rente ao chão
+        moveAnim = 'lowHeavy';
+        this.spawnProjectile('tears', f, 7.6, 0, 80, false, 0.5, 0, undefined, f.y + 0.35);
+        this.spawnSparks(f.x, f.y + 0.4, 0x7dd3fc, 14, true);
+      }
     }
 
     if (f.state !== 'transform') {
@@ -2789,7 +2828,7 @@ export class GameEngine {
     this.spawnFighters(p1, p2);
     this.clearEntities();
     this.matchToken++;
-    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart']);
+    this.warmupEffects(['cake', 'beerBlast', 'smoke', 'milk', 'superL', 'brigadeiro', 'food', 'notes', 'cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier']);
     this.warmupFighterTextures();
     this.screenMode = 'fight';
     this.updateProjection();
@@ -3579,7 +3618,7 @@ export class GameEngine {
       moveElapsed: f.moveElapsed,
       moveHitConnected: f.moveHitConnected,
       noGuardTimer: f.noGuardTimer,
-      gag: gag?.finisher ? { melee: gag.finisher === 'bundada' || gag.finisher === 'selfie' || gag.finisher === 'fininha' } : null,
+      gag: gag?.finisher ? { melee: gag.finisher === 'bundada' || gag.finisher === 'selfie' || gag.finisher === 'fininha' || gag.finisher === 'embora' } : null,
       canPray: isBatizado(f.id) && !f.prayUsed,
       blessed: (f.blessTimer ?? 0) > 0,
     };
@@ -3809,6 +3848,22 @@ export class GameEngine {
             opp.stateTimer = -1.0;
             this.spawnSparks(opp.x, opp.y + 2.0, 0xfde047, 14);
             this.spawnPop('TONTO!', opp.x, opp.y + 1.8, '#fde047');
+          }
+        }
+      }
+      if (m.finisher === 'embora' && !f.bundadaFxDone && f.moveElapsed >= activeStart) {
+        // "Não quero ir embora!": birra no chão — empurra quem está perto e trava de pena
+        f.bundadaFxDone = true;
+        this.snd.playClip(f.id, 'birra', 0, true);
+        this.spawnSparks(f.x, f.y + 0.5, 0x7dd3fc, 16, true);
+        this.spawnPop('NÃO QUERO IR EMBORA!', f.x, f.y + 1.6, '#f9a8d4');
+        const d = Math.abs(opp.x - f.x);
+        if (d < 3.2 && Math.abs(opp.y - f.y) < 1.6) {
+          this.applyHit(f, opp, 30, 1.0, 0.1, true, false);
+          if (opp.state === 'hitstun') {
+            opp.stateTimer = -0.8;
+            opp.vx = Math.sign(opp.x - f.x || f.facing) * 5.5;
+            this.spawnPop('TADINHA...', opp.x, opp.y + 1.8, '#f9a8d4');
           }
         }
       }
@@ -4240,7 +4295,7 @@ export class GameEngine {
       const hitDist = Math.hypot(p.x - target.x, p.y - (target.y + 1.0));
       // cigarros voam em alturas diferentes: acertam o corpo inteiro (canela até a cabeça)
       const bodyHit =
-        ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart'].includes(p.kind) &&
+        ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier'].includes(p.kind) &&
         Math.abs(p.x - target.x) <= p.radius + 0.42 &&
         p.y >= target.y + 0.25 &&
         p.y <= target.y + 2.1;

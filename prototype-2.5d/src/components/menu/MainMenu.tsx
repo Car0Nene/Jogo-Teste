@@ -199,6 +199,8 @@ export function MainMenu({
       tainara: 'trabalho',
       davi: 'videogame',
       vinicius: 'corte',
+      alana: 'risada',
+      mateus: 'risada',
     };
     soundEngine.playClip(id, clipMap[id], 300, true);
   };

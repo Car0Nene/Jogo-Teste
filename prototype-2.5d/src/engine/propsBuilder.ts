@@ -28,10 +28,15 @@ export type ProjectileKind =
   | 'count2'
   | 'count3'
   | 'clipper'
-  | 'cart';
+  | 'cart'
+  | 'lunchbox'
+  | 'tears'
+  | 'cry'
+  | 'diaper'
+  | 'pacifier';
 
 /** Projéteis de golpes cômicos desenhados em código (canvas), sem atlas. */
-const CANVAS_KINDS = ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart'] as const;
+const CANVAS_KINDS = ['cigarette', 'chinelo', 'pizza', 'pan', 'rice', 'controller', 'count1', 'count2', 'count3', 'clipper', 'cart', 'lunchbox', 'tears', 'cry', 'diaper', 'pacifier'] as const;
 type CanvasKind = (typeof CANVAS_KINDS)[number];
 export function isCanvasProjectile(kind: ProjectileKind): kind is CanvasKind {
   return (CANVAS_KINDS as readonly string[]).includes(kind);
@@ -109,6 +114,11 @@ const PROJECTILE_VISUAL: Record<
   count3: { targetHeight: 1.25, emissive: 0, emissiveIntensity: 0, glowHex: 0xef4444 },
   clipper: { targetHeight: 0.55, emissive: 0, emissiveIntensity: 0, glowHex: 0x93c5fd },
   cart: { targetHeight: 1.0, emissive: 0, emissiveIntensity: 0, glowHex: 0xfacc15 },
+  lunchbox: { targetHeight: 0.6, emissive: 0, emissiveIntensity: 0, glowHex: 0xf9a8d4 },
+  tears: { targetHeight: 0.9, emissive: 0, emissiveIntensity: 0, glowHex: 0x7dd3fc },
+  cry: { targetHeight: 1.4, emissive: 0, emissiveIntensity: 0, glowHex: 0x7dd3fc },
+  diaper: { targetHeight: 1.3, emissive: 0, emissiveIntensity: 0, glowHex: 0xa3e635 },
+  pacifier: { targetHeight: 0.45, emissive: 0, emissiveIntensity: 0, glowHex: 0x7dd3fc },
 };
 
 type Draw = (g: CanvasRenderingContext2D, W: number, H: number) => void;
@@ -302,6 +312,106 @@ const CANVAS_DRAW: Record<Exclude<CanvasKind, 'cigarette'>, [number, number, Dra
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('OFERTA!', W * 0.63, H * 0.125);
+  }],
+  // lancheira cor-de-rosa genérica (sem personagens), com corações de adesivo
+  lunchbox: [420, 320, (g, W, H) => {
+    g.fillStyle = '#ffffff';
+    roundRect(g, W * 0.36, H * 0.04, W * 0.28, H * 0.22, H * 0.08);
+    g.fill();
+    g.fillStyle = 'rgba(0,0,0,0)';
+    g.clearRect(W * 0.41, H * 0.1, W * 0.18, H * 0.12);
+    g.fillStyle = '#f472b6';
+    roundRect(g, W * 0.06, H * 0.2, W * 0.88, H * 0.74, H * 0.12);
+    g.fill();
+    g.fillStyle = '#f9a8d4';
+    roundRect(g, W * 0.06, H * 0.2, W * 0.88, H * 0.2, H * 0.1);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.fillRect(W * 0.45, H * 0.36, W * 0.1, H * 0.1);
+    const heart = (x: number, y: number, r: number, col: string) => {
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(x - r * 0.5, y, r * 0.55, 0, Math.PI * 2);
+      g.arc(x + r * 0.5, y, r * 0.55, 0, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.moveTo(x - r * 1.02, y + r * 0.15); g.lineTo(x, y + r * 1.3); g.lineTo(x + r * 1.02, y + r * 0.15);
+      g.fill();
+    };
+    heart(W * 0.28, H * 0.62, H * 0.1, '#fde047');
+    heart(W * 0.72, H * 0.68, H * 0.08, '#ffffff');
+    heart(W * 0.52, H * 0.76, H * 0.06, '#a78bfa');
+  }],
+  // onda de choro: gotas azuis rolando rente ao chão
+  tears: [480, 300, (g, W, H) => {
+    g.strokeStyle = 'rgba(125,211,252,0.75)';
+    g.lineWidth = H * 0.05;
+    for (let i = 0; i < 3; i++) {
+      g.beginPath();
+      g.arc(W * 0.12, H * 0.95, W * (0.3 + i * 0.22), -0.9, -0.05);
+      g.stroke();
+    }
+    const drop = (x: number, y: number, r: number) => {
+      g.fillStyle = '#38bdf8';
+      g.beginPath();
+      g.moveTo(x, y - r * 1.8);
+      g.quadraticCurveTo(x + r * 1.1, y - r * 0.2, x, y + r);
+      g.quadraticCurveTo(x - r * 1.1, y - r * 0.2, x, y - r * 1.8);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.8)';
+      g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.22, 0, Math.PI * 2); g.fill();
+    };
+    drop(W * 0.55, H * 0.55, H * 0.12);
+    drop(W * 0.75, H * 0.35, H * 0.1);
+    drop(W * 0.88, H * 0.7, H * 0.09);
+    drop(W * 0.4, H * 0.3, H * 0.08);
+  }],
+  // onda sonora do choro do bebê (arcos azuis e lágrimas)
+  cry: [440, 420, (g, W, H) => {
+    g.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      g.strokeStyle = `rgba(${i % 2 ? '186,230,253' : '56,189,248'},${0.9 - i * 0.15})`;
+      g.lineWidth = H * (0.07 - i * 0.01);
+      g.beginPath();
+      g.arc(W * 0.02, H * 0.5, W * (0.28 + i * 0.22), -0.85, 0.85);
+      g.stroke();
+    }
+    g.fillStyle = '#e0f2fe';
+    for (const [x, y, r] of [[0.5, 0.18, 0.04], [0.72, 0.82, 0.035], [0.88, 0.3, 0.03]]) {
+      g.beginPath(); g.arc(W * x, H * y, H * r, 0, Math.PI * 2); g.fill();
+    }
+  }],
+  // nuvem verde da fralda, com uma fralda no meio e mosquinhas
+  diaper: [460, 400, (g, W, H) => {
+    g.fillStyle = 'rgba(163,230,53,0.55)';
+    for (const [x, y, r] of [[0.3, 0.55, 0.26], [0.55, 0.42, 0.3], [0.75, 0.58, 0.24], [0.5, 0.68, 0.24], [0.2, 0.4, 0.16]]) {
+      g.beginPath(); g.arc(W * x, H * y, H * r, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = 'rgba(132,204,22,0.55)';
+    g.beginPath(); g.arc(W * 0.5, H * 0.55, H * 0.2, 0, Math.PI * 2); g.fill();
+    // fralda
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(W * 0.36, H * 0.42); g.lineTo(W * 0.64, H * 0.42); g.lineTo(W * 0.6, H * 0.56);
+    g.quadraticCurveTo(W * 0.5, H * 0.72, W * 0.4, H * 0.56); g.closePath(); g.fill();
+    g.fillStyle = '#7dd3fc';
+    g.fillRect(W * 0.36, H * 0.42, W * 0.05, H * 0.05); g.fillRect(W * 0.59, H * 0.42, W * 0.05, H * 0.05);
+    // mosquinhas
+    g.fillStyle = '#1f2937';
+    for (const [x, y] of [[0.22, 0.2], [0.8, 0.25], [0.86, 0.75], [0.15, 0.72]]) {
+      g.beginPath(); g.arc(W * x, H * y, H * 0.018, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(W * x - 6, H * y - 7, 6, 3, -0.5, 0, Math.PI * 2); g.stroke();
+    }
+  }],
+  // chupeta azul
+  pacifier: [300, 240, (g, W, H) => {
+    g.strokeStyle = '#38bdf8'; g.lineWidth = H * 0.07;
+    g.beginPath(); g.arc(W * 0.28, H * 0.5, H * 0.22, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#7dd3fc';
+    roundRect(g, W * 0.45, H * 0.18, W * 0.14, H * 0.64, H * 0.06); g.fill();
+    g.fillStyle = 'rgba(253,230,138,0.95)';
+    g.beginPath(); g.ellipse(W * 0.76, H * 0.5, W * 0.18, H * 0.16, 0, 0, Math.PI * 2); g.fill();
   }],
   count1: [300, 300, comicText('1', '#facc15')],
   count2: [300, 300, comicText('2', '#fb923c')],

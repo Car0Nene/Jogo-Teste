@@ -24,7 +24,9 @@ test('loads the game and accepts fight controls at this viewport', async ({ page
   const characterScreen = page.locator('.ff-character-select-screen');
   await expect(characterScreen).toBeVisible();
   expect(await characterScreen.evaluate((screen) => screen.scrollHeight <= screen.clientHeight)).toBeTruthy();
-  await expect(page.locator('.ff-character-roster-card')).toHaveCount(10);
+  // 10 lutadores + 2 secretos (bebês) em silhueta até terminar a história
+  await expect(page.locator('.ff-character-roster-card')).toHaveCount(12);
+  await expect(page.locator('.ff-character-roster-card.is-locked')).toHaveCount(2);
   for (const card of await page.locator('.ff-character-roster-card').all()) {
     await expect(card).toBeVisible();
   }
@@ -42,7 +44,7 @@ test('loads the game and accepts fight controls at this viewport', async ({ page
     }
   }
   const rosterImages = page.locator('.ff-character-roster-card img');
-  await expect(rosterImages).toHaveCount(10);
+  await expect(rosterImages).toHaveCount(12);
   for (const image of await rosterImages.all()) {
     await expect.poll(() => image.evaluate((img) => img.complete && img.naturalWidth > 0)).toBeTruthy();
     expect(await image.evaluate((img) => {

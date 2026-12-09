@@ -4,9 +4,9 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { ACHIEVEMENTS, ENDINGS, type Achievement } from '../data/progression';
-import { FIGHTERS, FIGHTER_LIST, type FighterId } from '../data/fighters';
+import { FIGHTERS, FIGHTER_LIST, SECRET_FIGHTER_LIST, type FighterId } from '../data/fighters';
 import { TRIALS, trialKey, trialCount } from '../data/trials';
-import { onAchievement, onTrialComplete } from '../services/progression';
+import { onAchievement, onTrialComplete, playableFighters, SECRET_UNLOCK_ACHIEVEMENT } from '../services/progression';
 import { useSave } from '../services/save';
 import { soundEngine } from '../engine/audio';
 import { FighterPortrait } from './FighterBadgeSvg';
@@ -61,6 +61,58 @@ export function AchievementToasts() {
       <div className="min-w-0">
         <div className="text-xs font-bold uppercase tracking-wider text-amber-300">{cur.title}</div>
         <div className="truncate font-display text-lg font-extrabold text-white">{cur.text}</div>
+      </div>
+    </div>
+  );
+}
+
+// --------------------------------------------------------------------------------------------
+// Lutadores secretos liberados (ao terminar o Modo História)
+// --------------------------------------------------------------------------------------------
+export function SecretFightersUnlocked() {
+  const [open, setOpen] = useState(false);
+  useEffect(
+    () =>
+      onAchievement((a: Achievement) => {
+        if (a.id !== SECRET_UNLOCK_ACHIEVEMENT) return;
+        setOpen(true);
+        SECRET_FIGHTER_LIST.forEach((f, i) => soundEngine.playClip(f.id, 'cast_select', 900 + i * 1700, true));
+      }),
+    []
+  );
+  if (!open) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Novos lutadores liberados"
+      data-testid="secret-unlock"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4 animate-banner-pop"
+    >
+      <div className="w-full max-w-2xl border-2 border-pink-300/70 bg-[#140f1c]/95 p-5 text-center shadow-2xl">
+        <div className="text-xs font-bold uppercase tracking-[0.3em] text-pink-300">Modo História concluído</div>
+        <h2 className="mt-1 font-display text-3xl font-black italic text-white sm:text-4xl">NOVOS LUTADORES LIBERADOS!</h2>
+        <div className="mt-4 flex flex-wrap justify-center gap-4">
+          {SECRET_FIGHTER_LIST.map((f) => (
+            <div key={f.id} className="w-40 border border-white/15 bg-black/40 p-2">
+              <FighterPortrait id={f.id} size="lg" className="mx-auto" />
+              <div className="mt-1 font-display text-xl font-extrabold text-white">{f.name}</div>
+              <div className="text-xs text-pink-200">{f.roleTitle}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-stone-300">Os bebês da família já podem lutar em todos os modos. Cuidado com a birra!</p>
+        <button
+          type="button"
+          data-ff-autofocus=""
+          onClick={() => {
+            soundEngine.playUi('confirm');
+            setOpen(false);
+          }}
+          className="mt-4 bg-gradient-to-r from-pink-400 to-amber-400 px-6 py-2 font-display text-lg font-black text-black"
+        >
+          OBA!
+        </button>
       </div>
     </div>
   );
@@ -139,7 +191,7 @@ export function EndingsGallery() {
       <h2 className="font-display text-3xl font-extrabold text-white">Finais do Arcade</h2>
       <p className="text-sm text-stone-300">Termine o Arcade com cada lutador para liberar o final dele.</p>
       <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
-        {FIGHTER_LIST.map((f) => {
+        {playableFighters().map((f) => {
           const got = save.unlocks.includes(`final_${f.id}`);
           return (
             <button

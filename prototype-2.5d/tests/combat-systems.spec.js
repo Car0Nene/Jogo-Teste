@@ -88,8 +88,8 @@ test('sons de esforço e dor: 6 por personagem, existem e respeitam as falas', a
     const { EFFORT_CAST, effortUrls, soundEngine } = await import('/src/engine/audio.ts');
     return { cast: EFFORT_CAST, urls: EFFORT_CAST.flatMap((w) => effortUrls(w)), hasApi: typeof soundEngine.playEffort === 'function' };
   });
-  expect(r.cast).toHaveLength(10);
-  expect(r.urls).toHaveLength(60);
+  expect(r.cast).toHaveLength(12); // 10 da família + os 2 bebês (sons de bebê gerados)
+  expect(r.urls).toHaveLength(72);
   expect(r.hasApi).toBe(true);
   for (const u of r.urls) expect((await request.get(u)).status(), u).toBe(200);
 });

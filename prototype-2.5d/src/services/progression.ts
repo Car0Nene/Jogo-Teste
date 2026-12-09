@@ -7,7 +7,7 @@
  */
 import type { GameEvent, GameMode } from '../engine/GameEngine';
 import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID, type Achievement } from '../data/progression';
-import { FIGHTER_LIST, type FighterId } from '../data/fighters';
+import { FIGHTER_LIST, SECRET_FIGHTER_LIST, type FighterId } from '../data/fighters';
 import { TRIALS, trialKey } from '../data/trials';
 import { saveStore } from './save';
 
@@ -32,6 +32,16 @@ export function onTrialComplete(fn: TrialListener) {
 
 export function hasAchievement(id: string): boolean {
   return id in saveStore.data.achievements;
+}
+
+/** Os lutadores secretos (os bebês) entram no elenco depois de terminar o Modo História. */
+export const SECRET_UNLOCK_ACHIEVEMENT = 'historia';
+export function secretFightersUnlocked(): boolean {
+  return hasAchievement(SECRET_UNLOCK_ACHIEVEMENT);
+}
+/** Elenco jogável agora: os 10 de sempre e, depois da história, os secretos. */
+export function playableFighters() {
+  return secretFightersUnlocked() ? [...FIGHTER_LIST, ...SECRET_FIGHTER_LIST] : FIGHTER_LIST;
 }
 
 /** Libera a conquista (uma vez só) e avisa a tela. */
