@@ -314,7 +314,7 @@ export const CAST_VARIANTS: Record<string, Partial<Record<'win' | 'ko' | 'taunt'
   tainara: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
   davi: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
   vinicius: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  dada: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
+  dada: { win: ['win2', 'win3', 'win4'], ko: ['ko2', 'ko3', 'ko4'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
   pedro: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
   daniel: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
 };
@@ -323,6 +323,13 @@ for (const [id, byEvent] of Object.entries(CAST_VARIANTS)) {
   for (const files of Object.values(byEvent)) {
     for (const file of files ?? []) clips[`cast_${file}`] = assetUrl(`/assets/voice/elenco/${id}/${file}.mp3`);
   }
+}
+
+/** Falas extras da tela de escolha (sorteadas junto com a fala de seleção de sempre). */
+export const SELECT_VARIANTS: Record<string, string[]> = { dada: ['select2', 'select3'] };
+for (const [id, files] of Object.entries(SELECT_VARIANTS)) {
+  const clips = (CLIPS[id] ??= {});
+  for (const file of files) clips[`cast_${file}`] = assetUrl(`/assets/voice/elenco/${id}/${file}.mp3`);
 }
 
 /** Provocações a dois (elenco clonado): bt_<adversário> = /assets/voice/elenco/<quem>/bt-<adversário>.mp3 */
@@ -969,7 +976,8 @@ class SoundEngine {
     if (this.currentDaviVoice && this.activeVoices.has(this.currentDaviVoice)) return false;
     const now = performance.now();
     if (who !== 'narrator' && now - this.lastVoiceTime < throttleMs) return false;
-    if (who === 'davi' && [...this.activeVoices].some((v) => !this.isEffort(v))) return false;
+    // Davi não atropela a fala de ninguém — mas o narrador ("Round 1… Fight!") não conta
+    if (who === 'davi' && [...this.activeVoices].some((v) => !this.isEffort(v) && v !== this.currentAnnouncer)) return false;
     this.lastVoiceTime = now;
     if (replacePrevious) {
       for (const v of [...this.activeVoices]) {

@@ -14,7 +14,7 @@ import {
 import { FIGHTERS, FIGHTER_LIST, SECRET_FIGHTER_LIST, isSecretFighter, FighterId } from '../../data/fighters';
 import { secretFightersUnlocked } from '../../services/progression';
 import { STAGE_LIST } from '../../data/stages';
-import { castKey, hasClip, soundEngine } from '../../engine/audio';
+import { SELECT_VARIANTS, castKey, hasClip, soundEngine } from '../../engine/audio';
 import { CpuDifficulty, GameMode } from '../../engine/GameEngine';
 import { AnimatedFighterCanvas, FighterPortrait } from '../FighterBadgeSvg';
 import { batizadoLabel, isBatizado } from '../../data/igreja';
@@ -57,7 +57,16 @@ const VOICE_SELECT_CLIP: Record<FighterId, string> = {
   mateus: 'risada',
   dada: 'simSenhora',
 };
-const selectClip = (id: FighterId) => (hasClip(id, VOICE_SELECT_CLIP[id]) ? VOICE_SELECT_CLIP[id] : castKey('select'));
+// cada escolha sorteia entre as falas de seleção do personagem, sem repetir a última
+const lastSelectClip: Partial<Record<FighterId, string>> = {};
+const selectClip = (id: FighterId) => {
+  const all = [VOICE_SELECT_CLIP[id], castKey('select'), ...(SELECT_VARIANTS[id] ?? []).map((k) => `cast_${k}`)].filter((k) => hasClip(id, k));
+  if (!all.length) return castKey('select');
+  const pool = all.length > 1 ? all.filter((k) => k !== lastSelectClip[id]) : all;
+  const key = pool[Math.floor(Math.random() * pool.length)];
+  lastSelectClip[id] = key;
+  return key;
+};
 
 export function CharacterSelectScreen({
   gameMode,

@@ -23,6 +23,7 @@ import { FUN_LINES, type FunTrigger } from '../data/funLines';
 import { COUPLE_CHANCE, coupleKeys, isSpouse, type CoupleTrigger } from '../data/couples';
 import { BANTER, findBanter } from '../data/banter';
 import { fitsAudience, genderedKey } from '../data/family';
+import { INTRO_DUR } from '../data/introDur';
 import { BORDOES, PRAYER, igKey, igrejaDur, isBatizado, isFeminino, type IgrejaKey } from '../data/igreja';
 import { assetUrl } from '../assetUrl';
 import { STAGES, StageId } from '../data/stages';
@@ -1193,6 +1194,15 @@ export class GameEngine {
       this.introQueue = banter
         ? banter.lines.map((l) => ({ speaker: (l.who === p1 ? 'p1' : 'p2') as 'p1' | 'p2', text: clipText(l.who, l.key) ?? '', clip: l }))
         : pickIntroDialogue(p1, p2, rand);
+      // conversa de uma fala só (o bebê, por exemplo, não tem resposta gravada): o outro responde com a própria
+      // fala de entrada, para os dois aparecerem na apresentação
+      if (banter && banter.lines.length === 1) {
+        const other = banter.lines[0].who === p1 ? p2 : p1;
+        const key = castKeyVariant(other, 'intro', (k) => fitsAudience(other, k, banter.lines[0].who));
+        if (hasClip(other, key)) {
+          this.introQueue.push({ speaker: other === p1 ? 'p1' : 'p2', text: clipText(other, key) ?? '', clip: { who: other, key, dur: INTRO_DUR[`${other}/${key.replace('cast_', '')}`] ?? 2.6 } });
+        }
+      }
     }
     this.introIndex = 0;
     this.introLineTimer = this.introQueue[0]?.clip ? this.introQueue[0].clip.dur + 0.4 : 2.2;

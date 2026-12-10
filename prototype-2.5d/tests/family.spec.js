@@ -195,3 +195,30 @@ test('provocação mira o adversário; batizado não fala só de igreja', async 
     expect(c.igreja / c.total, pair).toBeLessThan(0.25);
   }
 });
+
+test('bebês e Davi entram na apresentação e na luta', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(120000);
+  await page.goto('/?nointro=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  const r = await page.evaluate(() => {
+    const e = window.__ffEngine;
+    const out = {};
+    for (const [a, b] of [['carlos', 'mateus'], ['daniel', 'alana'], ['tainara', 'alana']]) {
+      e.startMatch(a, b, 'padaria', 'versus', 'normal');
+      out[`${a}-${b}`] = e.introQueue.map((l) => l.clip?.who);
+      e.skipIntro();
+    }
+    // Davi não fica mudo só porque o narrador está falando
+    e.startMatch('davi', 'pedro', 'padaria', 'versus', 'normal');
+    e.skipIntro();
+    e.snd.lastVoiceTime = 0;
+    e.snd.playAnnouncer('fight');
+    out.davi = e.snd.playClip('davi', 'cast_taunt', 0);
+    return out;
+  });
+  expect(r['carlos-mateus']).toEqual(['carlos', 'mateus']);
+  expect(r['daniel-alana']).toEqual(['daniel', 'alana']);
+  expect(r['tainara-alana']).toEqual(['tainara', 'alana']);
+  expect(r.davi).toBe(true);
+});
