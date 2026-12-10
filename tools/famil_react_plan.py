@@ -37,12 +37,12 @@ ROWS = {
         'slipped and fallen flat on the back on the floor, legs up in the air, covered in green goo, disgusted face',
     ),
     'paula': (
-        'wearing a kitchen apron, frantically scrubbing dishes with a sponge, exhausted and sweaty, messy hair',
+        'wearing a kitchen apron, making frantic dish-scrubbing motions with both empty hands at waist height, exhausted and sweaty, messy hair',
         'knocked out lying flat on the back on the floor wearing a kitchen apron, a big bump on the head, dizzy spiral eyes',
     ),
     'franciely': (
-        'blasted backwards by a powerful jet of milk, completely soaked white, sliding back with arms flailing, spitting milk',
-        'lying on the floor soaked in milk, white milk mustache, milk dripping from the hair, spitting a little fountain of milk, dazed',
+        'back in the normal outfit (no apron), hit by a huge cartoon wave of milk, drenched with clothes and hair dripping wet, sliding backwards with arms flailing, cheeks puffed in surprise',
+        'sitting on the floor drenched and dripping wet with milk, funny milk mustache, wringing out the wet hair, dazed and grumpy',
     ),
     'daniel': (
         'leaning forward fighting a hurricane-force wind, hair and clothes blown straight back, cheeks flapping, eyes squinted',
@@ -81,6 +81,13 @@ ROWS = {
 }
 
 
+# regra extra por personagem (identidade que o modelo às vezes esquece)
+NOTE = {
+    'mateus': 'The baby stays inside the same red and yellow baby walker as in the reference in every standing or '
+              'sitting frame (only out of it when lying on the floor).',
+}
+
+
 def rows_of_sheet(n):
     """[(vencedor, 'a'|'b'), ...] das linhas da folha n (1..9)."""
     out = []
@@ -100,6 +107,8 @@ def prompt(loser, n):
         'text, no letters, no shadows on the background, no extra characters, no objects or props of any kind (the game adds them). All frames '
         'face right like the reference.'
     ]
+    if loser in NOTE:
+        lines.append(NOTE[loser])
     for i, (winner, ph) in enumerate(rows, 1):
         lines.append(f'Row {i} (4 frames, one continuous action): {ROWS[winner][0 if ph == "a" else 1]}.')
     return ' '.join(lines)
