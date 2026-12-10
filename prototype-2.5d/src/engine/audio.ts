@@ -328,15 +328,15 @@ for (const [id, byEvent] of Object.entries(CAST_VARIANTS)) {
 /** Provocações a dois (elenco clonado): bt_<adversário> = /assets/voice/elenco/<quem>/bt-<adversário>.mp3 */
 export const BANTER_FILES: Record<string, string[]> = {
   pedro: ['daniel', 'juraci', 'paula', 'franciely', 'davi', 'gabi', 'tainara', 'carlos', 'dada', 'vinicius'],
-  daniel: ['pedro', 'tainara', 'juraci', 'carlos', 'paula', 'franciely', 'gabi', 'davi', 'alana'],
-  juraci: ['pedro', 'paula', 'franciely', 'gabi', 'tainara', 'daniel', 'davi', 'mateus'],
+  daniel: ['pedro', 'tainara', 'juraci', 'carlos', 'paula', 'franciely', 'gabi', 'davi', 'alana', 'vinicius', 'dada'],
+  juraci: ['pedro', 'paula', 'franciely', 'gabi', 'tainara', 'daniel', 'davi', 'mateus', 'vinicius'],
   paula: ['pedro', 'juraci', 'franciely', 'gabi', 'tainara', 'carlos', 'daniel', 'davi', 'dada', 'vinicius'],
-  carlos: ['franciely', 'paula', 'gabi', 'tainara', 'daniel', 'pedro', 'mateus'],
-  franciely: ['carlos', 'gabi', 'juraci', 'paula', 'tainara', 'pedro', 'daniel', 'davi', 'mateus'],
-  tainara: ['daniel', 'juraci', 'paula', 'franciely', 'gabi', 'carlos', 'davi', 'pedro', 'alana'],
-  gabi: ['franciely', 'juraci', 'paula', 'tainara', 'carlos', 'daniel', 'davi', 'pedro', 'vinicius'],
+  carlos: ['franciely', 'paula', 'gabi', 'tainara', 'daniel', 'pedro', 'mateus', 'vinicius', 'dada'],
+  franciely: ['carlos', 'gabi', 'juraci', 'paula', 'tainara', 'pedro', 'daniel', 'davi', 'mateus', 'vinicius', 'dada'],
+  tainara: ['daniel', 'juraci', 'paula', 'franciely', 'gabi', 'carlos', 'davi', 'pedro', 'alana', 'vinicius', 'dada'],
+  gabi: ['franciely', 'juraci', 'paula', 'tainara', 'carlos', 'daniel', 'davi', 'pedro', 'vinicius', 'dada'],
   davi: ['juraci', 'pedro', 'paula', 'daniel', 'franciely', 'gabi', 'tainara', 'carlos', 'dada', 'vinicius'],
-  vinicius: ['juraci', 'pedro', 'paula', 'franciely', 'davi', 'gabi', 'carlos', 'tainara', 'daniel'],
+  vinicius: ['juraci', 'pedro', 'paula', 'franciely', 'davi', 'gabi', 'carlos', 'tainara', 'daniel', 'dada'],
   dada: ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'],
 };
 for (const [id, foes] of Object.entries(BANTER_FILES)) {

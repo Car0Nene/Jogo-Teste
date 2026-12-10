@@ -4,33 +4,33 @@ import type { FighterId } from './fighters';
 export interface BanterLine { who: FighterId; key: string; dur: number }
 export const BANTER: Array<{ a: FighterId; b: FighterId; weight?: number; lines: BanterLine[] }> = [
   // reações da família (vozes clonadas): entre as mulheres todo mundo é "fofa"
-  // Vinicius provoca cada um da família (Pedro, Paula, Davi e Gabi respondem)
-  // Dadá (voz pronta de senhor); Pedro, Paula e Davi respondem
+  // Vinicius provoca cada um da família; todos respondem
+  // Dadá (voz pronta de senhor); todos respondem
   { a: 'dada', b: 'juraci', weight: 2, lines: [{ who: 'dada', key: 'bt_juraci', dur: 4.23 }] },
-  { a: 'dada', b: 'carlos', weight: 2, lines: [{ who: 'dada', key: 'bt_carlos', dur: 4.7 }] },
+  { a: 'dada', b: 'carlos', weight: 2, lines: [{ who: 'dada', key: 'bt_carlos', dur: 4.7 }, { who: 'carlos', key: 'bt_dada', dur: 4.68 }] },
   { a: 'dada', b: 'pedro', weight: 2, lines: [{ who: 'dada', key: 'bt_pedro', dur: 3.21 }, { who: 'pedro', key: 'bt_dada', dur: 4.39 }] },
-  { a: 'dada', b: 'daniel', weight: 2, lines: [{ who: 'dada', key: 'bt_daniel', dur: 3.6 }] },
-  { a: 'dada', b: 'franciely', weight: 2, lines: [{ who: 'dada', key: 'bt_franciely', dur: 4.39 }] },
-  { a: 'dada', b: 'gabi', weight: 2, lines: [{ who: 'dada', key: 'bt_gabi', dur: 3.68 }] },
+  { a: 'dada', b: 'daniel', weight: 2, lines: [{ who: 'dada', key: 'bt_daniel', dur: 3.6 }, { who: 'daniel', key: 'bt_dada', dur: 2.61 }] },
+  { a: 'dada', b: 'franciely', weight: 2, lines: [{ who: 'dada', key: 'bt_franciely', dur: 4.39 }, { who: 'franciely', key: 'bt_dada', dur: 3.84 }] },
+  { a: 'dada', b: 'gabi', weight: 2, lines: [{ who: 'dada', key: 'bt_gabi', dur: 3.68 }, { who: 'gabi', key: 'bt_dada', dur: 3.40 }] },
   { a: 'dada', b: 'paula', weight: 2, lines: [{ who: 'dada', key: 'bt_paula', dur: 4.13 }, { who: 'paula', key: 'bt_dada', dur: 4.21 }] },
-  { a: 'dada', b: 'tainara', weight: 2, lines: [{ who: 'dada', key: 'bt_tainara', dur: 4.05 }] },
+  { a: 'dada', b: 'tainara', weight: 2, lines: [{ who: 'dada', key: 'bt_tainara', dur: 4.05 }, { who: 'tainara', key: 'bt_dada', dur: 3.42 }] },
   { a: 'dada', b: 'davi', weight: 2, lines: [{ who: 'dada', key: 'bt_davi', dur: 3.76 }, { who: 'davi', key: 'bt_dada', dur: 3.53 }] },
-  { a: 'dada', b: 'vinicius', weight: 2, lines: [{ who: 'dada', key: 'bt_vinicius', dur: 3.94 }] },
+  { a: 'dada', b: 'vinicius', weight: 2, lines: [{ who: 'dada', key: 'bt_vinicius', dur: 3.94 }, { who: 'vinicius', key: 'bt_dada', dur: 2.87 }] },
   // pais e bisa falando com os bebês (só os adultos falam)
   { a: 'carlos', b: 'mateus', weight: 2, lines: [{ who: 'carlos', key: 'bt_mateus', dur: 3.50 }] },
   { a: 'franciely', b: 'mateus', weight: 2, lines: [{ who: 'franciely', key: 'bt_mateus', dur: 2.95 }] },
   { a: 'juraci', b: 'mateus', weight: 2, lines: [{ who: 'juraci', key: 'bt_mateus', dur: 4.36 }] },
   { a: 'daniel', b: 'alana', weight: 2, lines: [{ who: 'daniel', key: 'bt_alana', dur: 2.46 }] },
   { a: 'tainara', b: 'alana', weight: 2, lines: [{ who: 'tainara', key: 'bt_alana', dur: 2.85 }] },
-  { a: 'vinicius', b: 'carlos', weight: 2, lines: [{ who: 'vinicius', key: 'bt_carlos', dur: 2.56 }] },
-  { a: 'vinicius', b: 'daniel', weight: 2, lines: [{ who: 'vinicius', key: 'bt_daniel', dur: 4.02 }] },
+  { a: 'vinicius', b: 'carlos', weight: 2, lines: [{ who: 'vinicius', key: 'bt_carlos', dur: 2.56 }, { who: 'carlos', key: 'bt_vinicius', dur: 3.24 }] },
+  { a: 'vinicius', b: 'daniel', weight: 2, lines: [{ who: 'vinicius', key: 'bt_daniel', dur: 4.02 }, { who: 'daniel', key: 'bt_vinicius', dur: 2.51 }] },
   { a: 'vinicius', b: 'davi', weight: 2, lines: [{ who: 'vinicius', key: 'bt_davi', dur: 3.34 }, { who: 'davi', key: 'bt_vinicius', dur: 2.80 }] },
-  { a: 'vinicius', b: 'franciely', weight: 2, lines: [{ who: 'vinicius', key: 'bt_franciely', dur: 2.8 }] },
+  { a: 'vinicius', b: 'franciely', weight: 2, lines: [{ who: 'vinicius', key: 'bt_franciely', dur: 2.8 }, { who: 'franciely', key: 'bt_vinicius', dur: 2.98 }] },
   { a: 'vinicius', b: 'gabi', weight: 2, lines: [{ who: 'vinicius', key: 'bt_gabi', dur: 3.19 }, { who: 'gabi', key: 'bt_vinicius', dur: 2.82 }] },
-  { a: 'vinicius', b: 'juraci', weight: 2, lines: [{ who: 'vinicius', key: 'bt_juraci', dur: 4.0 }] },
+  { a: 'vinicius', b: 'juraci', weight: 2, lines: [{ who: 'vinicius', key: 'bt_juraci', dur: 4.0 }, { who: 'juraci', key: 'bt_vinicius', dur: 3.16 }] },
   { a: 'vinicius', b: 'paula', weight: 2, lines: [{ who: 'vinicius', key: 'bt_paula', dur: 3.53 }, { who: 'paula', key: 'bt_vinicius', dur: 3.66 }] },
   { a: 'vinicius', b: 'pedro', weight: 2, lines: [{ who: 'vinicius', key: 'bt_pedro', dur: 4.08 }, { who: 'pedro', key: 'bt_vinicius', dur: 2.82 }] },
-  { a: 'vinicius', b: 'tainara', weight: 2, lines: [{ who: 'vinicius', key: 'bt_tainara', dur: 2.66 }] },
+  { a: 'vinicius', b: 'tainara', weight: 2, lines: [{ who: 'vinicius', key: 'bt_tainara', dur: 2.66 }, { who: 'tainara', key: 'bt_vinicius', dur: 3.87 }] },
   { a: 'pedro', b: 'daniel', weight: 2, lines: [{ who: 'pedro', key: 'bt_daniel', dur: 1.96 }, { who: 'daniel', key: 'bt_pedro', dur: 1.78 }] },
   { a: 'juraci', b: 'pedro', weight: 2, lines: [{ who: 'juraci', key: 'bt_pedro', dur: 2.72 }, { who: 'pedro', key: 'bt_juraci', dur: 1.18 }] },
   { a: 'pedro', b: 'paula', weight: 2, lines: [{ who: 'pedro', key: 'bt_paula', dur: 1.49 }, { who: 'paula', key: 'bt_pedro', dur: 4.78 }] },

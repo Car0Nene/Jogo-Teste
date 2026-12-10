@@ -1699,8 +1699,9 @@ export class GameEngine {
       for (const l of b.lines) if (l.who === f.id && (l.key.startsWith('bt_') || l.key.startsWith('vs'))) keys.add(l.key);
     }
     const all = [...keys].filter((k) => hasClip(f.id, k) && this.fits(f, k));
-    // não repete a última, a não ser que só exista uma fala para esse adversário
-    const pool = all.length > 1 ? all.filter((k) => k !== f.lastFunKey) : all;
+    // nunca repete a última: com uma fala só para esse adversário, a vez seguinte vai para as falas gerais
+    // (senão quem tem uma única fala para o rival — Dadá, por exemplo — repetia a mesma frase sempre)
+    const pool = all.filter((k) => k !== f.lastFunKey);
     if (!pool.length) return false;
     const key = pool[Math.floor(Math.random() * pool.length)];
     f.lastFunKey = key;
@@ -1710,7 +1711,7 @@ export class GameEngine {
   /** Áudio real da família feito para este adversário (FUN_LINES.vs), se houver. */
   private funSayVs(f: FighterRuntime, opp: FighterRuntime): boolean {
     const all = (FUN_LINES[f.id]?.vs?.[opp.id] ?? []).filter((k) => this.fits(f, k));
-    const pool = all.length > 1 ? all.filter((k) => k !== f.lastFunKey) : all;
+    const pool = all.filter((k) => k !== f.lastFunKey);
     if (!pool.length) return false;
     const key = pool[Math.floor(Math.random() * pool.length)];
     f.lastFunKey = key;
