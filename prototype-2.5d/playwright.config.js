@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const LAYOUT_SPECS = ['**/platform.spec.js', '**/controls.spec.js', '**/mobile-perf.spec.js'];
+
 export default defineConfig({
   testDir: './tests',
   reporter: 'list',
@@ -10,6 +12,8 @@ export default defineConfig({
   fullyParallel: !!process.env.CI,
   // o online depende da rede externa (sinalização/TURN): roda num job à parte, que não trava o deploy
   testIgnore: process.env.CI && !process.env.FF_ONLINE ? ['**/online.spec.js'] : [],
+  // só o desktop roda a lógica de luta; as outras telas rodam apenas os testes de layout/toque
+  // (assim as fatias do CI não ficam cheias de testes pulados e o trabalho pesado se divide por igual)
   projects: [
     {
       name: 'desktop-chromium',
@@ -17,18 +21,22 @@ export default defineConfig({
     },
     {
       name: 'mobile-chromium',
+      testMatch: LAYOUT_SPECS,
       use: { ...devices['Pixel 7'] },
     },
     {
       name: 'desktop-short-viewport',
+      testMatch: LAYOUT_SPECS,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 600 } },
     },
     {
       name: 'mobile-compact-portrait',
+      testMatch: LAYOUT_SPECS,
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 640 }, isMobile: true, hasTouch: true },
     },
     {
       name: 'mobile-compact-landscape',
+      testMatch: LAYOUT_SPECS,
       use: { ...devices['Pixel 7'], viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, isLandscape: true },
     },
   ],

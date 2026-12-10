@@ -1,4 +1,3 @@
-import { familCutin } from '../data/familVideos';
 import { getModel, modelHeight, preloadModels } from './models3d';
 import * as THREE from 'three';
 import { DesktopProfile, FightFraming, platform } from '../platform/platform';
@@ -58,7 +57,7 @@ import { HitEffects } from './fx/HitEffects';
 import { frameFight } from './camera/fightCamera';
 import { FxEvent, NetFighter, SnapshotBuffer, WorldSnap, packFighter } from './net/worldSync';
 import { gpuProfile, markGpuReset } from '../platform/gpuProfile';
-import { FAMILIALITIES, FamilView, preloadFamilModels, resetFamilLook, type FamilSimCtx } from './finishers/familialities';
+import { FAMILIALITIES, FamilView, preloadFamilModels, resetFamilLook, type FamilSimCtx, FAMIL_BEATS, familSlowAt, familHitCount, familPunch } from './finishers/familialities';
 import { EMPTY_INPUT, HOLD_BITS, PRESS_BITS, RollbackSession, stableHash, type HoldName, type InputFrame, type PressName, type RollbackMsg } from './net/rollback';
 
 /** Som desligado durante a re-simulação do rollback (o quadro refeito não toca de novo). */
@@ -193,7 +192,7 @@ export interface HudSnapshot {
   /** TERMINA ELE!: quem pode aplicar a FAMILIALITY (botão no lugar dos comandos) */
   finish?: { slot: 'p1' | 'p2' } | null;
   /** FAMILIALITY em andamento: nome da cena e de quem é */
-  familiality?: { who: FighterId; name: string; key: number; cutin?: boolean } | null;
+  familiality?: { who: FighterId; name: string; key: number; hit?: number } | null;
   /** legenda do comentarista (some sozinha) */
   commentary?: { text: string; key: number } | null;
   /** muda a cada flash branco de tela (selfie) */
@@ -3431,8 +3430,7 @@ export class GameEngine {
   private startFamiliality(f: FighterRuntime) {
     if (this.familId || this.finishWinner !== f.index || !this.fighters) return;
     this.familId = f.id;
-    // adultos: a cena em vídeo passa primeiro (tempo fixo); o roteiro começa em t = 0
-    this.familT = -familCutin(f.id);
+    this.familT = 0;
     this.familWinner = f.index;
     this.familKey++;
     this.finishWinner = null;
@@ -3465,21 +3463,14 @@ export class GameEngine {
     const w = this.familWinner === 0 ? f1 : f2;
     const l = this.familWinner === 0 ? f2 : f1;
     const prev = this.familT;
-    const t = prev + dt;
+    // câmera lenta logo depois de cada impacto (o roteiro inteiro anda mais devagar)
+    const sdt = dt * familSlowAt(this.familId, prev);
+    const t = prev + sdt;
     this.familT = t;
-    if (t < 0) {
-      // durante o vídeo os dois ficam parados de frente
-      for (const x of [w, l]) {
-        x.vx = 0;
-        x.vy = 0;
-      }
-      if (prev < -0.05 && t >= -0.05) this.emitHud();
-      return;
-    }
-    if (prev < 0) this.emitHud();
+    const beats = FAMIL_BEATS[this.familId];
     const ctx: FamilSimCtx = {
       t,
-      dt,
+      dt: sdt,
       w,
       l,
       once: (at, fn) => {
@@ -3498,6 +3489,42 @@ export class GameEngine {
       sparks: (x, y, color, n) => this.spawnSparks(x, y, color, n),
     };
     script.sim(ctx);
+    // Mortal Kombat: o vencedor executa o golpe (quadros próprios) e cada impacto pesa
+    const [a0, a1] = beats.act;
+    if (t >= a0 && t < a1) {
+      const anim = hasAnim(w.id, 'famil') ? 'famil' : beats.anim && hasAnim(w.id, beats.anim) ? beats.anim : 'special';
+      const len = a1 - a0;
+      if (!w.activeMove || w.activeMove.label !== 'FAMILIALITY' || w.activeMoveAnim !== anim) {
+        w.activeMove = {
+          id: 'combo', label: 'FAMILIALITY', startup: len * 0.45, active: len * 0.2, recovery: len * 0.35,
+          damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0, anim,
+        };
+        w.activeMoveAnim = anim;
+      }
+      w.state = 'attack';
+      w.moveElapsed = t - a0;
+      w.stateTimer = t - a0;
+    } else if (t >= a1 && hasAnim(w.id, 'familEnd') && w.state === 'victory') {
+      if (!w.activeMove || w.activeMoveAnim !== 'familEnd') {
+        w.activeMove = {
+          id: 'combo', label: 'FAMILIALITY', startup: 0.2, active: 0.4, recovery: 9,
+          damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0, anim: 'familEnd',
+        };
+        w.activeMoveAnim = 'familEnd';
+      }
+      w.state = 'attack';
+      w.moveElapsed = t - a1;
+      w.stateTimer = t - a1;
+    }
+    for (const h of beats.hits) {
+      if (prev < h && t >= h) {
+        this.snd.playHit(true, false);
+        this.shakeTimer = Math.max(this.shakeTimer, 0.5);
+        this.shakeAmp = Math.max(this.shakeAmp, 0.35);
+        this.spawnSparks(l.x, 1.2, 0xff2a2a, 26);
+        this.emitHud();
+      }
+    }
     w.x = Math.max(-ARENA_HALF_W, Math.min(ARENA_HALF_W, w.x));
     l.x = Math.max(-ARENA_HALF_W - 3, Math.min(ARENA_HALF_W + 3, l.x));
     this.stepPopTexts(dt);
@@ -3532,9 +3559,7 @@ export class GameEngine {
   private updateFamilVisual() {
     if (!this.fighters) return;
     const [f1, f2] = this.fighters;
-    if (this.familId && this.familWinner !== null && this.familT < 0) {
-      // vídeo na frente: a cena 3D fica como estava
-    } else if (this.familId && this.familWinner !== null) {
+    if (this.familId && this.familWinner !== null) {
       const script = FAMILIALITIES[this.familId];
       const w = this.familWinner === 0 ? f1 : f2;
       const l = this.familWinner === 0 ? f2 : f1;
@@ -3549,6 +3574,14 @@ export class GameEngine {
       }
       script.view(this.familView, this.familT, w, l);
       const c = script.cam(this.familT, w, l);
+      // zoom seco no adversário em cada impacto
+      const punch = familPunch(this.familId, this.familT);
+      if (punch > 0) {
+        const k = punch * 0.35;
+        c.pos = [c.pos[0] + (l.x - c.pos[0]) * k, c.pos[1], c.pos[2] - (c.pos[2] - 2.6) * k * 0.6];
+        c.look = [c.look[0] + (l.x - c.look[0]) * k, c.look[1], c.look[2]];
+        c.fov = c.fov * (1 - 0.18 * punch);
+      }
       const sx = this.shakeTimer > 0 ? (Math.random() - 0.5) * this.shakeAmp : 0;
       const sy = this.shakeTimer > 0 ? (Math.random() - 0.5) * this.shakeAmp : 0;
       this.camera.position.set(c.pos[0] + sx, c.pos[1] + sy, c.pos[2]);
@@ -4836,7 +4869,7 @@ export class GameEngine {
       cinematic: false,
       commentary: this.commentCaption,
       finish: this.finishWinner !== null && !this.familId ? { slot: this.finishWinner === 0 ? 'p1' : 'p2' } : null,
-      familiality: this.familId ? { who: this.familId, name: FAMILIALITIES[this.familId].name, key: this.familKey, cutin: this.familT < 0 } : null,
+      familiality: this.familId ? { who: this.familId, name: FAMILIALITIES[this.familId].name, key: this.familKey, hit: familHitCount(this.familId, this.familT) } : null,
       training:
         this.gameMode === 'training'
           ? {

@@ -70,6 +70,12 @@ EXTRA = {
     'mateus': {'especiais': {'rows': [[('lowLight', 4)], [('lowHeavy', 4)], [('special', 4)]],
                              'ref': 'special', 'ref_n': 1, 'anchor_low': 0.85}},
 }
+# FAMILIALITY no estilo Mortal Kombat: 8 quadros do golpe (linhas 1–2) e 4 da comemoração (linha 3)
+# Vinicius: agarrão, provocação e quadros de fala (folha extras.png)
+EXTRA['vinicius']['extras'] = {'rows': [[('grab', 4)], [('taunt', 4)], [('talk', 4)]], 'ref': 'grab', 'ref_n': 1, 'anchor_low': 0.85}
+_FAMIL_SHEET = {'rows': [[('famil', 4)], [('famil', 4)], [('familEnd', 4)]], 'ref': 'famil', 'ref_n': 1, 'anchor_low': 0.85}
+for _fid in ('juraci', 'carlos', 'pedro', 'paula', 'franciely', 'tainara', 'vinicius', 'dada', 'gabi'):
+    EXTRA.setdefault(_fid, {})['familiality'] = _FAMIL_SHEET
 # Animações com quadros já recortados (PNG com transparência), ex.: tirados de vídeo do Kling.
 # art-source/<id>-hd/<pasta>/<animação>/NN.png; substituem a animação de mesmo nome das folhas.
 # ref: animação cujo 1º quadro (postura de luta, de pé) vira a régua de escala.

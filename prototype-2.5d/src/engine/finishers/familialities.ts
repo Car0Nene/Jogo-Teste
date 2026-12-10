@@ -1079,3 +1079,44 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
 export function preloadFamilModels() {
   void preloadModels(FAMIL_MODELS);
 }
+
+// ------------------------------------------------------------------ apresentação "Mortal Kombat"
+/**
+ * Batidas de cada FAMILIALITY, no estilo dos Fatalities:
+ *  - act: janela [início, fim] em que o vencedor faz o golpe (animação 'famil' do atlas; sem ela, o especial);
+ *  - hits: instantes de impacto — câmera lenta, tela piscando, zoom no adversário e tremor.
+ * Depois do último impacto o vencedor comemora com 'familEnd' (sem ela, a pose de vitória normal).
+ */
+export interface FamilBeats {
+  act: [number, number];
+  hits: number[];
+  /** animação do golpe quando o lutador não tem quadros 'famil' (padrão: o especial) */
+  anim?: string;
+}
+export const FAMIL_BEATS: Record<FighterId, FamilBeats> = {
+  juraci: { act: [0.1, 1.5], hits: [1.2] },
+  carlos: { act: [0.2, 2.9], hits: [2.6] },
+  pedro: { act: [0.2, 2.5], hits: [2.2] },
+  paula: { act: [3.4, 4.6], hits: [4.3] },
+  franciely: { act: [0.4, 1.7], hits: [1.3, 3.6] },
+  daniel: { act: [0.3, 2.7], hits: [1.6, 2.4], anim: 'dance' },
+  tainara: { act: [0.3, 3.9], hits: [3.6] },
+  vinicius: { act: [1.1, 4.0], hits: [3.7] },
+  dada: { act: [0.2, 1.7], hits: [1.35] },
+  mateus: { act: [0.4, 1.3], hits: [0.9, 3.0] },
+  alana: { act: [0.2, 1.3], hits: [1.0] },
+  gabi: { act: [3.2, 4.3], hits: [4.0] },
+  davi: { act: [0.4, 1.8], hits: [1.5] },
+};
+/** câmera lenta logo depois de cada impacto (só o tempo do roteiro: igual no online/rollback) */
+export const FAMIL_SLOW = { dur: 0.45, scale: 0.3 };
+export const familSlowAt = (id: FighterId, t: number) =>
+  FAMIL_BEATS[id].hits.some((h) => t >= h && t < h + FAMIL_SLOW.dur) ? FAMIL_SLOW.scale : 1;
+/** quantos impactos já passaram em t */
+export const familHitCount = (id: FighterId, t: number) => FAMIL_BEATS[id].hits.filter((h) => t >= h).length;
+/** 1 logo no impacto, caindo a 0 em 0,5 s (zoom da câmera) */
+export const familPunch = (id: FighterId, t: number) => {
+  let k = 0;
+  for (const h of FAMIL_BEATS[id].hits) if (t >= h && t < h + 0.5) k = Math.max(k, 1 - (t - h) / 0.5);
+  return k;
+};

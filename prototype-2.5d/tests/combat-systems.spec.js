@@ -216,16 +216,6 @@ test('FAMILIALITY: no TERMINA ELE! os comandos viram um botão, que aplica o fin
   await expect(card).toBeVisible({ timeout: 15000 });
   await expect(card).toContainText('Entrega Expressa');
   await expect(btn).toHaveCount(0);
-  // adultos: a cena em vídeo abre o finalizador (crianças vão direto ao finalizador do motor)
-  await expect(page.getByTestId('familiality-video')).toBeVisible({ timeout: 15000 });
-  const { FAMIL_VIDEO_IDS, familVideoPath } = await page.evaluate(async () => {
-    const m = await import('/src/data/familVideos.ts');
-    return { FAMIL_VIDEO_IDS: [...m.FAMIL_VIDEO_IDS], familVideoPath: m.FAMIL_VIDEO_IDS.map((id) => m.familVideoPath(id)) };
-  });
-  expect(FAMIL_VIDEO_IDS).not.toContain('davi');
-  expect(FAMIL_VIDEO_IDS).toHaveLength(10);
-  for (const v of familVideoPath) expect((await page.request.get(v)).status(), v).toBe(200);
   await page.waitForFunction(() => window.__ffEngine.bannerText === 'FAMILIALITY!', null, { timeout: 120000 });
   await expect(card).toHaveCount(0);
-  await expect(page.getByTestId('familiality-video')).toHaveCount(0);
 });
