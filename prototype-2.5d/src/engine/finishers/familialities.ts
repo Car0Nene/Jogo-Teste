@@ -9,7 +9,7 @@
  * Os objetos vêm dos modelos 3D do jogo (Tripo) e de partículas simples.
  */
 import * as THREE from 'three';
-import type { FighterId } from '../../data/fighters';
+import { FIGHTERS, type FighterId } from '../../data/fighters';
 import { getModel, modelHeight, preloadModels, type ModelName } from '../models3d';
 
 export const FAMIL_MODELS: ModelName[] = ['bolo', 'arroz', 'pizza-caixa', 'leite-caixa', 'garrafa', 'prato', 'caixa-termica', 'praia-guarda-sol', 'caixa-som', 'panela', 'controle'];
@@ -237,7 +237,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
       });
       c.once(2.6, () => c.sfx('crowd_laugh', 0.6));
       // depois do impacto ele "sai" por cima do bolo
-      c.l.y = c.t < 2.4 ? 0 : 2.05 * easeOut((c.t - 2.4) / 0.4);
+      c.l.y = c.t < 2.4 ? 0 : 1.8 * easeOut((c.t - 2.4) / 0.4);
       c.l.vy = 0;
     },
     view(v, t, _w, l) {
@@ -254,9 +254,11 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
       if (t > 1.2) tint(l, 0x5a2e12, 0.75);
       if (t > 2.6) {
         const candle = v.mesh('vela', () => new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 8), std(0xfef3c7)));
-        candle.position.set(l.x, l.y + 2.45, 0.1);
+        // vela espetada na cabeça (acompanha a altura de cada um: bebê, criança ou adulto)
+        const head = l.y + 2.2 * (FIGHTERS[l.id]?.appearance?.heightScale ?? 1);
+        candle.position.set(l.x, head + 0.15, 0.1);
         const flame = v.mesh('chama', () => new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb020 })));
-        flame.position.set(l.x, l.y + 2.75 + Math.sin(t * 20) * 0.02, 0.1);
+        flame.position.set(l.x, head + 0.45 + Math.sin(t * 20) * 0.02, 0.1);
         flame.scale.setScalar(1 + Math.sin(t * 13) * 0.2);
       }
     },

@@ -28,7 +28,8 @@ ROWS = {
         'eyes, licking a finger, chocolate dripping',
     ),
     'carlos': (
-        'panicking and trapped with arms pinned to the sides, looking up as heavy boxes pile up in front, shouting, sweating',
+        'panicking and trapped with arms pinned stiff to the sides, looking up in fear at something heavy coming down from above, '
+        'shouting, sweating (empty hands, no boxes or objects drawn)',
         'squashed and exhausted, knees buckling under a heavy weight on the shoulders, cheeks puffed, dizzy spiral eyes, tongue out',
     ),
     'pedro': (
@@ -96,7 +97,7 @@ def prompt(loser, n):
         'body proportions, semi-realistic 2.5D HD art style and scale: create a NEW sprite sheet of the SAME character '
         f'with the SAME grid of {len(rows)} rows x 4 columns, every frame a full-body pose (comedic cartoon slapstick, '
         'expressive face), frames clearly separated with empty space, flat pure chroma green background (#00FF00), no '
-        'text, no letters, no shadows on the background, no extra characters, no props held unless described. All frames '
+        'text, no letters, no shadows on the background, no extra characters, no objects or props of any kind (the game adds them). All frames '
         'face right like the reference.'
     ]
     for i, (winner, ph) in enumerate(rows, 1):
@@ -105,7 +106,7 @@ def prompt(loser, n):
 
 
 def sheet_path(loser, n):
-    return ROOT / 'art-source' / 'famil-react' / loser / f'folha-{n}.png'
+    return ROOT / 'art-source' / 'famil-react' / loser / f'folha-{n}.jpg'
 
 
 def status():

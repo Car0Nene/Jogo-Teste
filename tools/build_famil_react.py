@@ -1,6 +1,6 @@
 """Monta os atlas das reações desenhadas das FAMILIALITIES a partir das folhas geradas.
 
-Entrada: art-source/famil-react/<perdedor>/folha-<n>.png (grade 4 x 3, fundo verde) — ver famil_react_plan.py.
+Entrada: art-source/famil-react/<perdedor>/folha-<n>.jpg (grade 4 x 3, fundo verde) — ver famil_react_plan.py.
 Saída:   prototype-2.5d/public/assets/sprites/famil/<vencedor>-<perdedor>.webp   (8 quadros: famA x4 + famB x4)
          art-source/famil-react/<perdedor>/frames.json
          prototype-2.5d/src/data/familReactAtlas.ts   (todas as duplas prontas)
