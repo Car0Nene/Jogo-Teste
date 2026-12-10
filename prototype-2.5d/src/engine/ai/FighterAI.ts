@@ -165,7 +165,6 @@ export class FighterAI {
   private lastWasBlock = false;
   /** hábitos do jogador (adaptação) */
   private habits = { attacks: 0, lows: 0, jumps: 0, specials: 0 };
-  private holds = new Set<HoldAction>();
   private lastHoldsKey = '';
 
   constructor(
@@ -493,7 +492,6 @@ export class FighterAI {
     const key = [...holds].sort().join(',');
     if (key === this.lastHoldsKey) return;
     this.lastHoldsKey = key;
-    this.holds = holds;
     out.setHolds(holds);
   }
 

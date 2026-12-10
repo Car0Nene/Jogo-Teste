@@ -20,7 +20,7 @@ import {
 import { frameAdvantage, lowMoves, moveFrames, DEFAULT_HITSTUN, GRAB_MOVE } from '../data/commands';
 import { CHAR_SPRITE_SCALE } from '../data/spriteAtlas';
 import { FUN_LINES, type FunTrigger } from '../data/funLines';
-import { isSpouse, coupleKey, COUPLE_CHANCE, type CoupleTrigger } from '../data/couples';
+import { COUPLE_CHANCE, coupleKeys, isSpouse, type CoupleTrigger } from '../data/couples';
 import { BANTER, findBanter } from '../data/banter';
 import { fitsAudience, genderedKey } from '../data/family';
 import { BORDOES, PRAYER, igKey, igrejaDur, isBatizado, isFeminino, type IgrejaKey } from '../data/igreja';
@@ -672,7 +672,6 @@ export class GameEngine {
   private handleContextLost = (e: Event) => {
     // impede o navegador de descartar o contexto de vez
     e.preventDefault();
-    this.contextLostTime = Date.now();
     markGpuReset();
     // suspende renderização para evitar erros adicionais com um contexto inválido
     this.renderSuspended = true;
@@ -1009,7 +1008,6 @@ export class GameEngine {
   }
 
   private renderSuspended = false;
-  private contextLostTime = 0;
   /** Online (convidado): a tela mostra o vídeo do anfitrião, então não precisa desenhar a cena local. */
   public setRenderSuspended(suspended: boolean) {
     this.renderSuspended = suspended;
@@ -1839,9 +1837,12 @@ export class GameEngine {
    */
   private coupleSay(f: FighterRuntime, trigger: CoupleTrigger, opp: FighterRuntime | undefined, delayMs = 0): boolean {
     if (!opp || !isSpouse(f.id, opp.id)) return false;
-    const key = coupleKey(trigger);
-    if (f.lastFunKey === key && trigger !== 'win' && trigger !== 'ko') return false;
+    const all = coupleKeys(f.id, trigger);
+    const fresh = all.filter((k) => k !== f.lastFunKey);
+    if (!fresh.length && trigger !== 'win' && trigger !== 'ko') return false;
     if (Math.random() >= COUPLE_CHANCE[trigger]) return false;
+    const pool = fresh.length ? fresh : all;
+    const key = pool[Math.floor(Math.random() * pool.length)];
     f.lastFunKey = key;
     if (delayMs > 0) {
       this.later(() => {
@@ -3308,7 +3309,6 @@ export class GameEngine {
     }
 
     if (this.matchPhase === 'intro' && this.introPreroll > 0) {
-      const p1 = this.fighters[0].id;
       const p2 = this.fighters[1].id;
       const before = this.introPrerollTotal - this.introPreroll;
       this.introPreroll -= dt;
@@ -3515,6 +3515,25 @@ export class GameEngine {
       w.state = 'attack';
       w.moveElapsed = t - a1;
       w.stateTimer = t - a1;
+    }
+    // o perdedor reage com quadros próprios: susto antes do golpe, o tranco no impacto e tonto depois
+    if (l.state === 'hitstun') {
+      const lastHit = beats.hits.filter((h) => t >= h).pop();
+      const pick: [string, number, boolean] | null =
+        lastHit === undefined ? ['reactShock', t, true] : t - lastHit < 0.7 ? ['reactHit', t - lastHit, false] : ['reactDizzy', t - lastHit - 0.7, true];
+      if (pick && hasAnim(l.id, pick[0])) {
+        const [anim, el, loop] = pick;
+        if (!l.activeMove || l.activeMoveAnim !== anim) {
+          l.activeMove = {
+            id: 'combo', label: 'FAMILIALITY', startup: 0.3, active: 0.2, recovery: 0.3,
+            damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0, anim,
+          };
+          l.activeMoveAnim = anim;
+        }
+        l.state = 'attack';
+        l.moveElapsed = loop ? el % 0.8 : Math.min(el, 0.79);
+        l.stateTimer = l.moveElapsed;
+      }
     }
     for (const h of beats.hits) {
       if (prev < h && t >= h) {

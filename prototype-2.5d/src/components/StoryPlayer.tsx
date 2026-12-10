@@ -1,5 +1,5 @@
 import { soundEngine } from '../engine/audio';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FastForward, X } from 'lucide-react';
 import { assetUrl } from '../assetUrl';
 import { FIGHTERS } from '../data/fighters';

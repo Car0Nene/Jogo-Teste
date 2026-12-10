@@ -8,7 +8,6 @@ import {
   Dumbbell,
   Gamepad2,
   Globe,
-  Lock,
   Maximize2,
   Minimize2,
   Settings,

@@ -1,5 +1,5 @@
 import { Diagnostics } from './engine/diagnostics';
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FIGHTERS, FIGHTER_LIST, FighterId } from './data/fighters';
 import {
   formatKeyCode,

@@ -39,6 +39,22 @@ export const COUPLE_TRIGGERS = Object.keys(FILE) as CoupleTrigger[];
 export const coupleKey = (trigger: CoupleTrigger): string => `cs_${FILE[trigger]}`;
 export const couplePath = (who: string, trigger: CoupleTrigger): string => `/assets/voice/elenco/${who}/cs-${FILE[trigger]}.mp3`;
 
+/**
+ * Falas extras de casal (variações): cs-<arquivo>2.mp3, cs-<arquivo>3.mp3…
+ * O jogo sorteia entre a fala base e as extras, sem repetir a última.
+ */
+export const COUPLE_EXTRA: Partial<Record<FighterId, Partial<Record<CoupleTrigger, number>>>> = {
+  gabi: { taunt: 2, knockdownOpp: 1, lowHp: 1, win: 1 },
+  vinicius: { taunt: 1, knockdownOpp: 1, lowHp: 1, win: 1, ko: 1 },
+};
+
+/** todas as chaves de clipe de casal de alguém num momento (base + variações) */
+export const coupleKeys = (who: FighterId | string, trigger: CoupleTrigger): string[] => {
+  const n = COUPLE_EXTRA[who as FighterId]?.[trigger] ?? 0;
+  return [coupleKey(trigger), ...Array.from({ length: n }, (_, i) => `${coupleKey(trigger)}${i + 2}`)];
+};
+export const couplePathFor = (who: string, key: string): string => `/assets/voice/elenco/${who}/cs-${key.slice(3)}.mp3`;
+
 /** Chance de a fala de casal tomar o lugar da fala comum em cada momento. */
 export const COUPLE_CHANCE: Record<CoupleTrigger, number> = {
   taunt: 0.6,

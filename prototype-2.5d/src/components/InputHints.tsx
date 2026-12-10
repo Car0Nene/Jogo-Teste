@@ -3,7 +3,6 @@
  * teclado (Enter / Esc / setas), Xbox (A / B / LB RB) ou PlayStation (✕ / ○ / L1 R1).
  * No toque não mostra nada (a tela já é tocável).
  */
-import React from 'react';
 import { detectPadFamily } from '../data/commands';
 import { usePlatform } from '../platform/platform';
 

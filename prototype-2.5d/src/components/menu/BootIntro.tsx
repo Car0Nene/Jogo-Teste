@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FIGHTER_LIST } from '../../data/fighters';
 import { soundEngine } from '../../engine/audio';
 

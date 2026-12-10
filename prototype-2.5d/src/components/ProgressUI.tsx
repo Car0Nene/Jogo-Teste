@@ -2,7 +2,7 @@
  * Interface da progressão: aviso de conquista, galeria de conquistas, finais do Arcade, escada do
  * Arcade e tela de final. Os dados vêm de data/progression.ts e o estado do salvo (services/save.ts).
  */
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ACHIEVEMENTS, ENDINGS, type Achievement } from '../data/progression';
 import { FIGHTERS, FIGHTER_LIST, SECRET_FIGHTER_LIST, type FighterId } from '../data/fighters';
 import { TRIALS, trialKey, trialCount } from '../data/trials';

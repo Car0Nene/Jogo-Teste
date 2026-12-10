@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { FIGHTERS, type FighterId } from '../data/fighters';
 import { BUSTS, mouthFrame } from '../data/busts';
 import { isSpouse } from '../data/couples';

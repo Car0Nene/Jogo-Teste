@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { assetUrl } from '../../assetUrl';
 import { FIGHTERS, FighterId } from '../../data/fighters';
 import { STAGES, StageId } from '../../data/stages';

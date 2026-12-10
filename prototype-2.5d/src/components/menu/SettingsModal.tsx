@@ -1,7 +1,7 @@
 import { gpuProfile, litePreference, setLitePreference } from '../../platform/gpuProfile';
 import { SystemPanel } from './SystemPanel';
 import { InputHints } from '../InputHints';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Gamepad2,
   Keyboard,

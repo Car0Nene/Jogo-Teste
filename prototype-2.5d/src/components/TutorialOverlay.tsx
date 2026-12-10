@@ -2,7 +2,7 @@
  * Tutorial guiado (no modo Treino, Carlos contra o boneco da Vó): uma lição por vez, com os ícones
  * da entrada em uso, conferida pelo que o motor marca como feito (TrainingSnapshot.done).
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { buttonGlyph, type GlyphPlatform } from '../data/commands';
 import { LESSONS } from '../data/progression';
 import type { Player1KeyBindings } from '../data/settings';

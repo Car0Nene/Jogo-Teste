@@ -1,10 +1,8 @@
-import React from 'react';
 import {
   ArrowLeft,
   BookOpen,
   Dumbbell,
   GraduationCap,
-  Lock,
   Swords,
   Users,
 } from 'lucide-react';
@@ -26,8 +24,6 @@ export function ModeSelectScreen({
   onStartStory,
   onStartTutorial,
 }: ModeSelectScreenProps) {
-  const [storyNotice, setStoryNotice] = React.useState(false);
-
   const cards = [
     {
       id: 'arcade',
@@ -190,14 +186,6 @@ export function ModeSelectScreen({
           ))}
         </div>
 
-        {storyNotice && (
-          <div
-            role="status"
-            className="mt-4 px-4 py-3 bg-[#1c1118] border border-rose-500/45 text-rose-200 text-sm text-center ff-chamfer-sm"
-          >
-            O Modo História está marcado como indisponível nesta build. Escolha Arcade, Versus, Treino ou Extras.
-          </div>
-        )}
       </main>
 
       <footer className="max-w-[1280px] w-full mx-auto text-xs text-stone-400 text-center">

@@ -82,21 +82,22 @@ test('família: falas com tratamento só tocam contra quem faz sentido', async (
   expect(r.juraciWinVsPaula).toEqual(['cast_win2']);
 });
 
-test('casais: cada cônjuge tem as 5 falas de casal gravadas, com legenda, e diálogo de abertura nos dois sentidos', async ({ page, request }, testInfo) => {
+test('casais: cada cônjuge tem as 5 falas de casal (e variações) gravadas, com legenda, e diálogo de abertura nos dois sentidos', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
   await page.goto('/');
   const r = await page.evaluate(async () => {
-    const { SPOUSE, COUPLE_TRIGGERS, coupleKey, couplePath, isSpouse } = await import('/src/data/couples.ts');
+    const { SPOUSE, COUPLE_TRIGGERS, coupleKeys, couplePathFor, isSpouse } = await import('/src/data/couples.ts');
     const { INTRO_MATCHUPS } = await import('/src/data/fighters.ts');
     const a = await import('/src/engine/audio.ts');
     const clips = [];
     for (const who of Object.keys(SPOUSE))
       for (const t of COUPLE_TRIGGERS)
-        clips.push({ who, t, path: couplePath(who, t), ok: a.hasClip(who, coupleKey(t)), text: a.clipText(who, coupleKey(t)) ?? '' });
+        for (const k of coupleKeys(who, t)) clips.push({ who, t: k, path: couplePathFor(who, k), ok: a.hasClip(who, k), text: a.clipText(who, k) ?? '' });
     const intros = Object.entries(SPOUSE).map(([a1, b1]) => ({ pair: `${a1}>${b1}`, ok: !!INTRO_MATCHUPS[`${a1}>${b1}`]?.length }));
     return { clips, intros, notSpouse: isSpouse('carlos', 'paula') || isSpouse('pedro', 'tainara') || isSpouse('davi', 'gabi') };
   });
-  expect(r.clips.length).toBe(50);
+  // 10 cônjuges x 5 momentos + 10 variações de Gabi e Vinicius
+  expect(r.clips.length).toBe(60);
   for (const c of r.clips) {
     expect(c.ok, `${c.who} ${c.t}`).toBe(true);
     expect(c.text.length, `${c.who} ${c.t} sem legenda`).toBeGreaterThan(5);

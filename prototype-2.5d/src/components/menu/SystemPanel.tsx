@@ -2,7 +2,7 @@
  * Ajustes → Sistema: versão do jogo, progresso salvo (aparelho e nuvem), levar o progresso para
  * outro aparelho, relatório de erros e limpeza dos dados locais.
  */
-import React, { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { errorLog } from '../../services/errorLog';
 import { saveStore, syncWithCloud, useCloudSave, useSave } from '../../services/save';
 import { useAccountSnapshot } from '../../services/useAccount';

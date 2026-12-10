@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { FighterId } from '../data/fighters';
 import { FIGHTERS } from '../data/fighters';

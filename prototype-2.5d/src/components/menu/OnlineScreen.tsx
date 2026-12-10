@@ -1,7 +1,7 @@
-import React, { FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
+import { FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, Check, Copy, Crown, Globe, Link2, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
 import { playableFighters } from '../../services/progression';
-import { FIGHTERS, FighterId } from '../../data/fighters';
+import { FIGHTERS } from '../../data/fighters';
 import { STAGES, StageId } from '../../data/stages';
 import { soundEngine } from '../../engine/audio';
 import { accountService } from '../../services/account';

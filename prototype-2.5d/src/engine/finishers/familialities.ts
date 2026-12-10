@@ -237,7 +237,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
       c.l.y = c.t < 2.4 ? 0 : 2.05 * easeOut((c.t - 2.4) / 0.4);
       c.l.vy = 0;
     },
-    view(v, t, w, l) {
+    view(v, t, _w, l) {
       const fall = clamp01((t - 0.2) / 1.0);
       const cake = v.model('bolo', 'bolo', 2.2);
       if (cake) {
@@ -285,7 +285,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
       }
       c.w.vy = 0;
     },
-    view(v, t, w, l) {
+    view(v, t, _w, l) {
       // torre de caixas de pizza na frente do perdedor: só a cabeça fica de fora
       for (let i = 0; i < 8; i++) {
         const t0 = 0.3 + i * 0.28;
@@ -395,7 +395,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
       });
       c.once(4.7, () => c.sfx('crowd_laugh', 0.6));
     },
-    view(v, t, w, l) {
+    view(v, t, _w, l) {
       // pilhas de pratos crescendo ao lado do perdedor
       // pratos 3D empilhando um a um (se o modelo não carregou, discos simples)
       let has3d = false;
@@ -446,7 +446,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
       }
       if (t > 4.3) l.rig.billboardGroup.scale.y = 1 - 0.15 * Math.abs(Math.sin((t - 4.3) * 18)) * Math.exp(-(t - 4.3) * 4);
     },
-    cam(t, w, l) {
+    cam(t, _w, l) {
       return shot(close(l, 0.2, 5.2, 1.4), { pos: [l.x, 2.4, 6.6], look: [l.x, 1.2, 0], fov: 40 }, (t - 3.2) / 0.8);
     },
   },
@@ -597,7 +597,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
         c.sfx('crowd_laugh', 0.6);
       });
     },
-    view(v, t, w, l) {
+    view(v, t, _w, l) {
       const fill = easeOut((t - 0.8) / 2.8);
       v.particles('graos', 400, 0xfffbeb, 'grain', (i) => {
         const t0 = 0.4 + (i / 400) * 3.0;
@@ -924,7 +924,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
       c.l.y = c.t < 2.7 ? 0 : 1.15 * easeOut((c.t - 2.7) / 0.45);
       c.l.vy = 0;
     },
-    view(v, t, w, l) {
+    view(v, t, _w, l) {
       const pink = 0xec4899;
       const box = v.mesh('lancheira', () => {
         const g = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.25, 1.2), std(pink, 0.6));
@@ -1070,7 +1070,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
         pad.rotation.y = t * 2;
       }
     },
-    cam(t, w, l) {
+    cam(_t, w, l) {
       return two(w, l, 7.6, 1.6);
     },
   },

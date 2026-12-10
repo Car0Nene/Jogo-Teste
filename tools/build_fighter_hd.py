@@ -33,6 +33,7 @@ APP = ROOT / 'prototype-2.5d'
 TARGET_H = 545          # altura de um quadro "de pé" no atlas (igual ao Pedro, escala 4.2)
 ATLAS_W = 2560
 MAX_ATLAS = 4096        # limite seguro de textura em celulares
+WIDE_MAX = 8192         # atlas completo (só desktop com textura ≥ 8192)
 
 spec = importlib.util.spec_from_file_location('cut', ROOT / 'tools' / 'pedro_hd_cut.py')
 cut = importlib.util.module_from_spec(spec)
@@ -76,6 +77,10 @@ EXTRA['vinicius']['extras'] = {'rows': [[('grab', 4)], [('taunt', 4)], [('talk',
 _FAMIL_SHEET = {'rows': [[('famil', 4)], [('famil', 4)], [('familEnd', 4)]], 'ref': 'famil', 'ref_n': 1, 'anchor_low': 0.85}
 for _fid in ('juraci', 'carlos', 'pedro', 'paula', 'franciely', 'tainara', 'vinicius', 'dada', 'gabi'):
     EXTRA.setdefault(_fid, {})['familiality'] = _FAMIL_SHEET
+# reações do perdedor na FAMILIALITY: susto, levando o golpe e tonto (todos os 13)
+_REACT_SHEET = {'rows': [[('reactShock', 4)], [('reactHit', 4)], [('reactDizzy', 4)]], 'ref': 'reactShock', 'ref_n': 1, 'anchor_low': 0.85}
+for _fid in ('juraci', 'carlos', 'pedro', 'paula', 'franciely', 'daniel', 'tainara', 'vinicius', 'dada', 'gabi', 'davi', 'alana', 'mateus'):
+    EXTRA.setdefault(_fid, {})['reacao'] = _REACT_SHEET
 # Animações com quadros já recortados (PNG com transparência), ex.: tirados de vídeo do Kling.
 # art-source/<id>-hd/<pasta>/<animação>/NN.png; substituem a animação de mesmo nome das folhas.
 # ref: animação cujo 1º quadro (postura de luta, de pé) vira a régua de escala.
@@ -223,9 +228,11 @@ def build(fid):
             x += im.width + 4
             rowh = max(rowh, im.height)
         height = y + rowh + 4
-        if height <= MAX_ATLAS or width >= MAX_ATLAS:
+        # cabe em 4096 (celular) → pronto; se não couber, alarga até ficar quase quadrado: assim a versão
+        # "md" (lado máximo 3072) perde menos resolução do que perderia com um atlas alto e estreito
+        if height <= MAX_ATLAS or (width >= MAX_ATLAS and height <= width) or width >= WIDE_MAX:
             break
-        width = min(MAX_ATLAS, width + 512)
+        width = min(WIDE_MAX, width + 512)
     atlas = Image.new('RGBA', (width, height), (0, 0, 0, 0))
     for a, k, im, ax in items:
         atlas.paste(im, pos[(a, k)])

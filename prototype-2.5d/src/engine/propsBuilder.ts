@@ -195,7 +195,7 @@ const CANVAS_DRAW: Record<Exclude<CanvasKind, 'cigarette'>, [number, number, Dra
     g.restore();
   }],
   // pizza vista de cima: borda, queijo, calabresa e cortes
-  pizza: [400, 400, (g, W, H) => {
+  pizza: [400, 400, (g, W) => {
     const c = W / 2;
     const r = W * 0.46;
     g.fillStyle = '#b45309';
@@ -489,18 +489,6 @@ export function buildPopText(text: string, color: string): THREE.Sprite {
   return sp;
 }
 
-let sharedDogTex: THREE.Texture | null = null;
-/** Doguinho, o cachorro do Daniel (recorte da foto), para a participação no especial. */
-function getDoguinhoTexture(): THREE.Texture {
-  if (sharedDogTex) return sharedDogTex;
-  const tex = new THREE.TextureLoader().load(assetUrl('/assets/sprites/doguinho.webp'));
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  sharedDogTex = tex;
-  return tex;
-}
-
 let sharedCigaretteTex: THREE.Texture | null = null;
 
 /** Cigarro aceso desenhado em canvas: brasa à direita (frente), filtro laranja e rastro de fumaça atrás. */
@@ -728,29 +716,6 @@ const CAMEO_VISUAL: Record<'dog' | 'dada' | 'kid', { initialSprite: SpecialSprit
   dada: { initialSprite: 'dada', height: 1.68 },
   kid: { initialSprite: 'kid', height: 1.28 },
 };
-
-function buildDoguinhoMesh(shadowTex?: THREE.Texture): THREE.Group {
-  const g = new THREE.Group();
-  const h = 1.55;
-  const w = h * (432 / 720);
-  const quad = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
-    new THREE.MeshStandardMaterial({ map: getDoguinhoTexture(), alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.6, emissive: 0xffffff, emissiveMap: getDoguinhoTexture(), emissiveIntensity: 0.18 })
-  );
-  quad.name = 'spriteQuad';
-  quad.position.y = h * 0.5;
-  quad.castShadow = true;
-  g.add(quad);
-  if (shadowTex) {
-    const disc = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.3, 0.6), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.55, depthWrite: false }));
-    disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.018;
-    g.add(disc);
-  }
-  g.userData.doguinho = true;
-  g.userData.baseHeight = h;
-  return g;
-}
 
 /**
  * Participações com folha de quadros própria (feitas a partir das fotos/sprites da família):

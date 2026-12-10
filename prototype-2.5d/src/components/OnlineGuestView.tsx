@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { HudSnapshot } from '../engine/GameEngine';
 import type { GameSettings } from '../data/settings';
 import { GuestInput } from '../services/onlineInput';

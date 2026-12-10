@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { assetUrl } from '../../assetUrl';
 import { ArrowLeft, Map, Shield, Sparkles, Swords, Trophy, Volume2 } from 'lucide-react';
 import { AchievementsGallery, EndingsGallery } from '../ProgressUI';

@@ -1,5 +1,5 @@
 import { InputHints } from '../InputHints';
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { assetUrl } from '../../assetUrl';
 import { ArrowLeft, Music, Sparkles, Swords } from 'lucide-react';
 import { FIGHTERS, FighterId } from '../../data/fighters';

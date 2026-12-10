@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { assetUrl } from '../../assetUrl';
 import { SPECIAL_ATLAS, SpecialSpriteId } from '../../data/specialsAtlas';
 

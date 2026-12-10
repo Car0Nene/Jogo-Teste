@@ -1,5 +1,5 @@
 import { InputHints, useInputFamily } from '../InputHints';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { assetUrl } from '../../assetUrl';
 import {
   ArrowLeft,
@@ -17,7 +17,6 @@ import { STAGE_LIST } from '../../data/stages';
 import { castKey, hasClip, soundEngine } from '../../engine/audio';
 import { CpuDifficulty, GameMode } from '../../engine/GameEngine';
 import { AnimatedFighterCanvas, FighterPortrait } from '../FighterBadgeSvg';
-import { SpecialSpritePreview } from './SpecialSpritePreview';
 import { batizadoLabel, isBatizado } from '../../data/igreja';
 
 interface CharacterSelectScreenProps {

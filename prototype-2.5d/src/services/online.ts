@@ -314,7 +314,6 @@ class OnlineSession {
   private pendingHud: HudSnapshot | null = null;
   private fightSeq = 0;
   private soundOriginals: Partial<Record<RelayedSound, (...a: unknown[]) => unknown>> = {};
-  private canvasProvider: (() => HTMLCanvasElement | null) | null = null;
   private stream: MediaStream | null = null;
 
   /** ganchos do anfitrião (App liga no motor) */
@@ -377,10 +376,6 @@ class OnlineSession {
   private set(next: Partial<OnlineSnapshot>) {
     this.state = { ...this.state, ...next };
     this.listeners.forEach((l) => l());
-  }
-
-  setCanvasProvider(fn: () => HTMLCanvasElement | null) {
-    this.canvasProvider = fn;
   }
 
   defaultNick(): string {

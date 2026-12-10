@@ -1,6 +1,6 @@
 import { StageId } from '../data/stages';
 import { VOICE_TEXT } from '../data/voiceText';
-import { SPOUSE, COUPLE_TRIGGERS, coupleKey, couplePath } from '../data/couples';
+import { SPOUSE, COUPLE_TRIGGERS, coupleKeys, couplePathFor } from '../data/couples';
 import { FUN_TEXT } from '../data/funLines';
 import { assetUrl } from '../assetUrl';
 import { IGREJA_LINES, igKey, igrejaPath, type IgrejaKey } from '../data/igreja';
@@ -347,7 +347,7 @@ for (const [id, foes] of Object.entries(BANTER_FILES)) {
 /** Falas de casal: cs_<momento> = /assets/voice/elenco/<quem>/cs-<momento>.mp3 (só contra o cônjuge) */
 for (const who of Object.keys(SPOUSE)) {
   const clips = (CLIPS[who] ??= {});
-  for (const t of COUPLE_TRIGGERS) clips[coupleKey(t)] = assetUrl(couplePath(who, t));
+  for (const t of COUPLE_TRIGGERS) for (const k of coupleKeys(who, t)) clips[k] = assetUrl(couplePathFor(who, k));
 }
 
 /** Falas da igreja (CCB): ig_<chave> = /assets/voice/igreja/<quem>/<chave>.mp3 */
