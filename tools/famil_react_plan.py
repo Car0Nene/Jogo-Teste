@@ -59,8 +59,8 @@ ROWS = {
         'in shock, comic crying tears',
     ),
     'dada': (
-        'slipping on a soapy floor, arms windmilling, one leg up, eyes wide in panic, soap bubbles around',
-        'sliding on the back across a soapy floor, covered in soap foam and bubbles, arms and legs up, dizzy silly smile',
+        'back to normal with the normal hair and outfit of the reference (no cape, not bald), slipping on a soapy floor, arms windmilling, one leg up, eyes wide in panic, soap bubbles around',
+        'normal hair and outfit of the reference (no cape, not bald), sliding on the back across a soapy floor, covered in soap foam and bubbles, arms and legs up, dizzy silly smile',
     ),
     'mateus': (
         'getting very sleepy, eyelids drooping, nodding off, swaying, rubbing one eye',
@@ -71,8 +71,8 @@ ROWS = {
         'sitting dazed with colorful cartoon stickers stuck all over the body and face, wearing a frilly pink baby bonnet, confused',
     ),
     'gabi': (
-        'forced to dance nonstop with funny disco moves: pointing up, hip shake, arms waving, sweating and tired but unable to stop',
-        'collapsed exhausted lying on the back on the floor, tongue out panting, sweat drops, limp arms',
+        'back to the normal look of the reference (no bonnet, no stickers), forced to dance nonstop with funny disco moves: pointing up, hip shake, arms waving, sweating and tired but unable to stop',
+        'normal look of the reference (no bonnet, no stickers), collapsed exhausted lying on the back on the floor, tongue out panting, sweat drops, limp arms',
     ),
     'davi': (
         'frozen in shock as if glitching, wide eyes, stiff arms, staring straight ahead',
