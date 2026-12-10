@@ -39,7 +39,9 @@ import {
   releaseUnusedFighterAtlases,
   setAtlasProfile,
   hasAnim,
+  configureSpriteTexture,
 } from './characterBuilder';
+import { familReactPose, prepareFamilReact } from './finishers/familReact';
 import { createContactShadowTexture } from './proceduralTextures';
 import {
   ProjectileKind,
@@ -3527,8 +3529,25 @@ export class GameEngine {
       w.moveElapsed = t - a1;
       w.stateTimer = t - a1;
     }
+    // reação desenhada desta dupla (ex.: coberto de brigadeiro): manda nas janelas do roteiro
+    const drawn = familReactPose(w.id, l.id, t);
+    l.rig.spriteMat.userData.familDrawn = drawn ? drawn[0] : undefined;
+    if (drawn) {
+      const [anim, el, loop] = drawn;
+      if (!l.activeMove || l.activeMoveAnim !== anim) {
+        l.activeMove = {
+          id: 'combo', label: 'FAMILIALITY', startup: 0.3, active: 0.2, recovery: 0.3,
+          damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0, anim,
+        };
+        l.activeMoveAnim = anim;
+      }
+      l.state = 'attack';
+      // em loop: 4 quadros a cada 0,8 s; sem loop: anda uma vez e fica balançando nos 2 últimos
+      l.moveElapsed = loop ? el % 0.8 : el < 0.8 ? el : 0.4 + (el % 0.4);
+      l.stateTimer = l.moveElapsed;
+    }
     // o perdedor reage com quadros próprios: susto antes do golpe, o tranco no impacto e tonto depois
-    if (l.state === 'hitstun') {
+    else if (l.state === 'hitstun') {
       const lastHit = beats.hits.filter((h) => t >= h).pop();
       const pick: [string, number, boolean] | null =
         lastHit === undefined ? ['reactShock', t, true] : t - lastHit < 0.7 ? ['reactHit', t - lastHit, false] : ['reactDizzy', t - lastHit - 0.7, true];
@@ -3631,6 +3650,7 @@ export class GameEngine {
         const base = f.rig.spriteMat.userData.familBase as THREE.Color | undefined;
         if (base) f.rig.spriteMat.color.copy(base);
         delete f.rig.spriteMat.userData.familBase;
+        delete f.rig.spriteMat.userData.familDrawn;
         resetFamilLook(f);
       }
       if (this.familPixel) this.setPixelMode(false);
@@ -4523,6 +4543,8 @@ export class GameEngine {
     if (this.finishWinner === null && winner.roundsWon + 1 >= 2 && this.gameMode !== 'training') {
       winner.roundsWon++;
       this.finishWinner = winner.index;
+      // reação desenhada do perdedor para a FAMILIALITY desta dupla (atlas pequeno, baixa já)
+      prepareFamilReact(winner.id, loser.id, (t) => configureSpriteTexture(t, this.maxAnisotropy));
       this.finishTimer = 4.8;
       this.finishGagUsed = false;
       loser.hp = 0;

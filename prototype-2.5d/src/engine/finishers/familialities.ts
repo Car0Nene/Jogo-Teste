@@ -207,8 +207,11 @@ export function resetFamilLook(f: FamilFighter) {
   f.rig.billboardGroup.rotation.set(0, 0, 0);
 }
 
+/** o perdedor está com a reação desenhada da dupla (famA/famB)? o desenho já mostra a sujeira/o efeito */
+const drawnAs = (f: FamilFighter): string | undefined => f.rig.spriteMat.userData.familDrawn as string | undefined;
+
 function tint(f: FamilFighter, color: number, k: number) {
-  if (k <= 0) return;
+  if (k <= 0 || drawnAs(f)) return;
   const c = new THREE.Color(color);
   f.rig.spriteMat.color.lerp(c, clamp01(k));
 }
@@ -672,7 +675,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
         return new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.42, 0.75, 24, 1, true), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, side: THREE.DoubleSide }));
       });
       const capeK = easeOut((t - 0.8) / 0.35);
-      cape.visible = t > 0.8 && t < 4.9;
+      cape.visible = t > 0.8 && t < 4.9 && !drawnAs(l);
       cape.position.set(l.x, top - 0.98, 0.15);
       cape.scale.setScalar(Math.max(0.01, capeK));
       // máquina girando em volta da cabeça
@@ -705,7 +708,7 @@ export const FAMILIALITIES: Record<FighterId, FamilScript> = {
         return m;
       });
       const bk = easeOut((t - 3.6) / 0.25);
-      bald.visible = t > 3.6;
+      bald.visible = t > 3.6 && drawnAs(l) !== 'famB';
       bald.position.set(l.x, top - 0.2, 0.06);
       bald.scale.set(bk, bk * 0.9, bk);
       // espelhinho na mão do vencedor

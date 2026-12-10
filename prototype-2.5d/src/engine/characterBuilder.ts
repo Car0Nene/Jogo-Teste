@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HD_ANIM_VERSION, HD_FORM_ANIMS } from '../data/hdAnimAtlas';
+import { familReactTexture } from './finishers/familReact';
 import { assetUrl } from '../assetUrl';
 import { FIGHTERS, FighterId, FORMS, FormId } from '../data/fighters';
 import { STAGES, StageId } from '../data/stages';
@@ -48,7 +49,7 @@ const sharedFighterHd4Tex: Partial<Record<FighterId, THREE.Texture>> = {};
 const sharedFighterHd6Tex: Partial<Record<FighterId, THREE.Texture>> = {};
 let sharedDaviTex: THREE.Texture | null = null;
 
-function configureSpriteTexture(tex: THREE.Texture, anisotropy: number): THREE.Texture {
+export function configureSpriteTexture(tex: THREE.Texture, anisotropy: number): THREE.Texture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = anisotropy;
   tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -262,10 +263,10 @@ export interface CharacterRig {
   anisotropy: number;
   atlasHd6Tex?: THREE.Texture;
   /** textura de um tier do atlas, carregada sob demanda */
-  getTex(tier: 0 | 1 | 2 | 3 | 4 | 5 | 6): THREE.Texture | undefined;
+  getTex(tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7): THREE.Texture | undefined;
   /** texturas já carregadas por este boneco (pré-envio à GPU) */
   loadedTextures(): THREE.Texture[];
-  atlasTier: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  atlasTier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
   baseScale: number;
   baseShadowOpacity: number;
   hitFlashTimer: number;
@@ -538,6 +539,8 @@ export function buildCharacterRig(
     ghostT: 0,
     lastAnimKey: '',
     getTex(tier) {
+      // 7: reação desenhada da FAMILIALITY (atlas pequeno da dupla, baixado no nocaute)
+      if (tier === 7) return familReactTexture(id);
       const t =
         tier === 6
           ? getFighterHd6Texture(id, anisotropy)
@@ -1264,8 +1267,8 @@ export function animateCharacterRig(
   if (!frame) return;
 
   const [sx, sy, sw, sh, ax, ay, hdFlag] = frame;
-  const tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 =
-    hdFlag === 6 ? 6 : hdFlag === 5 ? 5 : hdFlag === 4 ? 4 : hdFlag === 3 ? 3 : hdFlag === 2 ? 2 : hdFlag === 1 ? 1 : 0;
+  const tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 =
+    hdFlag === 7 ? 7 : hdFlag === 6 ? 6 : hdFlag === 5 ? 5 : hdFlag === 4 ? 4 : hdFlag === 3 ? 3 : hdFlag === 2 ? 2 : hdFlag === 1 ? 1 : 0;
   // tiers 3/4 podem não existir para o lutador: cai no atlas geral, como antes
   const tex = rig.getTex(tier) ?? (tier === 3 || tier === 4 ? rig.getTex(0) : undefined);
   if (!tex) {
@@ -1313,7 +1316,7 @@ export function animateCharacterRig(
   const texW = src ? src[0] : img.width;
   const texH = src ? src[1] : img.height;
   const ad =
-    tier === 6
+    tier === 6 || tier === 7
       ? ATLAS_HD_SCALE
       : tier === 4
       ? ATLAS_HD4_SCALE
@@ -1329,7 +1332,7 @@ export function animateCharacterRig(
 
   const keepIntentionalScale = ctx.form === 'gordao' || ctx.form === 'hulk' || state === 'crouch';
   const heightCorrection =
-    tier !== 1 && tier !== 3 && tier !== 4 && tier !== 5 && tier !== 6 && SCALE_STABLE_STATES.has(state) && !keepIntentionalScale
+    tier !== 1 && tier !== 3 && tier !== 4 && tier !== 5 && tier !== 6 && tier !== 7 && SCALE_STABLE_STATES.has(state) && !keepIntentionalScale
       ? clamp((BASE_SPRITE_HEIGHT[rig.id] || sh) / sh, 0.86, 1.14)
       : 1;
   const formScale = ctx.form === 'hulk' ? 1.1 : ctx.form === 'gordao' ? 1.05 : 1;
