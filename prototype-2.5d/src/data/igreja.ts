@@ -105,15 +105,15 @@ export const IGREJA_LINES: Record<string, Partial<Record<IgrejaKey, Line>>> = {
   dada: {
     ...common(
       'Entra na comunhão, meu filho!',
-      ['Senhor, dá força pra esse velho servo.', 3.0],
-      ['Bem-aventurados os pacificadores. Domingo tem culto, vamos comigo?', 4.94],
-      ['Deus abençoe, irmão. Levanta, que eu te ajudo.', 3.03],
-      [1.7, 1.54, 2.48, 2.66, 2.66, 3.16, 2.01]
+      ['Senhor, dá força pra esse velho servo.', 2.35],
+      ['Bem-aventurados os pacificadores. Domingo tem culto, vamos comigo?', 4.34],
+      ['Deus abençoe, irmão. Levanta, que eu te ajudo.', 2.38],
+      [1.33, 1.25, 1.33, 1.88, 1.91, 2.3, 1.54]
     ),
-    gloria: { text: 'Ó Glória! Chão limpinho!', dur: 2.66 },
-    abencoe: { text: 'Deus abençoe! A paz de Deus!', dur: 2.66 },
-    comunhao_f: { text: 'Entra na comunhão, minha filha!', dur: 2.06 },
-    fairplay_f: { text: 'Deus abençoe, irmã. Levanta, que eu te ajudo.', dur: 3.03 },
+    gloria: { text: 'Ó Glória! Chão limpinho!', dur: 1.88 },
+    abencoe: { text: 'Deus abençoe! A paz de Deus!', dur: 1.91 },
+    comunhao_f: { text: 'Entra na comunhão, minha filha!', dur: 2.01 },
+    fairplay_f: { text: 'Deus abençoe, irmã. Levanta, que eu te ajudo.', dur: 2.82 },
   },
 };
 

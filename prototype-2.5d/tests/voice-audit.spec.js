@@ -45,7 +45,8 @@ test('todas as falas que o jogo pode tocar têm som e as quebradas ficam de fora
       dadaIntro: m.hasClip('dada', pick('intro')),
       dadaWin: m.hasClip('dada', pick('win')),
       dadaKo: m.hasClip('dada', pick('ko')),
-      brokenGone: !m.hasClip('dada', 'cast_ko') && !m.hasClip('dada', 'bt_carlos'),
+      // nenhuma fala retirada continua escolhível
+      prunedOk: Object.keys(m.voiceClipTable()).every((w) => !['cast_ko', 'cast_intro', 'bt_carlos'].some((k) => m.isPrunedClip(w, k) && m.hasClip(w, k))),
     };
   });
   expect(result.total).toBeGreaterThan(400);
@@ -53,5 +54,5 @@ test('todas as falas que o jogo pode tocar têm som e as quebradas ficam de fora
   expect(result.dadaIntro).toBe(true);
   expect(result.dadaWin).toBe(true);
   expect(result.dadaKo).toBe(true);
-  expect(result.brokenGone).toBe(true);
+  expect(result.prunedOk).toBe(true);
 });

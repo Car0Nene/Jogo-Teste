@@ -177,7 +177,7 @@ test('provocação mira o adversário; batizado não fala só de igreja', async 
       const said = [];
       const orig = e.speak.bind(e);
       e.speak = (f, who, key, ...rest) => { said.push(key); return orig(f, who, key, ...rest); };
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 200; i++) {
         const f = e.fighters[0];
         f.state = 'idle'; f.tauntCooldown = 0; f.activeMove = null; f.y = 0;
         e.tryTaunt(f);
