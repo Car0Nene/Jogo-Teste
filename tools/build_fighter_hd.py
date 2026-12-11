@@ -75,8 +75,9 @@ EXTRA = {
 # Vinicius: agarrão, provocação e quadros de fala (folha extras.png)
 EXTRA['vinicius']['extras'] = {'rows': [[('grab', 4)], [('taunt', 4)], [('talk', 4)]], 'ref': 'grab', 'ref_n': 1, 'anchor_low': 0.85}
 _FAMIL_SHEET = {'rows': [[('famil', 4)], [('famil', 4)], [('familEnd', 4)]], 'ref': 'famil', 'ref_n': 1, 'anchor_low': 0.85}
-for _fid in ('juraci', 'carlos', 'pedro', 'paula', 'franciely', 'tainara', 'vinicius', 'dada', 'gabi'):
-    EXTRA.setdefault(_fid, {})['familiality'] = _FAMIL_SHEET
+for _fid in ('juraci', 'carlos', 'pedro', 'paula', 'franciely', 'tainara', 'vinicius', 'dada', 'gabi', 'daniel', 'davi', 'mateus', 'alana'):
+    if (ROOT / 'art-source' / f'{_fid}-hd' / 'familiality.png').exists():
+        EXTRA.setdefault(_fid, {})['familiality'] = _FAMIL_SHEET
 # reações do perdedor na FAMILIALITY: susto, levando o golpe e tonto (todos os 13)
 _REACT_SHEET = {'rows': [[('reactShock', 4)], [('reactHit', 4)], [('reactDizzy', 4)]], 'ref': 'reactShock', 'ref_n': 1, 'anchor_low': 0.85}
 for _fid in ('juraci', 'carlos', 'pedro', 'paula', 'franciely', 'daniel', 'tainara', 'vinicius', 'dada', 'gabi', 'davi', 'alana', 'mateus'):

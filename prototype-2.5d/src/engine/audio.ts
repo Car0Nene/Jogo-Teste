@@ -4,6 +4,14 @@ import { SPOUSE, COUPLE_TRIGGERS, coupleKeys, couplePathFor } from '../data/coup
 import { FUN_TEXT } from '../data/funLines';
 import { assetUrl } from '../assetUrl';
 import { IGREJA_LINES, igKey, igrejaPath, type IgrejaKey } from '../data/igreja';
+import { BROKEN_VOICES } from '../data/brokenVoices';
+
+/** O arquivo de voz está quebrado (só um estalo e o resto mudo)? Ver tools/audit_voices.py. */
+export function isBrokenVoice(url: string): boolean {
+  const path = url.split('?')[0];
+  const i = path.indexOf('/assets/');
+  return i >= 0 && BROKEN_VOICES.has(path.slice(i));
+}
 
 export type MusicTrackId = 'theme' | 'ff2' | 'ff3' | 'padaria' | 'quintal' | 'festa' | 'praia';
 
@@ -363,6 +371,21 @@ for (const [who, lines] of Object.entries(IGREJA_LINES)) {
   for (const key of Object.keys(lines) as IgrejaKey[]) clips[igKey(key)] = assetUrl(igrejaPath(who, key));
 }
 
+// arquivos quebrados saem da tabela: hasClip() passa a dizer "não tem" e cada momento cai numa fala boa
+const PRUNED = new Map<string, Set<string>>();
+for (const [who, clips] of Object.entries(CLIPS)) {
+  for (const [key, url] of Object.entries(clips)) {
+    if (!isBrokenVoice(url)) continue;
+    delete clips[key];
+    if (!PRUNED.has(who)) PRUNED.set(who, new Set());
+    PRUNED.get(who)!.add(key);
+  }
+}
+/** A fala existe no roteiro, mas o arquivo está quebrado e aguarda ser regerado (fica fora do jogo). */
+export function isPrunedClip(who: string, key: string): boolean {
+  return PRUNED.get(who)?.has(key) ?? false;
+}
+
 /** Chave sorteada para vitória/derrota: a original ou uma das variações. */
 /**
  * Sons de esforço (ao golpear) e de dor (ao apanhar), gravados com a voz de cada personagem.
@@ -374,14 +397,45 @@ const EFFORT_CLIPS: Record<'atk' | 'hurt' | 'ko', string[]> = {
   hurt: ['hurt1', 'hurt2'],
   ko: ['hurt3'],
 };
+const effortUrl = (who: string, clip: string) => assetUrl(`/assets/voice/esforco/${who}/${clip}.mp3`);
 export function effortUrls(who: string): string[] {
   if (!EFFORT_CAST.includes(who)) return [];
-  return ['atk1', 'atk2', 'atk3', 'hurt1', 'hurt2', 'hurt3'].map((c) => assetUrl(`/assets/voice/esforco/${who}/${c}.mp3`));
+  return ['atk1', 'atk2', 'atk3', 'hurt1', 'hurt2', 'hurt3'].map((c) => effortUrl(who, c)).filter((u) => !isBrokenVoice(u));
+}
+/** Sons de esforço bons de cada lutador (sem os arquivos quebrados); a dor do nocaute cai na dor comum. */
+function effortPool(who: string, kind: 'atk' | 'hurt' | 'ko'): string[] {
+  const ok = (c: string) => !isBrokenVoice(effortUrl(who, c));
+  const own = EFFORT_CLIPS[kind].filter(ok);
+  return own.length || kind !== 'ko' ? own : EFFORT_CLIPS.hurt.filter(ok);
 }
 
+/**
+ * Momento parecido para quando o lutador não tem nenhuma fala boa do momento pedido
+ * (ex.: entrada → fala da escolha; especial → provocação).
+ */
+const EVENT_FALLBACK: Partial<Record<CastVoiceEvent, CastVoiceEvent[]>> = {
+  intro: ['select', 'taunt'],
+  select: ['intro', 'taunt'],
+  special: ['taunt'],
+  subSpecial: ['special', 'taunt'],
+  taunt: ['select'],
+};
+const eventKeys = (who: string, event: CastVoiceEvent): string[] => {
+  const extra =
+    event === 'win' || event === 'ko' || event === 'taunt' ? CAST_VARIANTS[who]?.[event] ?? []
+    : event === 'select' ? SELECT_VARIANTS[who] ?? []
+    : [];
+  return [event as string, ...extra].map((k) => `cast_${k}`).filter((k) => hasClip(who, k));
+};
+
 export function castKeyVariant(who: string, event: CastVoiceEvent, fits: (key: string) => boolean = () => true): string {
-  const extra = event === 'win' || event === 'ko' || event === 'taunt' ? CAST_VARIANTS[who]?.[event] ?? [] : [];
-  const all = [event as string, ...extra].map((k) => `cast_${k}`);
+  let all = eventKeys(who, event);
+  for (const alt of EVENT_FALLBACK[event] ?? []) {
+    if (all.length) break;
+    all = eventKeys(who, alt);
+  }
+  // nenhuma fala boa: devolve a chave padrão (hasClip() dá falso e ninguém fala)
+  if (!all.length) return `cast_${event}`;
   // só as variações que combinam com o adversário (ex.: "meu filho" só contra homem)
   const pool = all.filter(fits);
   const use = pool.length ? pool : all;
@@ -396,6 +450,11 @@ export function clipText(who: string, key: string): string | undefined {
   if (path) return VOICE_TEXT[path];
   const fun = Object.keys(FUN_TEXT).find((k) => url.endsWith(k));
   return fun ? FUN_TEXT[fun] : undefined;
+}
+
+/** Todas as falas registradas por personagem (auditoria e testes). */
+export function voiceClipTable(): Readonly<Record<string, Readonly<Record<string, string>>>> {
+  return CLIPS;
 }
 
 /** A fala existe para este personagem? */
@@ -959,9 +1018,11 @@ class SoundEngine {
     let playing = 0;
     for (const v of this.effortVoices.values()) if (this.activeVoices.has(v)) playing++;
     if (playing >= 2) return false;
-    const pool = EFFORT_CLIPS[kind].filter((c) => c !== this.lastEffortClip.get(who) || EFFORT_CLIPS[kind].length === 1);
+    const good = effortPool(who, kind);
+    if (!good.length) return false;
+    const pool = good.filter((c) => c !== this.lastEffortClip.get(who) || good.length === 1);
     const clip = pool[Math.floor(Math.random() * pool.length)];
-    const h = this.playVoiceFile(assetUrl(`/assets/voice/esforco/${who}/${clip}.mp3`), kind === 'atk' ? 0.6 : 0.72);
+    const h = this.playVoiceFile(effortUrl(who, clip), kind === 'atk' ? 0.6 : 0.72);
     if (!h) return false;
     this.effortVoices.set(who, h);
     this.lastEffortAt.set(who, now);

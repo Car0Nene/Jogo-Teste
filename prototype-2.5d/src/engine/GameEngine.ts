@@ -1184,23 +1184,27 @@ export class GameEngine {
     // dois batizados às vezes se cumprimentam com a paz de Deus, mas o normal é a conversa da dupla
     // (parentesco, implicância de família); casal nunca: tem a briga de casal
     const pazChance = isSpouse(p1, p2) ? 0 : banter ? 0.2 : 0.35;
-    const paz = p1 !== p2 && isBatizado(p1) && isBatizado(p2) && rand() < pazChance;
+    const pazK1 = igKey(isFeminino(p2) ? 'paz_irma' : 'paz_irmao');
+    // a saudação só entra se as duas falas estão boas (arquivo quebrado = fica a conversa da dupla)
+    const paz = p1 !== p2 && isBatizado(p1) && isBatizado(p2) && rand() < pazChance && hasClip(p1, pazK1) && hasClip(p2, igKey('paz_amem'));
     if (paz) {
-      const k1 = igKey(isFeminino(p2) ? 'paz_irma' : 'paz_irmao');
+      const k1 = pazK1;
       const k2 = igKey('paz_amem');
       this.introQueue = [
         { speaker: 'p1', text: clipText(p1, k1) ?? '', clip: { who: p1, key: k1, dur: igrejaDur(p1, isFeminino(p2) ? 'paz_irma' : 'paz_irmao') } },
         { speaker: 'p2', text: clipText(p2, k2) ?? '', clip: { who: p2, key: k2, dur: igrejaDur(p2, 'paz_amem') } },
       ];
     } else {
-      this.introQueue = banter
-        ? banter.lines.map((l) => ({ speaker: (l.who === p1 ? 'p1' : 'p2') as 'p1' | 'p2', text: clipText(l.who, l.key) ?? '', clip: l }))
+      // só as falas com arquivo bom (uma fala quebrada some, e o outro lado ainda responde)
+      const lines = banter?.lines.filter((l) => hasClip(l.who, l.key)) ?? [];
+      this.introQueue = lines.length
+        ? lines.map((l) => ({ speaker: (l.who === p1 ? 'p1' : 'p2') as 'p1' | 'p2', text: clipText(l.who, l.key) ?? '', clip: l }))
         : pickIntroDialogue(p1, p2, rand);
       // conversa de uma fala só (o bebê, por exemplo, não tem resposta gravada): o outro responde com a própria
       // fala de entrada, para os dois aparecerem na apresentação
-      if (banter && banter.lines.length === 1) {
-        const other = banter.lines[0].who === p1 ? p2 : p1;
-        const key = castKeyVariant(other, 'intro', (k) => fitsAudience(other, k, banter.lines[0].who));
+      if (lines.length === 1) {
+        const other = lines[0].who === p1 ? p2 : p1;
+        const key = castKeyVariant(other, 'intro', (k) => fitsAudience(other, k, lines[0].who));
         if (hasClip(other, key)) {
           this.introQueue.push({ speaker: other === p1 ? 'p1' : 'p2', text: clipText(other, key) ?? '', clip: { who: other, key, dur: INTRO_DUR[`${other}/${key.replace('cast_', '')}`] ?? 2.6 } });
         }
@@ -4709,7 +4713,9 @@ export class GameEngine {
       // batizado(a) venceu: abençoa o irmão (fair play) ou convida para o culto com um versículo — sem forçar nada
       // casal: quem venceu o cônjuge provoca com a fala de casal
       const coupleWin = this.coupleSay(winnerF, 'win', loserF, 700);
-      const church = !coupleWin && isBatizado(winId) && Math.random() < 0.45;
+      const churchFirst = igKey(isBatizado(loserF.id) ? 'fairplay' : 'convite');
+      const church = !coupleWin && isBatizado(winId) && Math.random() < 0.45 &&
+        hasClip(winId, genderedKey(winId, churchFirst, loserF.id, (k) => hasClip(winId, k)));
       if (church) this.churchEnding(winnerF, loserF);
       const funWin = !coupleWin && !church && !!FUN_LINES[winId] && !!(FUN_LINES[winId]!.winVs?.[loserF.id] || FUN_LINES[winId]!.lines.win) && Math.random() < 0.6;
       const winClip = winClips[winId] && this.fits(winnerF, winClips[winId]!) ? winClips[winId] : undefined;

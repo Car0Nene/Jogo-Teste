@@ -473,8 +473,8 @@ test('move structure, low guard, training data and story assets', async ({ page,
     const ids = ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius', 'dada'];
     const lists = ids.map((id) => commandListFor(id).map((c) => c.id));
     const { BANTER } = await import('/src/data/banter.ts');
-    const { clipText } = await import('/src/engine/audio.ts');
-    const bt = BANTER.filter((b) => b.weight).flatMap((b) => b.lines.map((l) => [l.who, l.key, clipText(l.who, l.key) ?? '']));
+    const { clipText, isPrunedClip } = await import('/src/engine/audio.ts');
+    const bt = BANTER.filter((b) => b.weight).flatMap((b) => b.lines.map((l) => [l.who, l.key, isPrunedClip(l.who, l.key) ? '(quebrado)' : clipText(l.who, l.key) ?? '']));
     return { bt, lists, low: lowMoves('carlos').heavy, story: STORY.map((c) => ({ imgs: c.panels.map((p) => p.img), clips: c.panels.flatMap((p) => p.lines.map((l) => l.clip)) })) };
   });
   for (const l of r.lists) {
