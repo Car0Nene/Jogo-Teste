@@ -197,16 +197,24 @@ def game_sfx(scene, f0, f1, t0, rate=1.0, voices=True, effects=True, vgain=1.0):
         elif effects and kind == 'playSpecial':
             AUD.append((t, f'{A}/assets/sfx/whoosh_heavy.mp3', 0.6, 'fx', None))
 
+
+_cache = {}
+def load(path):
+    if path not in _cache:
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
+        _cache[path] = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).copy()
+    return _cache[path]
+
 # ------------------------------------------------------------------- 1. ABERTURA (0 – 32,97 s): cinema
 # Trailer completo (v5): mesma música "Through the Storm" e os mesmos pontos de batida do v3;
 # narração nova em português (Fish Audio, "Epic Game Announcer"), 13 lutadores e as mecânicas novas.
 LOGO_T = 32.97
-VO = f'{T5}/vo'
+VO = f'{T3}/vo'   # narração do primeiro trailer (combina com as frases da abertura)
 def vo(t, n, gain=1.3):
     AUD.append((t, f'{VO}/vo{n}.wav', gain, 'nar', None))
 
-vo(0.9, 1)    # Toda família tem suas brigas.
-vo(22.3, 2)   # Mas nenhuma briga... como esta.
+for tt, n in [(0.9, 1), (5.5, 2), (9.1, 3), (12.7, 4), (16.7, 5), (29.98, 6), (LOGO_T + 0.35, 7)]:
+    vo(tt, n)
 FX.append(('bars', 0.0, 31.9))
 seg(0.0, 5.0, clip('c1_establish', 0, 1.0, (1.0, 1.0), g=1.1, sat=0.8, dark=0.62)); OV.append((0.8, 'st1'))
 seg(5.0, 8.6, clip('c2_juraci', 4, 1.0, g=1.1, sat=0.8, dark=0.62)); OV.append((5.4, 'st2'))
@@ -228,9 +236,6 @@ seg(t, t + 5.0, (lambda: (lambda n, i: Image.new('RGB', (1920, 1080), (8, 4, 2))
 OV.append((t, 'logo'))
 FX.append(('flash', t, 0.35, 1.0)); FX.append(('embers', t, t + 5.0, 0.9)); FX.append(('shake', t, 0.5, 18))
 sfx(t, 'boom1.wav', 1.0); sfx(t, 'deephit2.wav', 0.7)
-vo(t + 0.4, 10)   # Família Fighter.
-vo(t + 2.2, 3)    # Treze lutadores.
-vo(t + 3.6, 4)    # Uma só família.
 
 # ------------------------------------------------------------------- 3. LUTADORES (congela + nome), 3 s cada
 t = LOGO_T + 5.0
@@ -250,7 +255,10 @@ for fid in ORDER:
     OV.append((tf, f'name-{fid}'))
     FX.append(('flash', tf, 0.16, 0.8)); FX.append(('embers', tf, t + REVEAL, 0.45)); FX.append(('shake', tf, 0.22, 10))
     sfx(tf, 'deephit8.wav', 0.75); sfx(tf, 'whoosh_slam.wav', 0.35)
-    nar(tf + 0.1, f'name_{fid}')
+    nar(tf + 0.08, f'name_{fid}')
+    nd = len(load(f'{A}/assets/voice/arcade/name_{fid}.mp3')) / SR
+    so = 0.08 + max(0.55, nd - 0.12)   # fala do lutador logo depois do nome
+    sfx(tf + so, f'{A}/assets/voice/elenco/{fid}/select.mp3', 1.1, 'sel', REVEAL - RUN + 0.85 - so)
     t += REVEAL
 
 # ------------------------------------------------------------------- 4. MECÂNICAS (até 111,04 s)
@@ -265,6 +273,8 @@ def block(label, shots, line=None, line_at=0.15):
         o = opt[0] if opt else {}
         seg(t, t + dur, clip(sc, f0, o.get('rate', 1.0), o.get('zoom', (1.12, 1.06)), cy=o.get('cy', 0.58), g=0.75))
         game_sfx(sc, f0, f0 + int(dur * FPS * o.get('rate', 1.0)), t, rate=o.get('rate', 1.0), voices=o.get('voices', True))
+        for path, off, gn in o.get('say', []):
+            AUD.append((t + off, f'{A}/assets/voice/{path}', gn, 'nar' if path.startswith('arcade/') else 'line', None))
         FX.append(('flash', t, 0.1, 0.35))
         t += dur
 
@@ -299,8 +309,7 @@ t = END_T
 seg(t, 141.0, (lambda: (lambda n, i: Image.new('RGB', (1920, 1080), (8, 4, 2))))())
 OV.append((t, 'end')); FX.append(('flash', t, 0.3, 0.9)); FX.append(('embers', t, 141.0, 0.7))
 sfx(t, 'deephit2.wav', 0.8)
-vo(t + 0.7, 10)   # Família Fighter.
-vo(t + 2.6, 11)   # A treta continua.
+vo(t + 0.7, 8)
 
 # ------------------------------------------------------------------- 7. PIADA FINAL
 t = 141.6
@@ -376,13 +385,6 @@ if SHEET:
     sys.exit()
 
 # =================================================================== áudio
-_cache = {}
-def load(path):
-    if path not in _cache:
-        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
-        _cache[path] = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).copy()
-    return _cache[path]
-
 n = int(TOTAL * SR) + SR
 music = load(f'{SFX}/m_storm.wav')[:n].copy()
 music = np.pad(music, ((0, max(0, n - len(music))), (0, 0)))

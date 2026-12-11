@@ -6,7 +6,8 @@ import fs from 'node:fs';
 
 const scene = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const out = `/home/claude/trailer5/cap/${scene.name}`;
-fs.rmSync(out, { recursive: true, force: true });
+const SOUND_ONLY = !!process.env.SOUND_ONLY;
+if (!SOUND_ONLY) fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
 const b = await chromium.launch({
@@ -146,7 +147,7 @@ for (let f = 0; f < scene.frames; f++) {
   }, [f, scene]);
   // deixa o React desenhar o HUD deste quadro
   await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
-  await p.screenshot({ path: `${out}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 });
+  if (!SOUND_ONLY) await p.screenshot({ path: `${out}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 });
   if (scene.debug && f % 5 === 0) console.log(f, await p.evaluate(scene.debug));
   if (f % 30 === 0) console.log(scene.name, f, `${((Date.now() - t0) / 1000).toFixed(0)}s`, await p.evaluate(() => window.__ffEngine.matchPhase));
 }

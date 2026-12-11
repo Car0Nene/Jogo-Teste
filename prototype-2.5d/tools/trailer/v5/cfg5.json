@@ -1,12 +1,202 @@
 {
- "freeze": {"vinicius": 138, "dada": 140, "mateus": 136, "alana": 127},
+ "freeze": {
+  "vinicius": 138,
+  "dada": 140,
+  "mateus": 136,
+  "alana": 127
+ },
  "mech": [
-  {"label": "s-gags", "line": 5, "shots": [["g_chupeta", 28, 2.0], ["g_embora", 28, 2.0], ["g_simsenhora", 28, 2.0], ["g_gag", 15, 2.0]]},
-  {"label": "s-casais", "line": 6, "shots": [["g_fininha", 30, 2.0], ["c5_faceoff", 30, 1.6, {"zoom": [1.0, 1.06], "cy": 0.5}]]},
-  {"label": "s-famil", "line": 7, "shots": [["f_juraci_carlos", 120, 3.4], ["f_paula_carlos", 140, 3.2], ["f_dada_pedro", 80, 3.0]]},
-  {"label": "s-culto", "line": 8, "shots": [["m_culto", 55, 4.1, {"zoom": [1.25, 1.32], "cy": 0.62}]]},
-  {"label": "s-online", "line": 9, "shots": [["h_a4", 186, 1.8], ["h_a2", 160, 1.3]]},
-  {"label": "s-modos", "shots": [["h_a3", 116, 1.6]]},
-  {"label": "s-arenas", "shots": [["h_a1", 236, 0.8], ["h_a3", 136, 0.8], ["h_a2", 150, 0.8], ["h_a4", 96, 0.8], ["h_b1", 50, 0.8]]}
+  {
+   "label": "s-gags",
+   "shots": [
+    [
+     "g_chupeta",
+     28,
+     2.0,
+     {}
+    ],
+    [
+     "g_embora",
+     28,
+     2.0,
+     {}
+    ],
+    [
+     "g_simsenhora",
+     28,
+     2.0,
+     {}
+    ],
+    [
+     "g_gag",
+     15,
+     2.0,
+     {}
+    ]
+   ]
+  },
+  {
+   "label": "s-casais",
+   "shots": [
+    [
+     "g_fininha",
+     30,
+     2.0,
+     {
+      "say": [
+       [
+        "elenco/vinicius/fininha.mp3",
+        0.1,
+        1.0
+       ]
+      ]
+     }
+    ],
+    [
+     "c5_faceoff",
+     30,
+     1.6,
+     {
+      "zoom": [
+       1.0,
+       1.06
+      ],
+      "cy": 0.5
+     }
+    ]
+   ]
+  },
+  {
+   "label": "s-famil",
+   "shots": [
+    [
+     "f_juraci_carlos",
+     120,
+     3.4,
+     {
+      "say": [
+       [
+        "arcade/familiality.mp3",
+        0.2,
+        1.1
+       ],
+       [
+        "elenco/juraci/win.mp3",
+        1.3,
+        1.0
+       ]
+      ]
+     }
+    ],
+    [
+     "f_paula_carlos",
+     140,
+     3.2,
+     {
+      "say": [
+       [
+        "elenco/paula/win.mp3",
+        0.3,
+        1.0
+       ]
+      ]
+     }
+    ],
+    [
+     "f_dada_pedro",
+     80,
+     3.0,
+     {
+      "say": [
+       [
+        "elenco/dada/win.mp3",
+        0.3,
+        1.0
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "label": "s-culto",
+   "shots": [
+    [
+     "m_culto",
+     55,
+     4.1,
+     {
+      "zoom": [
+       1.25,
+       1.32
+      ],
+      "cy": 0.62
+     }
+    ]
+   ]
+  },
+  {
+   "label": "s-online",
+   "shots": [
+    [
+     "h_a4",
+     186,
+     1.8,
+     {}
+    ],
+    [
+     "h_a2",
+     160,
+     1.3,
+     {}
+    ]
+   ]
+  },
+  {
+   "label": "s-modos",
+   "shots": [
+    [
+     "h_a3",
+     116,
+     1.6,
+     {}
+    ]
+   ]
+  },
+  {
+   "label": "s-arenas",
+   "shots": [
+    [
+     "h_a1",
+     236,
+     0.8,
+     {}
+    ],
+    [
+     "h_a3",
+     136,
+     0.8,
+     {}
+    ],
+    [
+     "h_a2",
+     150,
+     0.8,
+     {}
+    ],
+    [
+     "h_a4",
+     96,
+     0.8,
+     {}
+    ],
+    [
+     "h_b1",
+     50,
+     0.8,
+     {}
+    ]
+   ]
+  }
  ]
 }
