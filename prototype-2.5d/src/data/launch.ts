@@ -64,7 +64,7 @@ export function launchMessage(link: string, guest?: LaunchGuest): string {
       'Hoje é o dia! O jogo de luta da nossa família está no ar. 🥊',
       '13 lutadores, Familialities, modo história, arcade, treino e online.',
       '',
-      '👉 *Toque no cartão abaixo para entrar no jogo* (funciona no celular e no PC, sem instalar nada):',
+      '👉 *Toque no cartão abaixo*: o jogo abre no convite. Toque em *INSTALAR O JOGO* (fica com ícone na tela e roda melhor) e depois é só jogar!',
       link,
     ].join('\n');
   }
@@ -75,7 +75,7 @@ export function launchMessage(link: string, guest?: LaunchGuest): string {
     '',
     `Hoje é o *lançamento oficial do Família Fighter* — e ${guest.feminino ? 'a sua lutadora' : 'o seu lutador'} já está ${pronto} pra briga. 🥊`,
     '',
-    '👉 *Toque no cartão abaixo:* o jogo abre direto no seu convite, é só apertar JOGAR.',
+    '👉 *Toque no cartão abaixo:* o jogo abre no seu convite. Toque em *INSTALAR O JOGO* (fica com ícone na tela e roda melhor) e depois em JOGAR.',
     link,
   ].join('\n');
 }

@@ -1,9 +1,13 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Play, Swords, Volume2, VolumeX } from 'lucide-react';
 import { assetUrl } from '../../assetUrl';
 import { LAUNCH_DATE_LABEL, type LaunchInvite } from '../../data/launch';
 import { soundEngine } from '../../engine/audio';
-import { installState, promptInstall } from '../../platform/install';
+import { installState, onInstallChange, promptInstall } from '../../platform/install';
+
+/** navegador embutido de app (WhatsApp, Instagram, Facebook): não instala, precisa abrir no navegador */
+const inAppBrowser = () => typeof navigator !== 'undefined' && /; wv\)|WhatsApp|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
+const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 
 /**
  * Tela do convite de lançamento: abre quando alguém toca no link do WhatsApp.
@@ -22,8 +26,25 @@ export function LaunchInviteScreen({
   const [muted, setMuted] = useState(true);
   const [videoOk, setVideoOk] = useState(true);
   const [install, setInstall] = useState(installState());
-  const [iosHint, setIosHint] = useState(false);
+  const [installedNow, setInstalledNow] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const off = onInstallChange(() => setInstall(installState()));
+    return () => {
+      off();
+    };
+  }, []);
+  const embedded = inAppBrowser();
+  // instalar primeiro (o jogo funciona melhor como app); quem já está no app vai direto ao JOGAR
+  const installFirst = install !== 'installed' && !installedNow && (install === 'prompt' || install === 'ios' || isAndroid());
+
+  const doInstall = async () => {
+    soundEngine.playUi('confirm');
+    if (await promptInstall()) {
+      setInstalledNow(true);
+      setInstall(installState());
+    }
+  };
 
   const toggleSound = () => {
     const v = video.current;
@@ -81,6 +102,42 @@ export function LaunchInviteScreen({
             <h2 className="text-center font-display text-2xl font-extrabold uppercase leading-tight sm:text-3xl md:text-left" data-testid="launch-title">
               {title}
             </h2>
+            {installFirst && (
+              <div className="flex flex-col gap-2 border border-emerald-400/50 bg-[#0c2416]/90 p-3" data-testid="launch-install">
+                <div className="text-sm font-extrabold uppercase tracking-wider text-emerald-300">1º passo: instalar o jogo</div>
+                {install === 'prompt' ? (
+                  <>
+                    <p className="text-sm text-stone-200">Fica com ícone na tela, abre em tela cheia e roda melhor do que no navegador.</p>
+                    <button
+                      type="button"
+                      data-testid="launch-install-btn"
+                      onClick={doInstall}
+                      className="flex min-h-[60px] items-center justify-center gap-3 bg-[#25d366] px-6 font-display text-2xl font-black italic uppercase text-stone-950 ff-chamfer-sm cursor-pointer"
+                    >
+                      <Download className="h-7 w-7" /> Instalar o jogo
+                    </button>
+                  </>
+                ) : install === 'ios' ? (
+                  <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-100">
+                    {embedded && <li>Toque nos <b>três pontinhos</b> (ou no ícone da bússola) e escolha <b>Abrir no Safari</b>.</li>}
+                    <li>No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li>
+                    <li>Escolha <b>Adicionar à Tela de Início</b> e depois <b>Adicionar</b>.</li>
+                    <li>Abra o <b>Família Fighter</b> pelo ícone novo na tela.</li>
+                  </ol>
+                ) : (
+                  <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-100">
+                    {embedded && <li>Toque nos <b>três pontinhos ⋮</b> lá em cima e escolha <b>Abrir no Chrome</b>.</li>}
+                    <li>No Chrome, espere o botão verde <b>Instalar o jogo</b> aparecer aqui — ou toque em <b>⋮ → Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</li>
+                    <li>Abra o <b>Família Fighter</b> pelo ícone novo na tela.</li>
+                  </ol>
+                )}
+              </div>
+            )}
+            {installedNow && (
+              <div className="border border-emerald-400/50 bg-[#0c2416]/90 p-3 text-sm text-emerald-100" data-testid="launch-installed">
+                Jogo instalado! Da próxima vez, abra pelo ícone <b>Família Fighter</b> na tela do celular.
+              </div>
+            )}
             {videoOk && (
               <div className="relative overflow-hidden border border-white/15 bg-black">
                 <video
@@ -110,47 +167,24 @@ export function LaunchInviteScreen({
               data-testid="launch-play"
               data-ff-autofocus=""
               onClick={play}
-              className="flex min-h-[64px] items-center justify-center gap-3 bg-gradient-to-r from-amber-400 via-amber-400 to-orange-500 px-6 font-display text-2xl font-black italic uppercase text-stone-950 shadow-[0_8px_30px_rgba(251,191,36,0.45)] ff-chamfer-sm cursor-pointer animate-pulse"
+              className={`flex items-center justify-center gap-3 bg-gradient-to-r from-amber-400 via-amber-400 to-orange-500 px-6 font-display font-black italic uppercase text-stone-950 shadow-[0_8px_30px_rgba(251,191,36,0.45)] ff-chamfer-sm cursor-pointer ${installFirst ? 'min-h-[52px] text-lg' : 'min-h-[64px] text-2xl animate-pulse'}`}
             >
               {guest ? <Swords className="h-7 w-7" /> : <Play className="h-7 w-7" />}
-              {guest ? `Jogar com ${guest.name}` : 'Jogar agora'}
+              {installFirst ? (guest ? `Jogar com ${guest.name} aqui mesmo` : 'Jogar aqui mesmo') : guest ? `Jogar com ${guest.name}` : 'Jogar agora'}
             </button>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                data-testid="launch-menu"
-                onClick={() => {
-                  video.current?.pause();
-                  soundEngine.playUi('select');
-                  if (!muted) soundEngine.startMusic('theme', 0.8);
-                  onMenu();
-                }}
-                className="min-h-[48px] border border-white/20 bg-[#14101c] px-3 text-sm font-bold uppercase tracking-wide cursor-pointer ff-chamfer-sm"
-              >
-                {guest ? 'Escolher outro' : 'Ver os modos'}
-              </button>
-              {install !== 'installed' && install !== 'unavailable' ? (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (install === 'ios') setIosHint(true);
-                    else if (await promptInstall()) setInstall('installed');
-                  }}
-                  className="flex min-h-[48px] items-center justify-center gap-2 border border-emerald-400/50 bg-[#0f2a1a] px-3 text-sm font-bold uppercase tracking-wide cursor-pointer ff-chamfer-sm"
-                >
-                  <Download className="h-4 w-4 text-emerald-300" /> Ícone na tela
-                </button>
-              ) : (
-                <div className="flex min-h-[48px] items-center justify-center border border-white/10 px-3 text-center text-xs text-stone-400">
-                  Celular deitado fica melhor
-                </div>
-              )}
-            </div>
-            {iosHint && (
-              <p className="text-center text-xs text-stone-300">
-                No iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.
-              </p>
-            )}
+            <button
+              type="button"
+              data-testid="launch-menu"
+              onClick={() => {
+                video.current?.pause();
+                soundEngine.playUi('select');
+                if (!muted) soundEngine.startMusic('theme', 0.8);
+                onMenu();
+              }}
+              className="min-h-[44px] border border-white/20 bg-[#14101c] px-3 text-sm font-bold uppercase tracking-wide cursor-pointer ff-chamfer-sm"
+            >
+              {guest ? 'Escolher outro lutador' : 'Ver os modos'}
+            </button>
           </div>
         </div>
       </div>
