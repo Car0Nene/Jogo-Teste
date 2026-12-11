@@ -17,6 +17,10 @@ test('menu Convidar abre o painel de divulgação com mensagem, WhatsApp e artes
   await page.getByTestId('menu-share').click();
   const modal = page.getByTestId('share-modal');
   await expect(modal).toBeVisible();
+  // aba do lançamento: convite do grupo e um botão por pessoa
+  await expect(page.getByTestId('share-launch')).toBeVisible();
+  await expect(page.getByTestId('share-guest-juraci')).toBeVisible();
+  await page.getByTestId('share-tab-mensagens').click();
   await expect(page.getByTestId('share-text')).toContainText('FAMÍLIA FIGHTER');
   await expect(page.getByTestId('share-text')).toContainText('http');
 
@@ -39,4 +43,30 @@ test('menu Convidar abre o painel de divulgação com mensagem, WhatsApp e artes
 
   await page.keyboard.press('Escape');
   await expect(modal).toBeHidden();
+});
+
+test('convite pessoal do lançamento abre direto no convite e o JOGAR entra no arcade com o lutador', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  // o botão de envio monta o link pessoal
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.getByTestId('menu-share').click();
+  await context.route('https://wa.me/**', (route) => route.fulfill({ status: 200, body: 'ok' }));
+  const [popup] = await Promise.all([context.waitForEvent('page'), page.getByTestId('share-guest-juraci').click()]);
+  const text = new URL(popup.url()).searchParams.get('text') ?? '';
+  await popup.close();
+  expect(text).toContain('JURACI');
+  const link = text.match(/https?:\/\/\S+/)?.[0] ?? '';
+  expect(link).toContain('convite=juraci');
+  await expect(page.getByTestId('share-guest-juraci')).toContainText('Enviado');
+
+  // quem recebe toca no link: abre o convite com a Juraci e o JOGAR começa o arcade com ela
+  const guest = await context.newPage();
+  await guest.goto(new URL(link).pathname + new URL(link).search);
+  await expect(guest.getByTestId('launch-invite')).toBeVisible({ timeout: 60000 });
+  await expect(guest.getByTestId('launch-title')).toContainText('JURACI');
+  await guest.getByTestId('launch-play').click();
+  await expect(guest.getByTestId('launch-invite')).toBeHidden();
+  await expect(guest.getByTestId('arcade-ladder')).toBeVisible({ timeout: 20000 });
+  expect(new URL(guest.url()).searchParams.has('convite')).toBe(false);
 });

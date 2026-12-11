@@ -35,6 +35,8 @@ import { onlineSession, OnlineFight } from './services/online';
 import type { PressAction } from './engine/GameEngine';
 import { platform, usePlatform } from './platform/platform';
 import { BootIntro, shouldShowBootIntro } from './components/menu/BootIntro';
+import { LaunchInviteScreen } from './components/menu/LaunchInviteScreen';
+import { readLaunchInvite, type LaunchInvite } from './data/launch';
 import { InputHints, useInputFamily } from './components/InputHints';
 import { buttonGlyph } from './data/commands';
 import { setFightProbe } from './input/uiNav';
@@ -151,7 +153,9 @@ export default function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [screen, setScreen] = useState<AppScreen>('title');
-  const [bootIntro, setBootIntro] = useState(shouldShowBootIntro);
+  // convite de lançamento (?convite=<lutador> ou ?lancamento=1): abre direto no convite, sem a abertura
+  const [launchInvite, setLaunchInvite] = useState<LaunchInvite | null>(() => readLaunchInvite());
+  const [bootIntro, setBootIntro] = useState(() => shouldShowBootIntro() && !readLaunchInvite());
   const [gameMode, setGameMode] = useState<GameMode>('cpu');
   const [difficulty, setDifficulty] = useState<CpuDifficulty>('normal');
   const [p1Id, setP1Id] = useState<FighterId>('pedro');
@@ -402,6 +406,19 @@ export default function App() {
     setMatchContext({ mode: gameMode, arcade: Boolean(arcadeRun), story: false, onlineRole: gameMode === 'online' ? 'host' : null });
     engineRef.current?.startMatch(p1Id, p2Id, stageId, gameMode, diff);
   }, [p1Id, p2Id, stageId, gameMode, difficulty, arcadeRun]);
+
+  const closeLaunchInvite = useCallback(() => {
+    setLaunchInvite(null);
+    // tira o convite do endereço (recarregar a página volta ao menu normal)
+    try {
+      const u = new URL(location.href);
+      u.searchParams.delete('convite');
+      u.searchParams.delete('lancamento');
+      history.replaceState(null, '', u.toString());
+    } catch {
+      /* sem histórico */
+    }
+  }, []);
 
   // ---------- Arcade (escada de 5 lutas + final do lutador) ----------
   const startArcade = useCallback((player: FighterId) => {
@@ -1110,6 +1127,18 @@ export default function App() {
         />
       )}
       {bootIntro && <BootIntro onDone={() => setBootIntro(false)} />}
+      {launchInvite && screen === 'title' && (
+        <LaunchInviteScreen
+          invite={launchInvite}
+          onPlay={() => {
+            const inv = launchInvite;
+            closeLaunchInvite();
+            if (inv.kind === 'guest') startArcade(inv.guest.id);
+            else setScreen('modes');
+          }}
+          onMenu={closeLaunchInvite}
+        />
+      )}
     </div>
   );
 }
