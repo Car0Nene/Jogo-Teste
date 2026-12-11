@@ -11,6 +11,7 @@ import {
   Maximize2,
   Minimize2,
   Settings,
+  Share2,
   Swords,
   Users,
   UserRound,
@@ -25,6 +26,7 @@ import { soundEngine } from '../../engine/audio';
 import { GameMode } from '../../engine/GameEngine';
 import { TitleLockupSvg } from '../FighterBadgeSvg';
 import { installState, onInstallChange, promptInstall, type InstallState } from '../../platform/install';
+import { ShareModal } from './ShareModal';
 
 export type MainMenuAction =
   | { type: 'mode'; mode: GameMode }
@@ -83,6 +85,7 @@ export function MainMenu({
   const [focusedIdx, setFocusedIdx] = useState(0);
   const [featuredIdx, setFeaturedIdx] = useState(2); // Pedro featured initially
   const [unavailableToast, setUnavailableToast] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const stageSpec = STAGES[stageId];
   const featuredFighter = FIGHTER_LIST[featuredIdx % FIGHTER_LIST.length];
@@ -259,6 +262,18 @@ export function MainMenu({
 
         <div className="flex items-center gap-2 pointer-events-auto">
           <InstallButton />
+          <button
+            type="button"
+            data-testid="menu-share"
+            onClick={() => {
+              soundEngine.playUi('confirm');
+              setShareOpen(true);
+            }}
+            className="h-11 px-3 bg-[#0f2a1a] hover:bg-[#15381f] border border-[#25d366]/60 flex items-center justify-center gap-2 text-stone-100 text-xs font-bold tracking-wide cursor-pointer ff-chamfer-sm"
+          >
+            <Share2 className="w-4 h-4 text-[#25d366]" />
+            <span className="hidden sm:inline">CONVIDAR</span>
+          </button>
           <button
             type="button"
             onClick={onOpenAccount}
@@ -465,6 +480,7 @@ export function MainMenu({
           <span className="ml-2 font-mono-num text-xs text-stone-500" data-testid="menu-version">{VERSION_LABEL}</span>
         </div>
       </footer>
+      {shareOpen && <ShareModal onClose={() => setShareOpen(false)} />}
     </div>
   );
 }

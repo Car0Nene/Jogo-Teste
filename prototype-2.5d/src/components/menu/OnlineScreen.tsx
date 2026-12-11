@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, Check, Copy, Crown, Globe, Link2, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Crown, Globe, Link2, MessageCircle, RefreshCw, Users, Wifi, WifiOff } from 'lucide-react';
+import { openWhatsApp, roomInviteText } from '../../services/share';
 import { playableFighters } from '../../services/progression';
 import { FIGHTERS } from '../../data/fighters';
 import { STAGES, StageId } from '../../data/stages';
@@ -95,6 +96,11 @@ export function OnlineScreen({ inviteCode, onInviteConsumed, onBack, onHostStart
     } catch {
       /* cancelado */
     }
+  };
+
+  const inviteWhatsApp = () => {
+    soundEngine.playUi('confirm');
+    openWhatsApp(roomInviteText(s.room?.code ?? '', onlineSession.inviteLink()));
   };
 
   const inRoom = s.phase === 'room' && s.room;
@@ -240,6 +246,9 @@ export function OnlineScreen({ inviteCode, onInviteConsumed, onBack, onHostStart
               </div>
               <button type="button" onClick={copyInvite} className="flex min-h-11 items-center gap-2 border border-white/20 bg-black/40 px-3 text-sm hover:border-amber-300/60">
                 {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? 'Link copiado!' : 'Convidar (copiar link)'}
+              </button>
+              <button type="button" onClick={inviteWhatsApp} data-testid="online-whatsapp" className="flex min-h-11 items-center gap-2 border border-[#25d366]/60 bg-[#0f2a1a] px-3 text-sm font-semibold hover:bg-[#15381f]">
+                <MessageCircle size={16} className="text-[#25d366]" /> WhatsApp
               </button>
               <div className="ml-auto flex items-center gap-2 text-sm" data-testid="online-link">
                 {s.link === 'ok' ? (
