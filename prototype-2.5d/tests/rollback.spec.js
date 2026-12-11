@@ -137,8 +137,9 @@ test('depois de uma luta online, a luta contra a CPU não fica congelada esperan
     await new Promise((res) => setTimeout(res, 500));
     e.startMatch('juraci', 'carlos', 'padaria', 'cpu', 'normal');
     e.skipIntro();
+    // avança a simulação na mão (máquina lenta do CI não pode fazer o teste falhar por tempo real)
     const t0 = e.worldTime;
-    await new Promise((res) => setTimeout(res, 4000));
+    for (let i = 0; i < 180; i++) e.step(1 / 60);
     return { rb: e.rollbackActive, advanced: e.worldTime - t0 };
   });
   expect(r.rb).toBe(false);
