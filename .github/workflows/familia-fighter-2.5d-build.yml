@@ -111,23 +111,32 @@ jobs:
           name: site
           path: dist
       - name: Publish built app at Pages root
+        env:
+          SRC_SHA: ${{ github.sha }}
         run: |
-          # remove a publicação anterior inteira (arquivos de builds antigos não ficam acumulando)
-          rm -rf assets index.html diag.html media-manifest.json manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png
-          cp -a dist/. .
-          rm -rf dist
+          PUB="assets index.html diag.html media-manifest.json manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png"
+          mv dist /tmp/site
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -f assets index.html diag.html media-manifest.json manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png
-          # o manifesto só serve se cada ícone citado existir na raiz publicada
-          node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));for(const i of m.icons){fs.accessSync(i.src)}console.log('icones ok:',m.icons.length)"
-          if ! git diff --cached --quiet; then
-            git commit -m "Deploy Familia Fighter 2.5D to Pages root"
-            # outro push pode ter chegado durante o build: junta antes de enviar (evita o "failed to push")
-            ok=0
-            for i in 1 2 3; do
-              if git pull --rebase --autostash -X theirs && git push; then ok=1; break; fi
-              sleep 5
-            done
-            test "$ok" = 1
-          fi
+          # cada tentativa monta o commit de publicação por cima do main mais novo (sem rebase: os nomes com
+          # hash dos arquivos de build mudam a cada build e o rebase dava conflito rename/rename)
+          ok=0
+          for i in 1 2 3 4; do
+            git fetch -q origin main
+            # chegou código mais novo depois deste build: a rodada dele publica, esta não sobrescreve
+            if git log --format=%s "$SRC_SHA..origin/main" | grep -qv '^Deploy Familia Fighter 2.5D to Pages root$'; then
+              echo "há commit de código mais novo no main; a publicação fica para a rodada dele"; ok=1; break
+            fi
+            git reset -q --hard origin/main
+            # remove a publicação anterior inteira (arquivos de builds antigos não ficam acumulando)
+            rm -rf $PUB
+            cp -a /tmp/site/. .
+            git add -A -f $PUB
+            # o manifesto só serve se cada ícone citado existir na raiz publicada
+            node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));for(const i of m.icons){fs.accessSync(i.src)}console.log('icones ok:',m.icons.length)"
+            if git diff --cached --quiet; then ok=1; break; fi
+            git commit -q -m "Deploy Familia Fighter 2.5D to Pages root"
+            if git push origin HEAD:main; then ok=1; break; fi
+            sleep 5
+          done
+          test "$ok" = 1
