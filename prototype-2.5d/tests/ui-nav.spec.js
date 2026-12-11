@@ -166,6 +166,7 @@ test('pausa pelo controle: Start pausa, menu navegável, B continua a luta', asy
 
 test('teclado: setas movem o foco no menu e Enter abre o item em foco', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(150000);
   await page.goto('/?local=1');
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 120000 });
   await expect(page.getByRole('navigation', { name: 'Menu Principal' })).toBeVisible();

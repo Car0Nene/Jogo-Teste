@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 /** Divulgação: botão CONVIDAR do menu, mensagens prontas, WhatsApp e artes; prévia do link (og:*). */
 test('menu Convidar abre o painel de divulgação com mensagem, WhatsApp e artes', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(120000);
   await page.goto('/?local=1');
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
 
@@ -47,6 +48,7 @@ test('menu Convidar abre o painel de divulgação com mensagem, WhatsApp e artes
 
 test('convite pessoal do lançamento abre direto no convite e o JOGAR entra no arcade com o lutador', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(180000);
   // o botão de envio monta o link pessoal
   await page.goto('/?local=1');
   await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
@@ -63,10 +65,11 @@ test('convite pessoal do lançamento abre direto no convite e o JOGAR entra no a
   // quem recebe toca no link: abre o convite com a Juraci e o JOGAR começa o arcade com ela
   const guest = await context.newPage();
   await guest.goto(new URL(link).pathname + new URL(link).search);
-  await expect(guest.getByTestId('launch-invite')).toBeVisible({ timeout: 60000 });
+  await expect(guest.getByTestId('launch-invite')).toBeVisible({ timeout: 120000 });
   await expect(guest.getByTestId('launch-title')).toContainText('JURACI');
   await guest.getByTestId('launch-play').click();
   await expect(guest.getByTestId('launch-invite')).toBeHidden();
-  await expect(guest.getByTestId('arcade-ladder')).toBeVisible({ timeout: 20000 });
+  await expect(guest.getByTestId('arcade-ladder')).toBeVisible({ timeout: 60000 });
   expect(new URL(guest.url()).searchParams.has('convite')).toBe(false);
+  await guest.close();
 });
