@@ -272,7 +272,7 @@ export function MainMenu({
             className="h-11 px-3 bg-[#0f2a1a] hover:bg-[#15381f] border border-[#25d366]/60 flex items-center justify-center gap-2 text-stone-100 text-xs font-bold tracking-wide cursor-pointer ff-chamfer-sm"
           >
             <Share2 className="w-4 h-4 text-[#25d366]" />
-            <span className="hidden sm:inline">CONVIDAR</span>
+            <span>CONVIDAR</span>
           </button>
           <button
             type="button"
@@ -280,7 +280,7 @@ export function MainMenu({
             className="h-11 px-3 bg-[#14101c] hover:bg-[#211b2d] border border-white/15 hover:border-amber-400/60 flex items-center justify-center gap-2 text-stone-100 text-xs sm:text-xs font-bold tracking-wide cursor-pointer ff-chamfer-sm"
           >
             <UserRound className="w-4 h-4 text-amber-300" />
-            <span>MINHA CONTA</span>
+            <span className="hidden sm:inline">MINHA CONTA</span>
           </button>
           <button
             type="button"
