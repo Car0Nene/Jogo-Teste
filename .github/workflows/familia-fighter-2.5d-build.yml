@@ -114,7 +114,7 @@ jobs:
         env:
           SRC_SHA: ${{ github.sha }}
         run: |
-          PUB="assets promo index.html diag.html media-manifest.json manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png"
+          PUB="assets promo index.html diag.html media-manifest.json manifest.webmanifest sw.js favicon.* icon-*.png apple-touch-icon.png supabase-config.js"
           mv dist /tmp/site
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
