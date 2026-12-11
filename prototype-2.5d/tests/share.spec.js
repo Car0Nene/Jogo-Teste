@@ -60,6 +60,9 @@ test('convite pessoal do lançamento abre direto no convite e o JOGAR entra no a
   expect(text).toContain('JURACI');
   const link = text.match(/https?:\/\/\S+/)?.[0] ?? '';
   expect(link).toContain('convite=juraci');
+  // o link aponta para a pasta do jogo (num subcaminho como /Jogo-Teste/ não pode cair na raiz do domínio)
+  const dir = await page.evaluate(async () => (await import('/src/services/share.ts')).siteUrl());
+  expect(dir).toBe(new URL('.', page.url()).origin + new URL('.', page.url()).pathname);
   await expect(page.getByTestId('share-guest-juraci')).toContainText('Enviado');
 
   // quem recebe toca no link: abre o convite com a Juraci e o JOGAR começa o arcade com ela

@@ -8,7 +8,11 @@ import { assetUrl } from '../assetUrl';
 /** endereço público do jogo (o da página aberta, sem parâmetros) */
 export function siteUrl(): string {
   try {
-    return new URL(import.meta.env.BASE_URL, location.origin).toString();
+    // pasta da página aberta (o jogo mora em /Jogo-Teste/, não na raiz do domínio); sem parâmetros
+    const u = new URL('.', location.href);
+    u.search = '';
+    u.hash = '';
+    return u.toString();
   } catch {
     return 'https://car0nene.github.io/Jogo-Teste/';
   }
