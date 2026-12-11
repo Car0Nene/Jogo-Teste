@@ -3,5 +3,5 @@
 // NUNCA coloque aqui a chave service_role.
 window.FF_SUPABASE_CONFIG = {
   url: 'https://dfakyswraikzxrgkbteu.supabase.co',
-  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmYWt5c3dyYWlrenhyZ2tidGV1IiwiaWF0IjoxNzk0NDE1NDE2LCJleHAiOjIxMDk5OTE0MTN9.uq0u3EqCLBrrDXPU8yofgPV4CFJVTQclL8jR6fOsqM0',
+  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmYWt5c3dyYWlrenhyZ2tidGV1IiwiaWF0IjoxNzk0NDE1NDE2LCJleHAiOjIxMDk5OTE0MTZ9.uq0u3EqCLBrrDXPU8yofgPV4CFJVTQclL8jR6fOsqM0',
 };
