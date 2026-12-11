@@ -7,10 +7,12 @@ on:
       - codex/familia-fighter-2-5d
     paths:
       - 'prototype-2.5d/**'
+      - 'supabase-config.js'
       - '.github/workflows/familia-fighter-2.5d-build.yml'
   pull_request:
     paths:
       - 'prototype-2.5d/**'
+      - 'supabase-config.js'
       - '.github/workflows/familia-fighter-2.5d-build.yml'
 
 # por padrão o workflow só lê o repositório; só o job de publicação escreve
