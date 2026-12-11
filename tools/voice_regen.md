@@ -9,9 +9,5 @@ rodar a auditoria de novo: ele sai de `src/data/brokenVoices.ts` e volta a tocar
 - Dadá: regerado com a voz dele no ElevenLabs (`zoe2cQFqDDW4DteHDEWI`, eleven_multilingual_v2),
   fluxo "Família Fighter – Dadá (falas regeradas)".
 
-## Ainda faltando (o original só tinha 2 sons, não 3)
-- `/assets/voice/esforco/alana/hurt3.mp3`
-- `/assets/voice/esforco/mateus/atk3.mp3`
-- `/assets/voice/esforco/mateus/hurt3.mp3`
-
-O motor já não usa esses três (o nocaute cai na dor comum).
+## Completo (11/12/2026)
+Os 3 grunhidos de bebê que faltavam foram gerados como efeito sonoro no ElevenLabs. A auditoria dá 0 quebrados.

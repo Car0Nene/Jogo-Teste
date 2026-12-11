@@ -125,3 +125,22 @@ test('rollback: dois aparelhos rodam a mesma luta com rede ruim e continuam sinc
   expect(hp[0][0] + hp[1][0]).toBeLessThan(2000);
   expect(errors).toEqual([]);
 });
+
+test('depois de uma luta online, a luta contra a CPU não fica congelada esperando a rede', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(120000);
+  await page.goto('/?nointro=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    e.startRollbackMatch('pedro', 'carlos', 'padaria', 0, 7, () => {});
+    await new Promise((res) => setTimeout(res, 500));
+    e.startMatch('juraci', 'carlos', 'padaria', 'cpu', 'normal');
+    e.skipIntro();
+    const t0 = e.worldTime;
+    await new Promise((res) => setTimeout(res, 4000));
+    return { rb: e.rollbackActive, advanced: e.worldTime - t0 };
+  });
+  expect(r.rb).toBe(false);
+  expect(r.advanced).toBeGreaterThan(1);
+});

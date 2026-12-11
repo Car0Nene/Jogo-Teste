@@ -1136,6 +1136,9 @@ export class GameEngine {
   ) {
     // projéteis e troféu em 3D: baixam em segundo plano (até lá aparece o desenho antigo)
     void preloadModels(['bolo', 'pizza', 'panela', 'chinelo', 'arroz', 'controle', 'trofeu']);
+    // luta nova sempre começa sem o rollback de uma luta online anterior (senão o 2P fica esperando
+    // comandos da rede e a luta congela); startRollbackMatch religa logo depois de chamar startMatch
+    this.stopRollback();
     this.gameMode = mode;
     this.difficulty = difficulty;
     this.setMirror(false);

@@ -4,7 +4,4 @@
  * auditoria de novo tira o arquivo desta lista.
  */
 export const BROKEN_VOICES: ReadonlySet<string> = new Set([
-  '/assets/voice/esforco/alana/hurt3.mp3',
-  '/assets/voice/esforco/mateus/atk3.mp3',
-  '/assets/voice/esforco/mateus/hurt3.mp3',
 ]);

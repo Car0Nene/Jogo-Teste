@@ -1,0 +1,30 @@
+name: Supabase acordado (online)
+
+# O plano gratuito do Supabase pausa o projeto depois de 7 dias sem uso, e aí as salas online
+# não abrem. Este agendamento faz uma leitura leve a cada 3 dias, com a chave PÚBLICA (anon) que
+# o próprio jogo já publica em supabase-config.js — nenhuma chave secreta.
+on:
+  schedule:
+    - cron: '23 9 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: supabase-config.js
+          sparse-checkout-cone-mode: false
+      - name: Lê o banco e o serviço de salas
+        run: |
+          URL=$(grep -oE "https://[a-z0-9]+\.supabase\.co" supabase-config.js | head -1)
+          KEY=$(grep -oE "eyJ[A-Za-z0-9._-]+" supabase-config.js | head -1)
+          for path in "/auth/v1/health" "/rest/v1/"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$URL$path")
+            echo "$path -> $code"
+          done
