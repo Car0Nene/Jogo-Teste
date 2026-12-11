@@ -1,0 +1,12 @@
+# GitHub Pages publica a raiz do repositório. O site só precisa do jogo já montado (index.html, assets/,
+# promo/, sw.js, ícones). O código-fonte e as artes originais ficam fora: com eles o site passava do
+# limite de 1 GB do GitHub Pages e saía do ar (404), e as gravações originais não devem ir para o site.
+exclude:
+  - art-source
+  - prototype-2.5d
+  - tools
+  - supabase
+  - README.md
+  - SECURITY.md
+  - XBOX_DEBUG_GUIDE.md
+  - XBOX_EDGE_FIX.md
