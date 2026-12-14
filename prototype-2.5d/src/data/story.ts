@@ -133,6 +133,16 @@ export const STORY: StoryChapter[] = [
     fight: { p1: 'carlos', p2: 'franciely', stage: 'quintal' },
   },
   {
+    id: 'boto',
+    title: 'Capítulo Extra',
+    subtitle: 'O boto',
+    panels: [
+      { img: 'pb1', motion: 'panRight', lines: [L('daniel', 'sb1a', 'Pedro! Pedro! Deixa eu te mostrar o boto, rapidinho!'), L('pedro', 'sb1b', 'Daniel, eu não quero ver boto nenhum! Sai pra lá!')] },
+      { img: 'pb2', motion: 'shake', lines: [L('daniel', 'sb2a', 'Olha o boto, Pedro! Olha o boto!'), L('pedro', 'sb2b', 'Ai, meu Deus... eu vi o boto! Agora vai ter briga, Daniel!')] },
+    ],
+    fight: { p1: 'pedro', p2: 'daniel', stage: 'quintal' },
+  },
+  {
     id: 'fim',
     title: 'Epílogo',
     subtitle: 'Todo domingo tem mais',
