@@ -94,7 +94,7 @@ function getFighterHd3Texture(id: FighterId, anisotropy: number): THREE.Texture 
  * (celular / GPU com limite de 4096 px) é a mesma arte reduzida para no máximo 3072 px: cabe em
  * qualquer GPU sem o navegador ter de reduzir 20 MP na hora (engasgo) e ocupa ~40% da memória.
  */
-const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"carlos": [5632, 5003], "daniel": [4096, 4006], "davi": [4096, 3598], "franciely": [4608, 3630], "gabi": [4608, 3923], "juraci": [5120, 4226], "paula": [4096, 4038], "pedro": [5120, 4265], "tainara": [4608, 3755], "vinicius": [4608, 4199], "alana": [3584, 3754], "mateus": [5120, 4305], "dada": [4608, 4388]};
+const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"alana": [4608, 3689], "carlos": [5632, 5003], "dada": [4608, 4388], "daniel": [4608, 4056], "davi": [4608, 3705], "franciely": [4608, 3630], "gabi": [4608, 3923], "juraci": [5120, 4226], "mateus": [5120, 4882], "paula": [4096, 4038], "pedro": [5120, 4265], "tainara": [4608, 3755], "vinicius": [4608, 4199]};
 
 let atlasProfile: 'full' | 'mobile' = 'full';
 /** Quantos lutadores mantêm atlas na memória (os dois em cena + os últimos vistos). */
@@ -152,7 +152,9 @@ function getFighterHd6Texture(id: FighterId, anisotropy: number): THREE.Texture 
   const size = HD_ANIM_FULL_SIZE[id];
   const useMd = atlasProfile === 'mobile' && !!size;
   const file = useMd ? `${id}-anim-md.webp` : `${id}-anim-hd.webp`;
-  const tex = configureSpriteTexture(loader.load(assetUrl(`/assets/sprites/${file}?v=${version}`)), anisotropy);
+  // "m2": o md foi refeito do hd em 14/12/2026 (o antigo tinha outra arrumação); muda a URL para o cache
+  const ver = useMd ? `${version}m2` : version;
+  const tex = configureSpriteTexture(loader.load(assetUrl(`/assets/sprites/${file}?v=${ver}`)), anisotropy);
   // coordenadas dos quadros continuam no tamanho original
   if (useMd && size) tex.userData.srcSize = size;
   sharedFighterHd6Tex[id] = tex;
