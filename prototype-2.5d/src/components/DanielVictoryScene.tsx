@@ -11,7 +11,7 @@ export function DanielVictoryScene() {
       <div className="relative overflow-hidden rounded-lg border border-pink-300/35 bg-black shadow-[0_0_30px_rgba(236,72,153,0.2)]">
         {videoUnavailable ? (
           <img
-            src={assetUrl('/assets/portraits/daniel.webp')}
+            src={assetUrl('/assets/portraits/daniel.webp?v=r1')}
             alt="Daniel imaginando a vitória"
             className="ff-daniel-victory-video mx-auto block object-contain"
           />
