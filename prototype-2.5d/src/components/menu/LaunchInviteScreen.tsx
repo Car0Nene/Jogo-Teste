@@ -142,7 +142,7 @@ export function LaunchInviteScreen({
               <div className="relative overflow-hidden border border-white/15 bg-black">
                 <video
                   ref={video}
-                  src={assetUrl('/promo/trailer.mp4')}
+                  src={assetUrl('/promo/trailer.mp4?v=6')}
                   poster={assetUrl('/promo/og.jpg')}
                   autoPlay
                   muted
