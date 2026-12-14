@@ -269,7 +269,7 @@ export const FIGHTERS: Record<FighterId, FighterSpec> = {
     roleTitle: 'Barbeiro do Mercado',
     quote: '"Senta aí que o corte é por minha conta!"',
     desc: 'Namorado da Gabi, genro de Pedro e Paula e cunhado de Franciely e Davi. Corta cabelo, trabalha no mercado e solta a máquina de cortar cabelo ou o carrinho da promoção.',
-    portraitUrl: assetUrl('/assets/portraits/vinicius.webp?v=r1'),
+    portraitUrl: assetUrl('/assets/portraits/vinicius.webp?v=r2'),
     powerLevel: 845,
     accentHex: '#e5e7eb',
     auraColor: 0x93c5fd,

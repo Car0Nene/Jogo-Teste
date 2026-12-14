@@ -14,7 +14,7 @@ export interface BustSpec {
   faces: 'left' | 'right';
 }
 
-const BUST_VERSION: Partial<Record<FighterId, string>> = {"carlos": "1fc72f12", "daniel": "1b29432a", "davi": "1b30ad2d", "franciely": "d602517a", "gabi": "fe28c25a", "juraci": "5f88ebd0", "paula": "4e18a225", "pedro": "ea34f3ee", "tainara": "a3f929cd", "vinicius": "8d214d2f"};
+const BUST_VERSION: Partial<Record<FighterId, string>> = {"carlos": "1fc72f12", "daniel": "1b29432a", "davi": "1b30ad2d", "franciely": "d602517a", "gabi": "fe28c25a", "juraci": "5f88ebd0", "paula": "4e18a225", "pedro": "ea34f3ee", "tainara": "a3f929cd", "vinicius": "83bbed06"};
 
 export const BUSTS: Partial<Record<FighterId, BustSpec>> = Object.fromEntries(
   Object.entries(BUST_VERSION).map(([id, v]) => [id, { url: assetUrl(`/assets/busts/${id}.webp?v=${v}`), faces: 'right' }])

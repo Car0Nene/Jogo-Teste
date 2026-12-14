@@ -92,7 +92,7 @@ export function LaunchInviteScreen({
         <div className="flex w-full flex-col items-center gap-5 md:flex-row md:items-stretch md:justify-center">
           {guest && (
             <img
-              src={assetUrl(`/assets/portraits/${guest.id}.webp?v=r1`)}
+              src={assetUrl(`/assets/portraits/${guest.id}.webp?v=r2`)}
               alt={guest.name}
               data-testid="launch-portrait"
               className="h-56 w-auto shrink-0 object-contain drop-shadow-[0_14px_30px_rgba(0,0,0,0.8)] sm:h-72 md:h-[420px]"

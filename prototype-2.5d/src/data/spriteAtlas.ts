@@ -26,8 +26,8 @@ export const CHAR_SPRITE_SCALE: Record<FighterId, number> = {
   paula: 1.20,
   tainara: 1.23,
   davi: 0.96,
-  // arte semi-realista (dez/2026): escala pelo tamanho do rosto, igual aos adultos (Carlos, Gabi, Paula)
-  vinicius: 1.1,
+  // arte fotográfica (dez/2026, proporção adulta real): rosto e altura no nível de Gabi/Juraci
+  vinicius: 1.18,
   // 2 anos: pouco mais da metade da altura de um adulto
   alana: 0.7,
   // bebê de 4 meses no andador
