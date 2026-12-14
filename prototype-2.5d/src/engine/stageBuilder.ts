@@ -24,7 +24,8 @@ import {
   createWoodPlankTextures,
 } from './proceduralTextures';
 import { PAINTED_STAGES, buildPaintedLayers } from './paintedStage';
-import { buildPadariaAmbience } from './stageAmbience';
+import { buildPadariaAmbience, buildStageAtmosphere } from './stageAmbience';
+import { buildStageCrowd, type CrowdEvent } from './stageCrowd';
 
 export interface BuiltStage {
   id: StageId;
@@ -32,6 +33,8 @@ export interface BuiltStage {
   backdrop: THREE.Mesh;
   setParticlesEnabled: (enabled: boolean) => void;
   setParallax?: (camX: number) => void;
+  /** plateia reage à luta (golpe forte, nocaute...) */
+  react?: (ev: CrowdEvent) => void;
   update: (time: number, dt: number) => void;
   dispose: () => void;
 }
@@ -480,6 +483,7 @@ export function buildStage(id: StageId, anisotropy: number): BuiltStage {
     const particleNodes: THREE.Object3D[] = [];
     const disposables: Array<{ dispose: () => void }> = [];
     const farParallaxNodes: Array<{ node: THREE.Object3D; factor: number }> = [];
+    let crowd: ReturnType<typeof buildStageCrowd> = null;
 
     const track: TrackFn = <T extends { dispose: () => void }>(item: T): T => {
       disposables.push(item);
@@ -504,6 +508,11 @@ export function buildStage(id: StageId, anisotropy: number): BuiltStage {
         particleNodes.push(...amb.particles);
         updaters.push(amb.update);
       }
+      const atmo = buildStageAtmosphere(id, group, glowTex, spec.fogColor, track);
+      particleNodes.push(...atmo.particles);
+      updaters.push(atmo.update);
+      crowd = buildStageCrowd(id, group, anisotropy, track);
+      if (crowd) updaters.push(crowd.update);
     } else if (id === 'bar') {
       // =========================================================================
       // BAR DA SIMONE — True 5-Layer 2.5D Urban Nightlife Arena
@@ -1839,6 +1848,7 @@ export function buildStage(id: StageId, anisotropy: number): BuiltStage {
     update: (t, dt) => {
       for (const fn of updaters) fn(t, dt);
     },
+    react: (ev) => crowd?.react(ev),
     dispose: () => {
       for (const d of disposables) d.dispose();
     },

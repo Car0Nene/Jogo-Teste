@@ -3363,6 +3363,7 @@ export class GameEngine {
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         this.matchPhase = 'fighting';
+        if (!this.resim) this.currentStage?.react?.('round');
         this.bannerText = 'LUTE!';
         this.phaseTimer = 0.65;
         this.snd.playFightBell();
@@ -4241,6 +4242,8 @@ export class GameEngine {
       // dor com a voz de quem apanhou (no nocaute final quem fala é a fala de derrota)
       if (def.hp > 0) this.snd.playEffort(def.id, def.state === 'knockdown' ? 'ko' : 'hurt', def.state === 'knockdown' ? 1 : 0.8);
       this.hitstopTimer = Math.max(this.hitstopTimer, hitstop + (counter ? 0.04 : 0));
+      // plateia do cenário (só imagem: fora da re-simulação do rollback)
+      if (!this.resim) this.currentStage?.react?.(heavy || knockdown || counter || att.comboCount >= 3 ? 'big' : 'hit');
       // tremor só em golpe forte/derrubada; golpe leve fica limpo (o flash branco já marca o acerto)
       if (heavy || knockdown) {
         this.shakeTimer = knockdown ? 0.16 : 0.1;
@@ -4573,6 +4576,7 @@ export class GameEngine {
       return;
     }
     this.matchPhase = 'ko';
+    if (!this.resim) this.currentStage?.react?.('ko');
     this.bannerText = 'K.O.!';
     this.phaseTimer = 2.3;
     if (this.finishWinner !== null) {

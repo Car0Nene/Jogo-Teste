@@ -314,17 +314,18 @@ for (const id of CAST_IDS) {
 
 /** Variações extras de vitória/derrota (sorteadas junto com a original). */
 export const CAST_VARIANTS: Record<string, Partial<Record<'win' | 'ko' | 'taunt', string[]>>> = {
-  juraci: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  carlos: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  paula: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  franciely: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  gabi: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  tainara: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  davi: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  vinicius: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  dada: { win: ['win2', 'win3', 'win4'], ko: ['ko2', 'ko3', 'ko4'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
-  pedro: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
-  daniel: { win: ['win2', 'win3'], ko: ['ko2', 'ko3'], taunt: ['taunt2', 'taunt3'] },
+  juraci: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  carlos: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  paula: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  franciely: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  gabi: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  tainara: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  davi: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  vinicius: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  dada: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5', 'ko6'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6', 'taunt7'] },
+  pedro: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  daniel: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  alana: { taunt: ['taunt2', 'taunt3'], win: ['win2', 'win3'], ko: ['ko2', 'ko3'] },
 };
 for (const [id, byEvent] of Object.entries(CAST_VARIANTS)) {
   const clips = (CLIPS[id] ??= {});
@@ -334,7 +335,20 @@ for (const [id, byEvent] of Object.entries(CAST_VARIANTS)) {
 }
 
 /** Falas extras da tela de escolha (sorteadas junto com a fala de seleção de sempre). */
-export const SELECT_VARIANTS: Record<string, string[]> = { dada: ['select2', 'select3'] };
+export const SELECT_VARIANTS: Record<string, string[]> = {
+  dada: ['select2', 'select3', 'select4', 'select5'],
+  juraci: ['select2', 'select3'],
+  pedro: ['select2', 'select3'],
+  paula: ['select2', 'select3'],
+  carlos: ['select2', 'select3'],
+  franciely: ['select2', 'select3'],
+  gabi: ['select2', 'select3'],
+  davi: ['select2', 'select3'],
+  vinicius: ['select2', 'select3'],
+  daniel: ['select2', 'select3'],
+  tainara: ['select2', 'select3'],
+  alana: ['select2', 'select3'],
+};
 for (const [id, files] of Object.entries(SELECT_VARIANTS)) {
   const clips = (CLIPS[id] ??= {});
   for (const file of files) clips[`cast_${file}`] = assetUrl(`/assets/voice/elenco/${id}/${file}.mp3`);
@@ -353,6 +367,8 @@ export const BANTER_FILES: Record<string, string[]> = {
   davi: ['juraci', 'pedro', 'paula', 'daniel', 'franciely', 'gabi', 'tainara', 'carlos', 'dada', 'vinicius'],
   vinicius: ['juraci', 'pedro', 'paula', 'franciely', 'davi', 'gabi', 'carlos', 'tainara', 'daniel', 'dada'],
   dada: ['juraci', 'carlos', 'pedro', 'daniel', 'franciely', 'gabi', 'paula', 'tainara', 'davi', 'vinicius'],
+  // Alana (2 anos) fala tudo com X e chama o Carlos e a Franciely de dindo e dinda
+  alana: ['carlos', 'franciely', 'mateus', 'daniel', 'tainara'],
 };
 for (const [id, foes] of Object.entries(BANTER_FILES)) {
   const clips = (CLIPS[id] ??= {});

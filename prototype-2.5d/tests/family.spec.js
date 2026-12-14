@@ -80,7 +80,10 @@ test('família: falas com tratamento só tocam contra quem faz sentido', async (
   expect(r.fairplayPaulaVsCarlos).toBe('ig_fairplay_m');
   expect(r.tioVsGabi).toBe(false);
   expect(r.tioVsTainara).toBe(true);
-  expect(r.juraciWinVsPaula).toEqual(['cast_win2']);
+  // nunca as vitórias com "meu filho" (win, win3); as variações neutras podem sair
+  expect(r.juraciWinVsPaula).toContain('cast_win2');
+  expect(r.juraciWinVsPaula).not.toContain('cast_win');
+  expect(r.juraciWinVsPaula).not.toContain('cast_win3');
 });
 
 test('casais: cada cônjuge tem as 5 falas de casal (e variações) gravadas, com legenda, e diálogo de abertura nos dois sentidos', async ({ page, request }, testInfo) => {

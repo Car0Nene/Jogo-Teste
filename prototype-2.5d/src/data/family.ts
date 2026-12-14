@@ -76,6 +76,8 @@ export const AUDIENCE: Record<string, Rule> = {
   'franciely:cuidar': only('carlos'), // vitória: "Carlos, ainda não acabou..."
   // Davi
   'davi:cast_ko3': male, // "Mãe! Ele tá roubando!"
+  'gabi:cast_ko5': male, // "Mãe! Ele me derrubou!"
+  'pedro:cast_win5': male, // "Isso é experiência, meu filho!"
   // Daniel (áudios reais)
   'daniel:acai': only('pedro'),
   'daniel:coxinha': only('pedro'),
