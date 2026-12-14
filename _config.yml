@@ -1,11 +1,15 @@
 # GitHub Pages publica a raiz do repositório. O site só precisa do jogo já montado (index.html, assets/,
 # promo/, sw.js, ícones). O código-fonte e as artes originais ficam fora: com eles o site passava do
 # limite de 1 GB do GitHub Pages e saía do ar (404), e as gravações originais não devem ir para o site.
+# include tem prioridade: o exclude "supabase" também pegava supabase-config.js (o Jekyll compara
+# pelo começo do nome) e a conta do jogo ficava sem configuração (404)
+include:
+  - supabase-config.js
 exclude:
   - art-source
   - prototype-2.5d
   - tools
-  - supabase
+  - supabase/
   - README.md
   - SECURITY.md
   - XBOX_DEBUG_GUIDE.md
