@@ -11,7 +11,7 @@
  *   arte, voz ou música de uma versão antiga.
  */
 
-const BUILD = '13e968126a4e';
+const BUILD = '619fc12d9a36';
 const CODE_CACHE = `ff-code-${BUILD}`;
 const MEDIA_CACHE = 'ff-media-v1';
 const MANIFEST_KEY = '__ff-media-manifest__';
