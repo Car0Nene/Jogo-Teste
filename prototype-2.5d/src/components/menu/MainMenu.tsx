@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { STORY } from '../../data/story';
 import {
   BookOpen,
   ChevronRight,
@@ -136,7 +137,7 @@ export function MainMenu({
       id: 'story',
       label: 'MODO HISTÓRIA',
       shortLabel: 'HISTÓRIA',
-      sublabel: 'Almoço de Domingo · 6 capítulos',
+      sublabel: `Almoço de Domingo · ${STORY.filter((c) => c.fight).length} capítulos`,
       available: true,
       icon: <BookOpen className="w-5 h-5" />,
       action: () => {
