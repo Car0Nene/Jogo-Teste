@@ -314,17 +314,17 @@ for (const id of CAST_IDS) {
 
 /** Variações extras de vitória/derrota (sorteadas junto com a original). */
 export const CAST_VARIANTS: Record<string, Partial<Record<'win' | 'ko' | 'taunt', string[]>>> = {
-  juraci: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
-  carlos: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
-  paula: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
-  franciely: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  juraci: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6'] },
+  carlos: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6'] },
+  paula: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  franciely: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5', 'ko6'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6'] },
   gabi: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
   tainara: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
-  davi: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  davi: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5', 'ko6'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6'] },
   vinicius: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
-  dada: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5', 'ko6'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6', 'taunt7'] },
-  pedro: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
-  daniel: { win: ['win2', 'win3', 'win4', 'win5'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5'] },
+  dada: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5', 'ko6'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6', 'taunt7', 'taunt8'] },
+  pedro: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5', 'ko6'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6'] },
+  daniel: { win: ['win2', 'win3', 'win4', 'win5', 'win6'], ko: ['ko2', 'ko3', 'ko4', 'ko5'], taunt: ['taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6'] },
   alana: { taunt: ['taunt2', 'taunt3'], win: ['win2', 'win3'], ko: ['ko2', 'ko3'] },
 };
 for (const [id, byEvent] of Object.entries(CAST_VARIANTS)) {
@@ -338,12 +338,12 @@ for (const [id, byEvent] of Object.entries(CAST_VARIANTS)) {
 export const SELECT_VARIANTS: Record<string, string[]> = {
   dada: ['select2', 'select3', 'select4', 'select5'],
   juraci: ['select2', 'select3'],
-  pedro: ['select2', 'select3'],
+  pedro: ['select2', 'select3', 'select4'],
   paula: ['select2', 'select3'],
-  carlos: ['select2', 'select3'],
+  carlos: ['select2', 'select3', 'select4'],
   franciely: ['select2', 'select3'],
   gabi: ['select2', 'select3'],
-  davi: ['select2', 'select3'],
+  davi: ['select2', 'select3', 'select4'],
   vinicius: ['select2', 'select3'],
   daniel: ['select2', 'select3'],
   tainara: ['select2', 'select3'],
@@ -373,6 +373,30 @@ export const BANTER_FILES: Record<string, string[]> = {
 for (const [id, foes] of Object.entries(BANTER_FILES)) {
   const clips = (CLIPS[id] ??= {});
   for (const foe of foes) clips[`bt_${foe}`] = assetUrl(`/assets/voice/elenco/${id}/bt-${foe}.mp3`);
+}
+
+/**
+ * Mais provocações a dois com o mesmo adversário (sorteadas com a primeira):
+ * bt_<adversário>_<n> = /assets/voice/elenco/<quem>/bt-<adversário>-<n>.mp3
+ */
+export const BANTER_EXTRA: Record<string, string[]> = {
+  // Juraci grita com o Dadá, que faz tudo com má vontade (e responde "já vou!")
+  juraci: ['dada-2', 'dada-3', 'dada-4', 'dada-5'],
+  dada: ['juraci-2', 'juraci-3', 'juraci-4', 'juraci-5'],
+  // Carlos e Franciely não conseguem parar de comer pizza
+  carlos: ['franciely-2', 'franciely-3', 'franciely-4'],
+  franciely: ['carlos-2', 'carlos-3', 'carlos-4'],
+  // Daniel vive querendo mostrar o boto pro Pedro; Pedro quer resenha na Simone e a Paula fica brava
+  daniel: ['pedro-2', 'pedro-3', 'pedro-4'],
+  pedro: ['daniel-2', 'daniel-3', 'daniel-4', 'paula-2', 'paula-3', 'paula-4'],
+  paula: ['pedro-2', 'pedro-3', 'pedro-4', 'davi-2'],
+  // Davi não quer mais cortar o cabelo (e o Vinicius corta cabelo)
+  davi: ['paula-2', 'vinicius-2', 'vinicius-3'],
+  vinicius: ['davi-2', 'davi-3'],
+};
+for (const [id, files] of Object.entries(BANTER_EXTRA)) {
+  const clips = (CLIPS[id] ??= {});
+  for (const f of files) clips[`bt_${f.replace('-', '_')}`] = assetUrl(`/assets/voice/elenco/${id}/bt-${f}.mp3`);
 }
 
 /** Falas de casal: cs_<momento> = /assets/voice/elenco/<quem>/cs-<momento>.mp3 (só contra o cônjuge) */

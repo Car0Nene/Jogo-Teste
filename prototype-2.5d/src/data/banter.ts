@@ -3,6 +3,24 @@ import type { FighterId } from './fighters';
 /** Provocação a dois na abertura: cada fala é um clipe (key registrada em audio.ts) com a duração em segundos. */
 export interface BanterLine { who: FighterId; key: string; dur: number }
 export const BANTER: Array<{ a: FighterId; b: FighterId; weight?: number; lines: BanterLine[] }> = [
+  // dez/2026: Juraci grita com o Dadá; Carlos e Franciely e a pizza; o boto do Daniel;
+  // a resenha do Pedro na Simone (e a Paula brava); o Davi não quer cortar o cabelo
+  { a: 'juraci', b: 'dada', weight: 3, lines: [{ who: 'juraci', key: 'bt_dada_2', dur: 4.47 }, { who: 'dada', key: 'bt_juraci_2', dur: 5.75 }] },
+  { a: 'juraci', b: 'dada', weight: 3, lines: [{ who: 'juraci', key: 'bt_dada_3', dur: 4.05 }, { who: 'dada', key: 'bt_juraci_3', dur: 4.96 }] },
+  { a: 'juraci', b: 'dada', weight: 3, lines: [{ who: 'juraci', key: 'bt_dada_4', dur: 3.87 }, { who: 'dada', key: 'bt_juraci_4', dur: 4.83 }] },
+  { a: 'juraci', b: 'dada', weight: 3, lines: [{ who: 'juraci', key: 'bt_dada_5', dur: 3.81 }, { who: 'dada', key: 'bt_juraci_5', dur: 4.75 }] },
+  { a: 'carlos', b: 'franciely', weight: 3, lines: [{ who: 'carlos', key: 'bt_franciely_2', dur: 4.88 }, { who: 'franciely', key: 'bt_carlos_2', dur: 3.24 }] },
+  { a: 'carlos', b: 'franciely', weight: 3, lines: [{ who: 'carlos', key: 'bt_franciely_3', dur: 4.47 }, { who: 'franciely', key: 'bt_carlos_3', dur: 5.07 }] },
+  { a: 'franciely', b: 'carlos', weight: 3, lines: [{ who: 'franciely', key: 'bt_carlos_4', dur: 3.63 }, { who: 'carlos', key: 'bt_franciely_4', dur: 3.47 }] },
+  { a: 'daniel', b: 'pedro', weight: 3, lines: [{ who: 'daniel', key: 'bt_pedro_2', dur: 2.90 }, { who: 'pedro', key: 'bt_daniel_2', dur: 3.11 }] },
+  { a: 'daniel', b: 'pedro', weight: 3, lines: [{ who: 'daniel', key: 'bt_pedro_3', dur: 3.13 }, { who: 'pedro', key: 'bt_daniel_3', dur: 3.74 }] },
+  { a: 'daniel', b: 'pedro', weight: 3, lines: [{ who: 'daniel', key: 'bt_pedro_4', dur: 2.59 }, { who: 'pedro', key: 'bt_daniel_4', dur: 2.30 }] },
+  { a: 'pedro', b: 'paula', weight: 3, lines: [{ who: 'pedro', key: 'bt_paula_2', dur: 3.94 }, { who: 'paula', key: 'bt_pedro_2', dur: 5.28 }] },
+  { a: 'pedro', b: 'paula', weight: 3, lines: [{ who: 'pedro', key: 'bt_paula_3', dur: 3.58 }, { who: 'paula', key: 'bt_pedro_3', dur: 4.62 }] },
+  { a: 'paula', b: 'pedro', weight: 3, lines: [{ who: 'paula', key: 'bt_pedro_4', dur: 3.24 }, { who: 'pedro', key: 'bt_paula_4', dur: 2.59 }] },
+  { a: 'paula', b: 'davi', weight: 3, lines: [{ who: 'paula', key: 'bt_davi_2', dur: 4.52 }, { who: 'davi', key: 'bt_paula_2', dur: 3.24 }] },
+  { a: 'vinicius', b: 'davi', weight: 3, lines: [{ who: 'vinicius', key: 'bt_davi_2', dur: 3.13 }, { who: 'davi', key: 'bt_vinicius_2', dur: 4.49 }] },
+  { a: 'vinicius', b: 'davi', weight: 3, lines: [{ who: 'vinicius', key: 'bt_davi_3', dur: 2.14 }, { who: 'davi', key: 'bt_vinicius_3', dur: 2.61 }] },
   // reações da família (vozes clonadas): entre as mulheres todo mundo é "fofa"
   // Vinicius provoca cada um da família; todos respondem
   // Dadá (voz pronta de senhor); todos respondem

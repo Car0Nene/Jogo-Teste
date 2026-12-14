@@ -482,7 +482,7 @@ test('move structure, low guard, training data and story assets', async ({ page,
   }
   expect(r.low.low).toBe(true);
   expect(r.low.knockdown).toBe(true);
-  expect(r.bt.length).toBe(117); // + 5 da Alana (dindo, dinda, Mateus, papai, mamãe); 30 reações + 16 pares novos × 2 + 8 falas novas (pai, tio, sogro, cunhado) + 9 do Vinicius + 10 do Dadá + 12 respostas (Dadá, Vinicius e bebês) + 11 (todos respondem ao Dadá e ao Vinicius)
+  expect(r.bt.length).toBe(149); // + 32 de dez/2026 (Juraci×Dadá, pizza, boto, resenha na Simone, cabelo do Davi); + 5 da Alana (dindo, dinda, Mateus, papai, mamãe); 30 reações + 16 pares novos × 2 + 8 falas novas (pai, tio, sogro, cunhado) + 9 do Vinicius + 10 do Dadá + 12 respostas (Dadá, Vinicius e bebês) + 11 (todos respondem ao Dadá e ao Vinicius)
   for (const [who, key, text] of r.bt) {
     expect(text, `${who}.${key}`).not.toBe('');
     expect((await request.get(`/assets/voice/elenco/${who}/${key.replace('bt_', 'bt-')}.mp3`)).status(), `${who}.${key}`).toBe(200);

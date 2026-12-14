@@ -81,6 +81,13 @@ export const AUDIENCE: Record<string, Rule> = {
   // Daniel (áudios reais)
   'daniel:acai': only('pedro'),
   'daniel:coxinha': only('pedro'),
+  // dez/2026: falas com alvo certo
+  'juraci:cast_taunt6': only('dada'), // "DADÁ! Você vai apanhar aqui e depois vai lavar o quintal..."
+  'juraci:cast_win6': only('dada'), // "...vai tirar o lixo, Dadá..."
+  'dada:cast_taunt8': only('juraci'), // "Juraci, depois da luta eu lavo a louça..."
+  'daniel:cast_taunt6': only('pedro'), // "Olha o boto, Pedro!"
+  'daniel:cast_win6': only('pedro'), // "...você vai ter que ver o boto, Pedro!"
+  'pedro:cast_ko6': only('daniel'), // "Tá bom, Daniel... mostra o boto..."
   // Tainara
   'tainara:danielTrabalhar': only('daniel'), // "...Nem pensar, Daniel!"
 };
