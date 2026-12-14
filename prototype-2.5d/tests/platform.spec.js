@@ -428,8 +428,8 @@ test('cast voices exist and play on select, specials, KO and victory', async ({ 
   expect(result.juraci[1]).toBe('juraci:cast_subSpecial');
   // segundo especial do Carlos é o Modo Fé: nunca a fala do Gordão
   expect(result.carlosFe).not.toContain('cast_special');
-  // a fala de nocaute é sorteada entre a original e as variações (ko2/ko3)
-  expect(result.ko).toMatch(/^tainara:cast_ko[23]?$/);
+  // a fala de nocaute é sorteada entre a original e as variações (ko2..ko5)
+  expect(result.ko).toMatch(/^tainara:cast_ko[2-5]?$/);
 });
 
 test('every adult fighter has the full Pedro-standard animation set and impact sounds load', async ({ page, request }, testInfo) => {
@@ -482,7 +482,7 @@ test('move structure, low guard, training data and story assets', async ({ page,
   }
   expect(r.low.low).toBe(true);
   expect(r.low.knockdown).toBe(true);
-  expect(r.bt.length).toBe(112); // 30 reações + 16 pares novos × 2 + 8 falas novas (pai, tio, sogro, cunhado) + 9 do Vinicius + 10 do Dadá + 12 respostas (Dadá, Vinicius e bebês) + 11 (todos respondem ao Dadá e ao Vinicius)
+  expect(r.bt.length).toBe(117); // + 5 da Alana (dindo, dinda, Mateus, papai, mamãe); 30 reações + 16 pares novos × 2 + 8 falas novas (pai, tio, sogro, cunhado) + 9 do Vinicius + 10 do Dadá + 12 respostas (Dadá, Vinicius e bebês) + 11 (todos respondem ao Dadá e ao Vinicius)
   for (const [who, key, text] of r.bt) {
     expect(text, `${who}.${key}`).not.toBe('');
     expect((await request.get(`/assets/voice/elenco/${who}/${key.replace('bt_', 'bt-')}.mp3`)).status(), `${who}.${key}`).toBe(200);
