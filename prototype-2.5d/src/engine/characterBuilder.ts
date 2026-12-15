@@ -96,7 +96,7 @@ function getFighterHd3Texture(id: FighterId, anisotropy: number): THREE.Texture 
  * (celular / GPU com limite de 4096 px) é a mesma arte reduzida para no máximo 3072 px: cabe em
  * qualquer GPU sem o navegador ter de reduzir 20 MP na hora (engasgo) e ocupa ~40% da memória.
  */
-const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"alana": [4608, 4242], "carlos": [5632, 5559], "dada": [5120, 4628], "daniel": [4608, 4325], "davi": [4608, 4292], "franciely": [4608, 4187], "gabi": [4608, 4479], "juraci": [5120, 4795], "mateus": [5120, 4904], "paula": [4096, 4038], "pedro": [5120, 4822], "tainara": [4608, 4312], "vinicius": [4608, 4642]};
+const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"alana": [4608, 4242], "carlos": [5573, 5574], "dada": [4748, 4737], "daniel": [4606, 4606], "davi": [4608, 4292], "franciely": [4407, 4406], "gabi": [4417, 4419], "juraci": [4829, 4823], "mateus": [4893, 4985], "paula": [4251, 4251], "pedro": [4860, 4768], "tainara": [4336, 4342], "vinicius": [4451, 4454]};
 
 let atlasProfile: 'full' | 'mobile' = 'full';
 /** Quantos lutadores mantêm atlas na memória (os dois em cena + os últimos vistos). */
