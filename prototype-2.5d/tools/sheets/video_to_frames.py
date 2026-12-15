@@ -113,6 +113,7 @@ def main():
     ap.add_argument('--min-cycle', type=int, default=14)
     ap.add_argument('--mode', choices=['cycle', 'jump'], default='cycle',
                     help='jump: só o trecho no ar (do pé sair do chão até tocar de novo), quadros espaçados no tempo')
+    ap.add_argument('--trim', type=int, default=0, help='pulo: corta N quadros de cada ponta do trecho no ar (rosto borrado na decolagem/pouso)')
     ap.add_argument('--preview')
     ap.add_argument('--dry', action='store_true')
     args = ap.parse_args()
@@ -144,6 +145,7 @@ def main():
                 k += 1
         if best_len < 4:
             raise SystemExit('não achei o pulo no vídeo (pé não sai do chão)')
+        a, b = a + args.trim, b - args.trim
         picks = [round(a + i * (b - a) / (args.frames - 1)) for i in range(args.frames)]
         print(f'{args.fid}.{args.anim}: no ar do quadro {a} ao {b} ({best_len} quadros), escolhidos {picks}')
     else:
