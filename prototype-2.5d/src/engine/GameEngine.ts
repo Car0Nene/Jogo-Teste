@@ -348,6 +348,15 @@ interface ActiveCameo {
 const ARENA_HALF_W = 7.4;
 const MAX_HP = 1000;
 
+/**
+ * Pausa do impacto (hitstop) por força do golpe, como nos clássicos: leve ~4 quadros, médio ~5,
+ * forte ~7, derrubada ~8. Congela os dois lutadores, então não muda vantagem de quadros.
+ */
+function impactStop(hitstop: number, heavy: boolean, knockdown: boolean): number {
+  const byClass = knockdown ? 0.13 : heavy ? 0.11 : hitstop >= 0.058 ? 0.085 : 0.065;
+  return Math.max(hitstop, byClass);
+}
+
 export class GameEngine {
   private container: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
@@ -1606,6 +1615,18 @@ export class GameEngine {
     this.cameos = [];
     this.clearDoves();
     this.fx.clear();
+  }
+
+  /**
+   * Pausa do impacto à moda do SF2: os dois ficam congelados, e quem apanhou treme no lugar
+   * (mais forte no golpe forte). Só imagem: a posição de verdade não muda.
+   */
+  private hitstopVictimShake(f1: FighterRuntime, f2: FighterRuntime) {
+    for (const f of [f1, f2]) {
+      const struck = (f.state === 'hitstun' || f.state === 'knockdown' || f.state === 'blockstun') && f.stateTimer < 1e-4;
+      const amp = !struck ? 0 : f.state === 'blockstun' ? 0.025 : f.state === 'knockdown' || (f.stunDuration ?? 0) >= 0.42 ? 0.075 : 0.05;
+      f.rig.root.position.set(f.x + Math.sin(this.hitstopTimer * 190) * amp, f.y, 0);
+    }
   }
 
   private syncFighterTransforms() {
@@ -3437,6 +3458,9 @@ export class GameEngine {
     // Hitstop freeze for heavy arcade impact weight
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      // botão guardado durante a pausa do impacto não vence: sai no primeiro quadro livre depois
+      for (const f of [f1, f2]) if (f.inputBuffer) f.inputBuffer.t += dt;
+      if (!this.resim) this.hitstopVictimShake(f1, f2);
       this.updateFightCamera(dt);
       return;
     }
@@ -4348,7 +4372,9 @@ export class GameEngine {
       def.state = 'blockstun';
       def.stateTimer = 0;
       this.snd.playHit(heavy, true);
-      this.spawnSparks(def.x - att.facing * 0.25, def.y + 1.15, perfect ? 0xfde047 : 0x93c5fd, perfect ? 10 : 4);
+      // defesa também tem a sua pausa (mais curta); a perfeita segura mais, para o revide ser lido
+      this.hitstopTimer = Math.max(this.hitstopTimer, perfect ? 0.1 : Math.max(0.035, impactStop(hitstop, heavy, knockdown) * 0.55));
+      this.spawnSparks(def.x - att.facing * 0.25, def.y + 1.15, perfect ? 0xfde047 : 0x93c5fd, perfect ? 10 : heavy ? 6 : 4);
       if (perfect) {
         def.guardEdgeAt = -10;
         this.spawnPop('PERFEITA!', def.x, def.y + 2.15, '#fde047');
@@ -4384,18 +4410,20 @@ export class GameEngine {
       }
       // dor com a voz de quem apanhou (no nocaute final quem fala é a fala de derrota)
       if (def.hp > 0) this.snd.playEffort(def.id, def.state === 'knockdown' ? 'ko' : 'hurt', def.state === 'knockdown' ? 1 : 0.8);
-      this.hitstopTimer = Math.max(this.hitstopTimer, hitstop + (counter ? 0.04 : 0));
+      this.hitstopTimer = Math.max(this.hitstopTimer, impactStop(hitstop, heavy, knockdown) + (counter ? 0.04 : 0));
       // plateia do cenário (só imagem: fora da re-simulação do rollback)
       if (!this.resim) this.currentStage?.react?.(heavy || knockdown || counter || att.comboCount >= 3 ? 'big' : 'hit');
-      // tremor só em golpe forte/derrubada; golpe leve fica limpo (o flash branco já marca o acerto)
-      if (heavy || knockdown) {
-        this.shakeTimer = knockdown ? 0.16 : 0.1;
-        this.shakeAmp = knockdown ? 0.14 : 0.08;
+      // tremor proporcional: leve fica limpo (o flash branco já marca), médio dá um toque,
+      // forte sacode, derrubada e contra-ataque sacodem mais
+      const medium = !heavy && !knockdown && hitstop >= 0.058;
+      if (heavy || knockdown || counter || medium) {
+        this.shakeTimer = Math.max(this.shakeTimer, knockdown ? 0.18 : heavy || counter ? 0.12 : 0.07);
+        this.shakeAmp = Math.max(this.shakeAmp, knockdown ? 0.16 : heavy || counter ? 0.1 : 0.04);
         this.netHost?.fx({ k: 'shake', t: this.shakeTimer, a: this.shakeAmp });
       }
       const hx = def.x - att.facing * 0.25;
-      if (knockdown) this.spawnBurst(hx, def.y + 1.15);
-      this.spawnSparks(hx, def.y + 1.15, heavy ? 0xffb347 : 0xfef3c7, heavy ? 7 : 4);
+      if (knockdown || counter) this.spawnBurst(hx, def.y + 1.15);
+      this.spawnSparks(hx, def.y + 1.15, counter ? 0xf97316 : heavy ? 0xffb347 : 0xfef3c7, knockdown ? 11 : heavy ? 8 : medium ? 6 : 4);
     }
 
     if (def.hp > 0 && def.state === 'knockdown' && (isSpouse(att.id, def.id) || Math.random() < 0.45)) {

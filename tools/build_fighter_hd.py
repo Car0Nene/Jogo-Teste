@@ -281,3 +281,8 @@ if __name__ == '__main__':
     for fid in [a for a in args if not a.startswith('--')]:
         build(fid)
     write_ts()
+    # cada quadro encaixado pelo pé de apoio (sem escorregar) e caixas de golpe tiradas do desenho
+    import subprocess
+    here = Path(__file__).resolve().parent
+    subprocess.run([sys.executable, str(here / 'align_feet.py')], check=True)
+    subprocess.run([sys.executable, str(here / 'build_frame_boxes.py')], check=True)

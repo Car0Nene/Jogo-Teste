@@ -96,7 +96,7 @@ function getFighterHd3Texture(id: FighterId, anisotropy: number): THREE.Texture 
  * (celular / GPU com limite de 4096 px) é a mesma arte reduzida para no máximo 3072 px: cabe em
  * qualquer GPU sem o navegador ter de reduzir 20 MP na hora (engasgo) e ocupa ~40% da memória.
  */
-const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"alana": [4608, 3685], "carlos": [5632, 5003], "dada": [5120, 4058], "daniel": [4608, 4325], "davi": [4608, 3721], "franciely": [4608, 3630], "gabi": [4608, 3923], "juraci": [5120, 4226], "mateus": [5120, 4904], "paula": [4096, 4038], "pedro": [5120, 4265], "tainara": [4608, 3755], "vinicius": [4608, 4082]};
+const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"alana": [4608, 4242], "carlos": [5632, 5559], "dada": [5120, 4628], "daniel": [4608, 4325], "davi": [4608, 4292], "franciely": [4608, 4187], "gabi": [4608, 4479], "juraci": [5120, 4795], "mateus": [5120, 4904], "paula": [4096, 4038], "pedro": [5120, 4822], "tainara": [4608, 4312], "vinicius": [4608, 4642]};
 
 let atlasProfile: 'full' | 'mobile' = 'full';
 /** Quantos lutadores mantêm atlas na memória (os dois em cena + os últimos vistos). */
@@ -916,7 +916,7 @@ function resolveSpritePose(
       }
       pose.frame = id === 'davi' && ctx.form === 'daviPurple'
         ? S.daviPurple[1]
-        : cycleFrame(S.idle, 6, worldTime + id.length * 0.35);
+        : cycleFrame(S.idle, 1.5 * Math.max(4, S.idle?.length ?? 4), worldTime + id.length * 0.35); // mesmo ciclo com 4 ou 8 quadros
       const breath = Math.sin(worldTime * 2.6 + id.length * 0.7);
       pose.sy = 1 + breath * 0.012;
       pose.sx = 1 - breath * 0.006;
@@ -928,7 +928,8 @@ function resolveSpritePose(
       const frames = state === 'backwalk' ? [...(S.walk || fallback)].reverse() : S.walk || fallback;
       // passada no ritmo da velocidade (pé não "patina" no chão)
       const cadence = clamp(Math.abs(ctx.vx ?? 3.5) * 2.4, 6, 13);
-      pose.frame = cycleFrame(frames, cadence, t);
+      // com quadros intermediários (8 em vez de 4) a passada é a mesma, só mais desenhos por passo
+      pose.frame = cycleFrame(frames, cadence * Math.max(1, frames.length / 4), t);
       pose.dy = -Math.abs(Math.sin(t * cadence)) * 2.2;
       pose.rot = state === 'walk' ? 0.03 : -0.025;
       break;
@@ -1044,9 +1045,13 @@ function resolveSpritePose(
         pose.rot = -0.05 * k;
         pose.sx = 1 - 0.03 * k;
       } else if (t < su + act) {
-        pose.rot = 0.06;
-        pose.sx = 1.05;
-        pose.sy = 0.98;
+        // impacto entra de estalo: no 1º instante o desenho estica na direção do golpe (o "quadro
+        // borrado" dos clássicos) e assenta na pose de impacto
+        const snap = clamp(1 - (t - su) / 0.05, 0, 1);
+        pose.rot = 0.06 + 0.03 * snap;
+        pose.sx = 1.05 + 0.08 * snap;
+        pose.sy = 0.98 - 0.03 * snap;
+        pose.dx = 6 * snap;
       } else {
         const k = clamp((t - su - act) / Math.max(0.01, rec), 0, 1);
         pose.rot = 0.06 * (1 - k);

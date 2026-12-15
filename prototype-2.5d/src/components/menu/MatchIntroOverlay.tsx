@@ -39,7 +39,11 @@ export function MatchIntroOverlay({
     soundEngine.playRoundBell();
     const p1Timer = window.setTimeout(() => setPhase('p1'), 360);
     const p2Timer = window.setTimeout(() => setPhase('p2'), 980);
-    const versusTimer = window.setTimeout(() => setPhase('versus'), 1600);
+    const versusTimer = window.setTimeout(() => {
+      setPhase('versus');
+      // o VS entra batendo: pancada + flash branco (como a tela de VS dos fliperamas)
+      soundEngine.playHit(true, false);
+    }, 1600);
     const timer = window.setTimeout(finish, 2500);
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -80,6 +84,10 @@ export function MatchIntroOverlay({
         className="ff-intro-backdrop absolute inset-0 w-full h-full object-cover opacity-35 scale-105"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-[#07050b] via-[#07050b]/45 to-[#07050b]/85" />
+      {/* faixas diagonais com a cor de cada lado, entrando junto com cada lutador */}
+      <div className="ff-intro-slash ff-intro-slash-p1" aria-hidden />
+      <div className="ff-intro-slash ff-intro-slash-p2" aria-hidden />
+      {phase === 'versus' && <div className="ff-intro-flash" aria-hidden />}
 
       {/* Top Arena Banner */}
       <div className="ff-intro-heading relative z-10 text-center px-4">

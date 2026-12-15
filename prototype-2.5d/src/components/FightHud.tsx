@@ -38,6 +38,16 @@ interface FightHudProps {
 }
 
 
+/** Tipo de letreiro (cor e entrada): round, luta, nocaute, tempo, vitória. */
+function bannerKind(text: string): 'round' | 'fight' | 'ko' | 'time' | 'win' | 'other' {
+  if (/ROUND/.test(text)) return 'round';
+  if (/^LUTE/.test(text)) return 'fight';
+  if (/K\.O\.|HUMILHA|TERMINA|FAMILIALITY/.test(text)) return 'ko';
+  if (/TEMPO|EMPATE/.test(text)) return 'time';
+  if (/VENCEU|CULTO/.test(text)) return 'win';
+  return 'other';
+}
+
 /** Faixa do especial: retrato grande, nome do lutador e do golpe, cruzando a tela. */
 function SuperCutin({ c }: { c: NonNullable<HudSnapshot['superCutin']> }) {
   const spec = FIGHTERS[c.fighterId];
@@ -49,6 +59,7 @@ function SuperCutin({ c }: { c: NonNullable<HudSnapshot['superCutin']> }) {
       aria-live="polite"
     >
       {c.full && <div className="ff-super-dim" />}
+      {c.full && <div className="ff-super-flash" />}
       <div className="ff-super-band">
         <Bust id={c.fighterId} mirror={right} className="ff-super-portrait" />
         <div className="ff-super-text">
@@ -336,9 +347,10 @@ export function FightHud({
 
       {/* Anúncios (banner, fala de abertura, fim de luta) */}
       <div className="ff-hud-center flex-1 flex flex-col items-center justify-center min-h-0">
-        {(hud.phase === 'banner' || hud.phase === 'ko' || (hud.phase === 'fighting' && hud.bannerText)) && (
-          <div className="animate-banner-pop text-center">
-            <div className="ff-banner-text font-display font-extrabold italic tracking-wider text-amber-300 drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)]">
+        {(hud.phase === 'banner' || hud.phase === 'ko' || (hud.phase === 'fighting' && hud.bannerText)) && hud.bannerText && (
+          // letreiro de fliperama: entra batendo, metal com brilho correndo; muda a cada texto novo
+          <div key={hud.bannerText} className="ff-arcade-banner text-center" data-kind={bannerKind(hud.bannerText)}>
+            <div className="ff-banner-text ff-arcade-text font-display font-extrabold italic tracking-wider" data-text={hud.bannerText}>
               {hud.bannerText}
             </div>
           </div>
@@ -349,7 +361,20 @@ export function FightHud({
             {winnerId === 'daniel' ? (
               <DanielVictoryScene />
             ) : winnerId ? (
-              <FighterPortrait id={winnerId} size="xl" className="mb-3" />
+              <div className="ff-result-faces mb-3">
+                <FighterPortrait id={winnerId} size="xl" className="ff-result-winner" />
+                {/* como no SF2: quem perdeu aparece "machucado" — aqui de desenho: curativo e estrelinhas */}
+                <div className="ff-result-loser" data-testid="loser-face" aria-label="derrotado">
+                  <FighterPortrait id={hud.winnerIndex === 0 ? hud.p2.id : hud.p1.id} size="lg" />
+                  <span className="ff-bandaid ff-bandaid-a" aria-hidden />
+                  <span className="ff-bandaid ff-bandaid-b" aria-hidden />
+                  <span className="ff-dizzy" aria-hidden>
+                    <i>★</i>
+                    <i>★</i>
+                    <i>★</i>
+                  </span>
+                </div>
+              </div>
             ) : null}
             <div className="text-xs font-semibold text-amber-300 tracking-wider uppercase">Fim da Luta</div>
             <div className="font-display font-extrabold italic text-4xl md:text-5xl text-white mt-1">{hud.bannerText}</div>

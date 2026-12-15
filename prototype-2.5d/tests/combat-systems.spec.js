@@ -309,3 +309,52 @@ test('defesa perfeita (na hora) não toma raspão e sai antes; caixas seguem o d
   // perna esticada do forte pode ser atingida (passa do corpo)
   expect(r.limb).toBeGreaterThan(0.6);
 });
+
+test('impacto clássico: pausa por força do golpe, defesa também pausa, quem apanha treme; quadros com tempo próprio', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(180000);
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.evaluate(() => window.__ffEngine.startMatch('carlos', 'pedro', 'quintal', 'versus', 'normal'));
+  await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting' && window.__ffEngine.fighters?.[1]?.state === 'idle', null, { timeout: 90000 });
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    const [d, a] = e.fighters;
+    // registra o maior valor da pausa de impacto (a leitura por tempo perde o pico em máquina lenta)
+    let hs = e.hitstopTimer, peak = 0;
+    Object.defineProperty(e, 'hitstopTimer', { configurable: true, get: () => hs, set: (v) => { hs = v; if (v > peak) peak = v; } });
+    const run = async (btn, guard) => {
+      a.x = 0.8; d.x = -0.6; a.state = 'idle'; d.state = 'idle'; d.hp = d.maxHp; a.hitInvuln = d.hitInvuln = 0;
+      e.virtualHolds[0].clear();
+      if (guard) e.virtualHolds[0].add('guard');
+      await new Promise((res) => setTimeout(res, 300));
+      e.hitstopTimer = 0;
+      peak = 0;
+      e.pressAction(a, btn);
+      let shook = false;
+      for (let i = 0; i < 400 && a.state === 'attack'; i++) {
+        if (e.hitstopTimer > 0 && Math.abs(d.rig.root.position.x - d.x) > 0.004) shook = true;
+        await new Promise((res) => setTimeout(res, 4));
+      }
+      const stop = peak;
+      e.virtualHolds[0].clear();
+      await new Promise((res) => setTimeout(res, 500));
+      return { stop, shook };
+    };
+    const light = await run('light', false);
+    const heavy = await run('heavy', false);
+    const blocked = await run('heavy', true);
+    const T = await import('/src/engine/combat/frameTiming.ts');
+    const m = { startup: 0.3, active: 0.1, recovery: 0.4 };
+    // 4 quadros, impacto no 2: o quadro de carga (1) fica mais tempo na preparação que o 0
+    const seq = [];
+    for (let t = 0; t < 0.3; t += 0.01) seq.push(T.attackFrameIndex(4, t, m, 2));
+    return { light, heavy, blocked, f0: seq.filter((x) => x === 0).length, f1: seq.filter((x) => x === 1).length };
+  });
+  expect(r.light.stop).toBeGreaterThanOrEqual(0.064);
+  expect(r.heavy.stop).toBeGreaterThanOrEqual(0.109);
+  expect(r.heavy.shook).toBe(true);
+  expect(r.blocked.stop).toBeGreaterThan(0.02);
+  expect(r.blocked.stop).toBeLessThan(r.heavy.stop);
+  expect(r.f1).toBeGreaterThan(r.f0);
+});
