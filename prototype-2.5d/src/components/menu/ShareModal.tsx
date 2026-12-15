@@ -111,7 +111,7 @@ export function ShareModal({ onClose }: { onClose: () => void }) {
                       }}
                       className={`flex min-h-[52px] items-center gap-2 border px-2 text-left text-sm font-bold cursor-pointer ${done ? 'border-[#25d366]/70 bg-[#0f2a1a]' : 'border-white/15 bg-[#1a1524] hover:bg-[#241d33]'}`}
                     >
-                      <img src={assetUrl(`/assets/portraits/${g.id}.webp?v=r2`)} alt="" className="h-10 w-8 object-contain object-top" />
+                      <img src={assetUrl(`/assets/portraits/${g.id}.webp?v=r3`)} alt="" className="h-10 w-8 object-contain object-top" />
                       <span className="min-w-0 flex-1 truncate">{g.name}</span>
                       <span className={`text-[0.7rem] font-extrabold uppercase ${done ? 'text-[#25d366]' : 'text-stone-400'}`}>{done ? 'Enviado' : 'Enviar'}</span>
                     </button>
