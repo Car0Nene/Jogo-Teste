@@ -245,6 +245,10 @@ export interface AnimContext {
 }
 
 /** quadro de impacto das animações novas (folhas de pose): agarrão segura no 3º, provocação no 2º */
+/** Distância (m do jogo) de um ciclo do andar/corrida filmados: define o ritmo das pernas pela velocidade. */
+const WALK_CYCLE_DIST = 3.4;
+const RUN_CYCLE_DIST = 4.6;
+
 const GENERIC_PEAK: Record<string, number> = { grab: 2, taunt: 1 };
 
 /**
@@ -928,8 +932,16 @@ function resolveSpritePose(
       const frames = state === 'backwalk' ? [...(S.walk || fallback)].reverse() : S.walk || fallback;
       // passada no ritmo da velocidade (pé não "patina" no chão)
       const cadence = clamp(Math.abs(ctx.vx ?? 3.5) * 2.4, 6, 13);
-      // com quadros intermediários (8 em vez de 4) a passada é a mesma, só mais desenhos por passo
-      pose.frame = cycleFrame(frames, cadence * Math.max(1, frames.length / 4), t);
+      if (frames.length >= 12) {
+        // andar filmado: o jogo anda a ~4,5 m/s (quase um trote); casar o pé com o chão deixava a perna
+        // num ciclo de 0,37 s, nervoso demais para um passo de verdade (~1,2 s). Ciclo de ~0,75 s no
+        // andar normal: o passo parece de gente e o deslize do pé fica pequeno na velocidade do jogo
+        const period = clamp(WALK_CYCLE_DIST / Math.max(0.5, Math.abs(ctx.vx ?? 4.5)), 0.6, 1.1);
+        pose.frame = cycleFrame(frames, frames.length / period, t);
+      } else {
+        // com quadros intermediários (8 em vez de 4) a passada é a mesma, só mais desenhos por passo
+        pose.frame = cycleFrame(frames, cadence * Math.max(1, frames.length / 4), t);
+      }
       pose.dy = -Math.abs(Math.sin(t * cadence)) * 2.2;
       pose.rot = state === 'walk' ? 0.03 : -0.025;
       break;
@@ -938,7 +950,10 @@ function resolveSpritePose(
       const runFrames = S.run || S.walk || fallback;
       const filmed = runFrames.length > 4;
       // corrida filmada (12 quadros): mesmo ciclo, mais desenhos; o corpo já vem inclinado e quicando
-      pose.frame = cycleFrame(runFrames, 12 * Math.max(1, runFrames.length / 4), t);
+      // corrida filmada: ciclo de ~0,5 s na velocidade da investida (sprint de verdade, não pedalada)
+      pose.frame = filmed
+        ? cycleFrame(runFrames, runFrames.length / clamp(RUN_CYCLE_DIST / Math.max(1, Math.abs(ctx.vx ?? 9)), 0.42, 0.75), t)
+        : cycleFrame(runFrames, 12, t);
       pose.dy = filmed ? 0 : -Math.abs(Math.sin(t * 14)) * 3.5;
       pose.rot = filmed ? 0.015 : 0.07;
       pose.sx = 1.03;
