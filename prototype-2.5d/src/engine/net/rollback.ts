@@ -24,7 +24,7 @@ export interface InputFrame {
 }
 
 export const HOLD_BITS = { left: 1, right: 2, up: 4, down: 8, guard: 16, assist: 32 } as const;
-export const PRESS_BITS = { light: 1, heavy: 2, special: 4, subSpecial: 8, jump: 16, taunt: 32, grab: 64 } as const;
+export const PRESS_BITS = { light: 1, heavy: 2, special: 4, subSpecial: 8, jump: 16, taunt: 32, grab: 64, dash: 128, backdash: 256 } as const;
 export type HoldName = keyof typeof HOLD_BITS;
 export type PressName = keyof typeof PRESS_BITS;
 

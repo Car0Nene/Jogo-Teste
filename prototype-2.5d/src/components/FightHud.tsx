@@ -191,6 +191,7 @@ function DesktopCommandBar({
   const dirs = pad ? { l: '◀', r: '▶', d: '▼' } : { l: formatKeyCode(keyBindings.left), r: formatKeyCode(keyBindings.right), d: formatKeyCode(keyBindings.down) };
   const keys: Array<[string[], string]> = [
     [[dirs.l, dirs.r], 'Mover'],
+    [[`${dirs.r}${dirs.r}`, `${dirs.l}${dirs.l}`], 'Correr/Recuar'],
     [[g('jump')], 'Pular'],
     [[dirs.d], 'Agachar'],
     [[g('light')], 'Leve'],

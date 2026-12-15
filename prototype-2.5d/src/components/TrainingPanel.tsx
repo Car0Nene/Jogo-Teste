@@ -120,7 +120,7 @@ export function TrainingPanel({
   const [open, setOpen] = useState(false);
   const [platformId] = useGlyphPlatform();
   const glyph = (b: PressAction) =>
-    b === 'subSpecial' ? `↓+${buttonGlyph('special', platformId, keyBindings)}` : buttonGlyph(b, platformId, keyBindings);
+    b === 'dash' ? '→→' : b === 'backdash' ? '←←' : b === 'subSpecial' ? `↓+${buttonGlyph('special', platformId, keyBindings)}` : buttonGlyph(b, platformId, keyBindings);
   const o = t.options;
 
   return (

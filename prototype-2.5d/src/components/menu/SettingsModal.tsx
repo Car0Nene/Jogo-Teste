@@ -349,7 +349,8 @@ export function SettingsModal({
               <div className="bg-[#161221] border border-white/10 p-4">
                 <div className="text-sm font-bold text-white">Qualidade Gráfica 2.5D</div>
                 <div className="text-xs text-stone-400 mb-3">
-                  Controla sombras em tempo real, partículas atmosféricas e nitidez de iluminação
+                  Controla sombras em tempo real, partículas atmosféricas e nitidez de iluminação. Na Baixa, os
+                  lutadores usam imagens mais leves (bom para celular que fecha sozinho ou esquenta).
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   {(

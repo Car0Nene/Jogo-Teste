@@ -1,4 +1,6 @@
-import type { MoveSpec } from '../../data/fighters';
+import type { FighterId, MoveSpec } from '../../data/fighters';
+import { FRAME_BOXES } from '../../data/frameBoxes';
+import { attackFrameIndex } from './frameTiming';
 
 /**
  * Caixas de colisão (hitbox e hurtbox), em metros do mundo do jogo.
@@ -40,6 +42,26 @@ export interface BoxFighter {
   moveElapsed?: number;
   /** multiplicador de alcance da forma atual (Gordão, Monstrão...) */
   reachMul?: number;
+  /** lutador e animação do golpe: com os dois, as caixas seguem o desenho (data/frameBoxes.ts) */
+  id?: FighterId;
+  animKey?: string;
+}
+
+/**
+ * Caixas pelo desenho: o golpe alcança até a ponta do braço/perna/objeto desenhado no quadro de
+ * impacto (+ uma folga pequena), sem passar do alcance de equilíbrio (data/balance.ts) e sem encolher
+ * mais que ART_MIN_REACH dele — o jogo continua equilibrado, mas não acerta mais "no vento".
+ */
+export const ART_SLACK = 0.25;
+export const ART_MIN_REACH = 0.8;
+
+function artOf(f: BoxFighter) {
+  const m = f.activeMove;
+  if (!f.id || !f.animKey || !m || m.grab) return null;
+  const e = FRAME_BOXES[f.id];
+  const a = e?.anims[f.animKey];
+  if (!e || !a || !a.f.length) return null;
+  return { a, k: f.scale / e.s };
 }
 
 const bodyScale = (f: BoxFighter) => Math.max(0.7, f.scale / BASE_SPRITE_SCALE);
@@ -67,7 +89,14 @@ export function hurtbox(f: BoxFighter): Box {
   };
   // membro estendido: dos quadros ativos até o fim da recuperação de um golpe com dano
   const m = f.activeMove;
-  if (f.state === 'attack' && m && m.damage > 0 && !m.grab && (f.moveElapsed ?? 0) >= m.startup) {
+  const art = f.state === 'attack' && m && m.damage > 0 ? artOf(f) : null;
+  if (art && m) {
+    // quadro a quadro: o membro que está esticado no desenho agora pode ser atingido
+    const fb = art.a.f[attackFrameIndex(art.a.f.length, f.moveElapsed ?? 0, m, art.a.strike)];
+    const ext = fb ? Math.min(0.9, Math.max(0, fb[0] * art.k * (f.reachMul ?? 1) - hw - 0.1)) : 0;
+    if (f.facing === 1) box.x1 += ext;
+    else box.x0 -= ext;
+  } else if (f.state === 'attack' && m && m.damage > 0 && !m.grab && (f.moveElapsed ?? 0) >= m.startup) {
     const ext = Math.min(0.55, Math.max(0, (m.range * (f.reachMul ?? 1) - BODY_HALF_W) * 0.35));
     if (f.facing === 1) box.x1 += ext;
     else box.x0 -= ext;
@@ -103,9 +132,17 @@ export function hitbox(f: BoxFighter): Box | null {
   const reach = m.range * (f.reachMul ?? 1);
   // o alcance antigo era centro-a-centro; descontando a meia largura do corpo, um alvo em pé é
   // atingido exatamente na mesma distância de antes
-  const far = Math.max(0.2, reach - BODY_HALF_W);
+  let far = Math.max(0.2, reach - BODY_HALF_W);
   const near = Math.max(0, m.minRange - BODY_HALF_W);
-  const [b0, b1] = moveBand(m, s);
+  let [b0, b1] = moveBand(m, s);
+  const art = artOf(f);
+  const sf = art ? art.a.f[art.a.strike] : 0;
+  if (art && sf) {
+    far = Math.min(far, Math.max(far * ART_MIN_REACH, sf[0] * art.k * (f.reachMul ?? 1) + ART_SLACK));
+    // a ponta do golpe desenhada amplia a faixa de altura (um golpe baixo continua só embaixo)
+    b0 = Math.min(b0, Math.max(0, sf[1] * art.k - 0.1));
+    if (!m.low) b1 = Math.max(b1, sf[2] * art.k + 0.1);
+  }
   const a = f.x + f.facing * near;
   const b = f.x + f.facing * far;
   return { x0: Math.min(a, b), x1: Math.max(a, b), y0: f.y + b0, y1: f.y + b1 };

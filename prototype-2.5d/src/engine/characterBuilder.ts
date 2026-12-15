@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { attackFrameIndex } from './combat/frameTiming';
+import { FRAME_BOXES } from '../data/frameBoxes';
 import { HD_ANIM_VERSION, HD_FORM_ANIMS } from '../data/hdAnimAtlas';
 import { familReactTexture } from './finishers/familReact';
 import { assetUrl } from '../assetUrl';
@@ -114,6 +116,23 @@ export function setAtlasProfile(profile: 'full' | 'mobile', stage: 'full' | 'mob
   atlasKeep = profile === 'mobile' ? 3 : 4;
 }
 
+/**
+ * Pouca memória (celular de até 4 GB ou qualidade Baixa): atlas "sm" de 2048 px no lugar do "md"
+ * (3072 px). Cada lutador passa de ~45 MB para ~19 MB de memória de vídeo; vale na próxima luta.
+ */
+let atlasLow = false;
+export function setAtlasLowMemory(low: boolean) {
+  if (low === atlasLow) return;
+  atlasLow = low;
+  for (const id of Object.keys(sharedFighterHd6Tex) as FighterId[]) {
+    sharedFighterHd6Tex[id]?.dispose();
+    delete sharedFighterHd6Tex[id];
+  }
+}
+export function getAtlasLowMemory(): boolean {
+  return atlasLow;
+}
+
 let stageProfile: 'full' | 'mobile' = 'full';
 /** cenários: chão em alta só quando a tela é grande (o chão ocupa a largura toda) */
 export function getStageProfile(): 'full' | 'mobile' {
@@ -150,10 +169,11 @@ function getFighterHd6Texture(id: FighterId, anisotropy: number): THREE.Texture 
   if (sharedFighterHd6Tex[id]) return sharedFighterHd6Tex[id];
   const loader = new THREE.TextureLoader();
   const size = HD_ANIM_FULL_SIZE[id];
-  const useMd = atlasProfile === 'mobile' && !!size;
-  const file = useMd ? `${id}-anim-md.webp` : `${id}-anim-hd.webp`;
+  const useSm = atlasLow && !!size;
+  const useMd = (atlasProfile === 'mobile' || useSm) && !!size;
+  const file = useSm ? `${id}-anim-sm.webp` : useMd ? `${id}-anim-md.webp` : `${id}-anim-hd.webp`;
   // "m2": o md foi refeito do hd em 14/12/2026 (o antigo tinha outra arrumação); muda a URL para o cache
-  const ver = useMd ? `${version}m2` : version;
+  const ver = useSm ? `${version}s1` : useMd ? `${version}m2` : version;
   const tex = configureSpriteTexture(loader.load(assetUrl(`/assets/sprites/${file}?v=${ver}`)), anisotropy);
   // coordenadas dos quadros continuam no tamanho original
   if (useMd && size) tex.userData.srcSize = size;
@@ -226,6 +246,16 @@ export interface AnimContext {
 
 /** quadro de impacto das animações novas (folhas de pose): agarrão segura no 3º, provocação no 2º */
 const GENERIC_PEAK: Record<string, number> = { grab: 2, taunt: 1 };
+
+/**
+ * Quadro de impacto medido no desenho (tools/build_frame_boxes.py): o de maior alcance. Só vale para a
+ * arte da forma normal (as formas especiais têm outros quadros) e quando a animação é a mesma medida.
+ */
+function artStrike(id: FighterId, animKey: string, form: FormId | undefined, frames: SpriteFrame[]): number | undefined {
+  if (form && form !== 'normal') return undefined;
+  const a = FRAME_BOXES[id]?.anims[animKey];
+  return a && a.f.length === frames.length ? a.strike : undefined;
+}
 
 /** O lutador tem quadros próprios para esta animação (ex.: 'grab', 'taunt', 'talk')? */
 export function hasAnim(id: FighterId, key: string): boolean {
@@ -610,23 +640,7 @@ function attackFrame(
   const n = frames.length;
   if (n === 1) return frames[0];
   if (peak === undefined && ref && n >= 3) peak = strikeFrameIndex(frames, ref);
-  const su = timing?.startup ?? 0.08;
-  const act = timing?.active ?? 0.1;
-  const rec = timing?.recovery ?? 0.18;
-  if (peak !== undefined && n >= 3 && peak > 0 && peak < n) {
-    // animação rica: preparação -> impacto nos quadros ativos -> volta à guarda na recuperação
-    if (t < su) return frames[Math.min(peak - 1, Math.floor((t / Math.max(0.01, su)) * peak))];
-    if (t < su + act) return frames[peak];
-    const after = n - 1 - peak;
-    if (after <= 0) return frames[peak];
-    // segura o impacto um pouco na recuperação (o golpe "assenta") e só então volta à guarda
-    const k = Math.min(0.999, (t - su - act) / Math.max(0.01, rec));
-    if (k < 0.35) return frames[peak];
-    return frames[Math.min(n - 1, peak + 1 + Math.floor(((k - 0.35) / 0.65) * after))];
-  }
-  if (t < su) return frames[Math.min(n - 2, Math.floor((t / Math.max(0.01, su)) * (n - 1)))];
-  if (t < su + act + rec * 0.6) return frames[n - 1];
-  return frames[0];
+  return frames[attackFrameIndex(n, t, timing, peak)];
 }
 
 /**
@@ -948,7 +962,7 @@ function resolveSpritePose(
     }
     case 'air': {
       // chute aéreo com preparação → impacto → recolhe, no mesmo tempo dos quadros ativos
-      if (S.flykick) pose.frame = attackFrame(S.flykick, t, ctx.moveTiming, undefined, S.idle?.[0]) || pickFrame(S.flykick, 1);
+      if (S.flykick) pose.frame = attackFrame(S.flykick, t, ctx.moveTiming, artStrike(id, 'flykick', ctx.form, S.flykick), S.idle?.[0]) || pickFrame(S.flykick, 1);
       else if (id === 'juraci' || id === 'paula' || id === 'tainara') pose.frame = pickFrame(S.medium, 1) || pickFrame(S.medium, 0);
       else if (id === 'daniel') pose.frame = pickFrame(S.jump, 2);
       else if (id === 'gabi') pose.frame = pickFrame(S.heavy, 2);
@@ -993,7 +1007,7 @@ function resolveSpritePose(
         if (t < su * 0.62) pose.dy = Math.sin(t * 5) * 1.2;
         break;
       }
-      pose.frame = attackFrame(frames, t, ctx.moveTiming, ANIM_PEAK[`${id}:${animKey}`] ?? GENERIC_PEAK[animKey], S.idle?.[0]);
+      pose.frame = attackFrame(frames, t, ctx.moveTiming, ANIM_PEAK[`${id}:${animKey}`] ?? artStrike(id, animKey, ctx.form, frames) ?? GENERIC_PEAK[animKey], S.idle?.[0]);
 
       // Procedural anticipation/strike follow-through
       const su = ctx.moveTiming?.startup ?? 0.08;

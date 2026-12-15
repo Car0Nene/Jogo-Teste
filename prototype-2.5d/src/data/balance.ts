@@ -166,3 +166,66 @@ export function applyStyleTuning(fighters: Record<FighterId, { moves: Record<str
     }
   }
 }
+
+// ---------------------------------------------------------------- jeito de se mexer (arquétipo)
+/**
+ * Cada lutador se move de um jeito: pesados demoram a embalar, pulam mais baixo e caem mais rápido,
+ * com uma investida curta; rápidos saem andando na hora, flutuam um pouco no pulo e correm longe;
+ * técnicos têm o melhor recuo (com um instante de invencibilidade) para escapar de pressão.
+ * Corrida e recuo: toque duas vezes para frente / para trás (teclado, controle ou analógico do toque).
+ */
+export type MoveArchetype = 'pesado' | 'rapido' | 'tecnico';
+
+export interface MoveStyle {
+  archetype: MoveArchetype;
+  label: string;
+  /** quão rápido chega na velocidade de andar (1/s); Infinity = na hora */
+  walkAccel: number;
+  /** multiplicadores do pulo (velocidade de saída e gravidade) */
+  jumpVelMul: number;
+  gravityMul: number;
+  /** corrida para frente: distância (m) e duração (s) */
+  dashDist: number;
+  dashTime: number;
+  /** recuo: distância (m), duração (s) e invencibilidade no começo (s) */
+  backDist: number;
+  backTime: number;
+  backInvuln: number;
+}
+
+export const MOVE_STYLES: Record<MoveArchetype, Omit<MoveStyle, 'archetype'>> = {
+  pesado: { label: 'Pesado', walkAccel: 11, jumpVelMul: 0.97, gravityMul: 1.08, dashDist: 1.45, dashTime: 0.32, backDist: 1.05, backTime: 0.32, backInvuln: 0 },
+  rapido: { label: 'Rápido', walkAccel: Infinity, jumpVelMul: 1.02, gravityMul: 0.95, dashDist: 2.3, dashTime: 0.26, backDist: 1.7, backTime: 0.27, backInvuln: 0.06 },
+  tecnico: { label: 'Técnico', walkAccel: 24, jumpVelMul: 1, gravityMul: 1, dashDist: 1.85, dashTime: 0.28, backDist: 1.55, backTime: 0.28, backInvuln: 0.12 },
+};
+
+export const FIGHTER_ARCHETYPE: Record<FighterId, MoveArchetype> = {
+  pedro: 'pesado',
+  dada: 'pesado',
+  mateus: 'pesado',
+  daniel: 'rapido',
+  davi: 'rapido',
+  alana: 'rapido',
+  vinicius: 'rapido',
+  carlos: 'tecnico',
+  franciely: 'tecnico',
+  gabi: 'tecnico',
+  paula: 'tecnico',
+  tainara: 'tecnico',
+  // zoneadora: precisa do melhor recuo para manter distância
+  juraci: 'tecnico',
+};
+
+export function moveStyle(id: FighterId): MoveStyle {
+  const archetype = FIGHTER_ARCHETYPE[id] ?? 'tecnico';
+  return { archetype, ...MOVE_STYLES[archetype] };
+}
+
+/** janela (s) entre os dois toques da corrida/recuo */
+export const DASH_TAP_WINDOW = 0.24;
+/** tempo mínimo (s) entre duas corridas */
+export const DASH_COOLDOWN = 0.14;
+/** defesa perfeita: apertou Defesa (ou Trás) até este tempo (s) antes do golpe chegar */
+export const PERFECT_GUARD_WINDOW = 0.1;
+/** defesa perfeita: fração do atordoamento normal da defesa */
+export const PERFECT_GUARD_STUN = 0.35;

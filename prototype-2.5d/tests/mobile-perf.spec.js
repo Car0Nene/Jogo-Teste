@@ -79,3 +79,24 @@ test('mobile uses reduced atlases with correct frame mapping and frees unused on
     }
   }
 });
+
+test('qualidade Baixa / pouca memória: lutadores com atlas leve de 2048 px desde a abertura', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(150000);
+  const urls = [];
+  page.on('request', (r) => urls.push(r.url()));
+  await page.addInitScript(() => {
+    const k = 'familia-fighter-settings-v1';
+    const s = JSON.parse(localStorage.getItem(k) || '{}');
+    s.graphicsQuality = 'low';
+    localStorage.setItem(k, JSON.stringify(s));
+  });
+  await page.goto('/?local=1&nointro=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.evaluate(() => window.__ffEngine.startMatch('franciely', 'vinicius', 'bar', 'cpu', 'normal'));
+  await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting', null, { timeout: 90000 });
+  const anim = urls.filter((u) => /-anim-(sm|md|hd)\.webp/.test(u));
+  expect(anim.some((u) => /franciely-anim-sm\.webp/.test(u))).toBe(true);
+  expect(anim.some((u) => /vinicius-anim-sm\.webp/.test(u))).toBe(true);
+  expect(anim.some((u) => /-anim-(md|hd)\.webp/.test(u))).toBe(false);
+});

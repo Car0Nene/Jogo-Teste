@@ -1,4 +1,4 @@
-import { STYLE_TUNING, tuneMove } from './balance';
+import { STYLE_TUNING, moveStyle, tuneMove } from './balance';
 /**
  * Estrutura de golpes: fonte única dos comandos de cada lutador.
  *
@@ -179,7 +179,9 @@ export function commandListFor(id: FighterId): CommandEntry[] {
     { id: 'special', group: 'special', name: fd.specialName, inputs: [step('neutral', 'special')], meter: 100, level: 'unblockable', note: 'Adversário fica sem defesa durante o especial.' },
     { id: 'subSpecial', group: 'special', name: fd.subSpecialName, inputs: [step('down', 'special')], meter: 50, level: 'mid', note: 'Versão curta: custa meia barra.' },
     { id: 'jump', group: 'system', name: 'Pulo', inputs: [step('neutral', 'jump')], meter: 0, level: 'none', note: 'Segure frente/trás para pular na direção.' },
-    { id: 'guard', group: 'system', name: 'Defesa', inputs: [step('neutral', 'guard')], meter: 0, level: 'none', note: 'Segure Trás (ou o botão Defesa). Agachado defende golpes baixos.' },
+    { id: 'guard', group: 'system', name: 'Defesa', inputs: [step('neutral', 'guard')], meter: 0, level: 'none', note: 'Segure Trás (ou o botão Defesa). Agachado defende golpes baixos. Apertando bem na hora do golpe chegar: DEFESA PERFEITA (sem dano e livre antes para revidar).' },
+    { id: 'dash', group: 'system', name: 'Corrida', inputs: [], meter: 0, level: 'none', note: `Toque duas vezes para frente. Jeito ${moveStyle(id).label.toLowerCase()}: ${moveStyle(id).dashDist.toFixed(1).replace('.', ',')} m. Golpe ou pulo cancelam.` },
+    { id: 'backdash', group: 'system', name: 'Recuo', inputs: [], meter: 0, level: 'none', note: moveStyle(id).backInvuln > 0 ? `Toque duas vezes para trás. Fica invencível no começo (${Math.round(moveStyle(id).backInvuln * 60)} quadros): bom para fugir da pressão.` : 'Toque duas vezes para trás. Pesado: recuo curto e sem invencibilidade.' },
     { id: 'taunt', group: 'system', name: 'Provocar', inputs: [step('neutral', 'taunt')], meter: 0, level: 'none', note: 'Ganha um pouco de barra, mas fica aberto.' }
   );
   if (isBatizado(id)) {
@@ -225,6 +227,8 @@ export function dirGlyph(dir: CommandDir): string {
 /** Texto do comando inteiro, ex.: "↓ + K" ou "J, J, K". */
 export function commandText(entry: CommandEntry, platform: GlyphPlatform, kb?: Player1KeyBindings): string {
   if (entry.id === 'guard') return platform === 'touch' ? 'Defesa ou ←' : `← ou ${buttonGlyph('guard', platform, kb)}`;
+  if (entry.id === 'dash') return '→ →';
+  if (entry.id === 'backdash') return '← ←';
   return entry.inputs
     .map((i) => {
       const b = buttonGlyph(i.button, platform, kb);

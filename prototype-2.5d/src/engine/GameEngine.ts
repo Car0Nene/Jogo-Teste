@@ -16,6 +16,7 @@ import {
   GraphicsQuality,
   Player1KeyBindings,
   ResolutionScale,
+  loadSettings,
 } from '../data/settings';
 import { frameAdvantage, lowMoves, moveFrames, DEFAULT_HITSTUN, GRAB_MOVE } from '../data/commands';
 import { CHAR_SPRITE_SCALE } from '../data/spriteAtlas';
@@ -38,6 +39,7 @@ import {
   buildCharacterRig,
   releaseUnusedFighterAtlases,
   setAtlasProfile,
+  setAtlasLowMemory,
   hasAnim,
   configureSpriteTexture,
 } from './characterBuilder';
@@ -54,6 +56,7 @@ import {
 } from './propsBuilder';
 import { BuiltStage, buildStage } from './stageBuilder';
 import { AiWorld, FighterAI, HoldAction } from './ai/FighterAI';
+import { DASH_COOLDOWN, DASH_TAP_WINDOW, PERFECT_GUARD_STUN, PERFECT_GUARD_WINDOW, moveStyle } from '../data/balance';
 import { PadReader, connectedPads } from '../input/gamepad';
 import { reportError } from '../services/errorLog';
 import { HitEffects } from './fx/HitEffects';
@@ -144,7 +147,7 @@ export interface HudFighterSnapshot {
   bark: string | null;
 }
 
-export type PressAction = 'light' | 'heavy' | 'special' | 'subSpecial' | 'jump' | 'taunt' | 'grab';
+export type PressAction = 'light' | 'heavy' | 'special' | 'subSpecial' | 'jump' | 'taunt' | 'grab' | 'dash' | 'backdash';
 export type TrainingDummy = 'stand' | 'crouch' | 'jump' | 'guard' | 'guardAfterHit' | 'cpu';
 export interface TrainingOptions {
   dummy: TrainingDummy;
@@ -275,6 +278,21 @@ interface FighterRuntime {
   blessTimer?: number;
   /** a luz/pomba desta oração já desceu */
   prayFxDone?: boolean;
+  /** corrida/recuo em andamento: segundos restantes, direção no mundo e velocidade */
+  dashTimer: number;
+  dashTotal: number;
+  dashDir: 1 | -1;
+  dashSpeed: number;
+  /** corrida para frente (true) ou recuo (false) */
+  dashFwd: boolean;
+  dashCooldown: number;
+  /** leitura de toques (para a corrida e a defesa perfeita): direção segurada no quadro anterior */
+  prevHoldDir: -1 | 0 | 1;
+  lastTapDir: -1 | 0 | 1;
+  lastTapAt: number;
+  prevGuardHeld: boolean;
+  /** quando apertou Defesa ou Trás pela última vez (relógio da luta) */
+  guardEdgeAt: number;
 }
 
 interface ActiveProjectile {
@@ -450,6 +468,8 @@ export class GameEngine {
   /** Start/Options do controle pede pausa (o App abre o menu) */
   public onPauseRequest: (() => void) | null = null;
   private graphicsQuality: GraphicsQuality = 'high';
+  /** celular com até 4 GB (ou modo leve): atlas dos lutadores em 2048 px */
+  private lowMemDevice = false;
   private resolutionScale: ResolutionScale = 1;
   private showcaseOrbit = false;
   private showcaseAngle = 0;
@@ -521,6 +541,10 @@ export class GameEngine {
       const screenPx = (window.screen?.height || innerHeight) * Math.min(window.devicePixelRatio || 1, 2);
       const sharpScreen = screenPx >= 1400 && !this.lite;
       setAtlasProfile(mobile || !sharpScreen ? 'mobile' : 'full', mobile ? 'mobile' : 'full');
+      // aparelho com pouca memória: atlas de 2048 px (ver também applyGraphicsSettings → qualidade Baixa)
+      this.lowMemDevice = mem <= 4 || this.lite;
+      // já na abertura (antes do menu carregar lutadores) respeita a qualidade Baixa salva
+      setAtlasLowMemory(this.lowMemDevice || loadSettings().graphicsQuality === 'low');
     }
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
@@ -656,6 +680,12 @@ export class GameEngine {
     }
     const firstPress = !this.heldKeys.has(e.code);
     this.heldKeys.add(e.code);
+    if (firstPress) {
+      // toque rápido de direção (some entre dois quadros em aparelho lento): guarda para a corrida
+      const kb = this.keyBindings;
+      if (e.code === kb.left || e.code === 'ArrowLeft') this.dirTapLatch[0] = -1;
+      else if (e.code === kb.right || e.code === 'ArrowRight') this.dirTapLatch[0] = 1;
+    }
 
     if (firstPress && this.screenMode === 'fight' && !this.paused) {
       this.handleEdgeAction(e.code);
@@ -711,6 +741,8 @@ export class GameEngine {
   private rngState = 0x2545f491;
   /** re-simulando quadros do rollback: sem som, sem efeitos visuais, sem HUD */
   private resim = false;
+  /** direção apertada desde o último quadro (fora do online), para não perder toque rápido */
+  private dirTapLatch: [-1 | 0 | 1, -1 | 0 | 1] = [0, 0];
   private rb: RollbackSession<SimState> | null = null;
   private rbInputs: [InputFrame, InputFrame] | null = null;
   private rbApplying = false;
@@ -912,6 +944,7 @@ export class GameEngine {
 
   public applyGraphicsSettings(quality: GraphicsQuality, resolutionScale: ResolutionScale) {
     this.graphicsQuality = quality;
+    setAtlasLowMemory(this.lowMemDevice || quality === 'low');
     this.resolutionScale = resolutionScale;
     this.renderer.setPixelRatio(this.getEffectivePixelRatio());
 
@@ -1261,6 +1294,9 @@ export class GameEngine {
   }
 
   public triggerVirtualHold(playerIndex: 0 | 1, action: string, active: boolean) {
+    if (active && !this.virtualHolds[playerIndex].has(action) && (action === 'left' || action === 'right')) {
+      this.dirTapLatch[playerIndex] = action === 'left' ? -1 : 1;
+    }
     if (active) this.virtualHolds[playerIndex].add(action);
     else this.virtualHolds[playerIndex].delete(action);
   }
@@ -1309,6 +1345,7 @@ export class GameEngine {
     else if (action === 'special') this.trySpecial(f, false);
     else if (action === 'subSpecial') this.trySpecial(f, true);
     else if (action === 'grab') this.tryGrab(f);
+    else if (action === 'dash' || action === 'backdash') this.tryDash(f, action === 'dash');
     else this.tryAttack(f, action);
   }
 
@@ -1446,6 +1483,17 @@ export class GameEngine {
       grabEscapeAt: -1,
       downTime: 0,
       kdBounced: false,
+      dashTimer: 0,
+      dashTotal: 0,
+      dashDir: 1,
+      dashSpeed: 0,
+      dashFwd: true,
+      dashCooldown: 0,
+      prevHoldDir: 0,
+      lastTapDir: 0,
+      lastTapAt: -10,
+      prevGuardHeld: false,
+      guardEdgeAt: -10,
     };
   }
 
@@ -1473,6 +1521,10 @@ export class GameEngine {
       f.barkTimer = 0;
       f.slipTimer = 0;
       f.hitInvuln = 0;
+      f.dashTimer = 0;
+      f.dashCooldown = 0;
+      f.lastTapAt = -10;
+      f.guardEdgeAt = -10;
       f.daviIdleTime = 0;
       f.daviVoiceCooldown = 0;
       f.daviSpecialCooldown = 0;
@@ -1897,12 +1949,71 @@ export class GameEngine {
     return this.speak(f, f.id, key, 0, caption);
   }
 
+  /**
+   * Lê os toques de direção e de Defesa dentro da simulação (determinístico: vale igual no online,
+   * na volta no tempo do rollback, para a CPU e para o toque/controle). Dois toques rápidos para o
+   * mesmo lado = corrida (frente) ou recuo (trás); o momento do toque em Defesa/Trás decide a
+   * defesa perfeita.
+   */
+  private trackTaps(f: FighterRuntime) {
+    if (this.matchPhase !== 'fighting' || this.mirror) {
+      this.dirTapLatch[f.index] = 0;
+      return;
+    }
+    const l = this.isHeld(f.index, 'left');
+    const r = this.isHeld(f.index, 'right');
+    const dir: -1 | 0 | 1 = r && !l ? 1 : l && !r ? -1 : 0;
+    const g = this.isHeld(f.index, 'guard');
+    if (g && !f.prevGuardHeld) f.guardEdgeAt = this.worldTime;
+    f.prevGuardHeld = g;
+    // a CPU corre de propósito (botão "dash" da IA), não por acaso ao trocar de direção
+    const cpu = f.index === 1 && this.isP2Cpu();
+    let edge: -1 | 0 | 1 = dir !== 0 && dir !== f.prevHoldDir ? dir : 0;
+    const latch = this.rbInputs ? 0 : this.dirTapLatch[f.index];
+    this.dirTapLatch[f.index] = 0;
+    if (!edge && latch && f.prevHoldDir !== latch) edge = latch;
+    if (edge !== 0) {
+      if (edge === -f.facing) f.guardEdgeAt = this.worldTime;
+      if (!cpu && f.lastTapDir === edge && this.worldTime - f.lastTapAt <= DASH_TAP_WINDOW) {
+        this.tryDash(f, edge === f.facing);
+        f.lastTapDir = 0;
+      } else {
+        f.lastTapDir = edge;
+        f.lastTapAt = this.worldTime;
+      }
+    }
+    f.prevHoldDir = dir;
+  }
+
+  /** corrida para frente (fwd) ou recuo, no jeito de cada um (data/balance.ts → MOVE_STYLES) */
+  private tryDash(f: FighterRuntime, fwd: boolean) {
+    if (f.y > 0.02 || f.dashTimer > 0 || f.dashCooldown > 0 || this.isHeld(f.index, 'guard')) return;
+    if (!['idle', 'move', 'crouch', 'guard'].includes(f.state)) return;
+    if (f.id === 'davi' && f.daviSpecialCooldown > 0) return;
+    const st = moveStyle(f.id);
+    const time = fwd ? st.dashTime : st.backTime;
+    f.dashFwd = fwd;
+    f.dashDir = (fwd ? f.facing : -f.facing) as 1 | -1;
+    f.dashTotal = time;
+    f.dashTimer = time;
+    // a velocidade média (com a desaceleração de 1,25 → 0,75) cobre a distância do arquétipo
+    f.dashSpeed = (fwd ? st.dashDist : st.backDist) / time;
+    f.state = 'move';
+    if (!fwd && st.backInvuln > 0) f.hitInvuln = Math.max(f.hitInvuln, st.backInvuln);
+    if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add(fwd ? 'dash' : 'backdash');
+    if (!this.resim) {
+      this.snd.playJump();
+      this.spawnSparks(f.x - f.dashDir * 0.3, 0.1, 0xc8a27a, fwd ? 5 : 3);
+    }
+  }
+
   private tryJump(f: FighterRuntime) {
     if (f.y > 0.02) return;
     if (['hitstun', 'blockstun', 'knockdown', 'transform', 'victory'].includes(f.state)) return;
     if (f.state === 'attack' || f.daviSpecialCooldown > 0) return;
     const spec = FIGHTERS[f.id];
-    f.vy = spec.jumpVel;
+    f.dashTimer = 0;
+    f.vy = spec.jumpVel * moveStyle(f.id).jumpVelMul;
     f.vx = (this.isHeld(f.index, 'right') ? 1 : this.isHeld(f.index, 'left') ? -1 : 0) * spec.walkSpeed * 0.92;
     this.snd.playJump();
   }
@@ -1974,6 +2085,7 @@ export class GameEngine {
 
   private startAttackMove(f: FighterRuntime, move: MoveSpec, commandId: string | null = null) {
     f.commandId = commandId;
+    f.dashTimer = 0;
     if (this.gameMode === 'training' && f.index === 0 && move.damage > 0) {
       this.trainingStats.lastMove = { name: move.label, ...moveFrames(move) };
     }
@@ -3881,6 +3993,9 @@ export class GameEngine {
     }
     if (f.hitInvuln > 0) f.hitInvuln = Math.max(0, f.hitInvuln - dt);
     if (f.slipTimer > 0) f.slipTimer = Math.max(0, f.slipTimer - dt);
+    if (f.dashCooldown > 0) f.dashCooldown = Math.max(0, f.dashCooldown - dt);
+    if (!['idle', 'move', 'crouch', 'guard'].includes(f.state)) f.dashTimer = 0;
+    this.trackTaps(f);
 
     if (f.comboResetTimer > 0) {
       f.comboResetTimer = Math.max(0, f.comboResetTimer - dt);
@@ -4099,7 +4214,17 @@ export class GameEngine {
       const wantDown = this.isHeld(f.index, 'down');
       const wantGuard = this.isHeld(f.index, 'guard');
 
-      if (f.y <= 0.02) {
+      if (f.y <= 0.02 && f.dashTimer > 0) {
+        // corrida / recuo: anda sozinho até o fim (golpe e pulo cancelam)
+        f.dashTimer = Math.max(0, f.dashTimer - dt);
+        const k = 1 - f.dashTimer / Math.max(0.01, f.dashTotal);
+        f.vx = f.dashDir * f.dashSpeed * (1.25 - 0.5 * k) * formSpec.speed;
+        f.state = 'move';
+        if (f.dashTimer === 0) {
+          f.vx *= 0.35;
+          f.dashCooldown = DASH_COOLDOWN;
+        }
+      } else if (f.y <= 0.02) {
         if (wantGuard && f.noGuardTimer <= 0) {
           f.state = 'guard';
           f.vx *= Math.exp(-14 * dt);
@@ -4110,7 +4235,9 @@ export class GameEngine {
           const dir = (wantRight ? 1 : 0) - (wantLeft ? 1 : 0);
           if (dir !== 0) {
             const spd = (dir === f.facing ? spec.walkSpeed : spec.backSpeed) * formSpec.speed * (f.slipTimer > 0 ? 1.45 : 1);
-            f.vx = dir * spd;
+            const accel = moveStyle(f.id).walkAccel;
+            // pesados embalam aos poucos; rápidos saem andando na hora
+            f.vx = Number.isFinite(accel) && f.slipTimer <= 0 ? f.vx + (dir * spd - f.vx) * (1 - Math.exp(-accel * dt)) : dir * spd;
             f.state = 'move';
           } else {
             f.vx *= Math.exp(-16 * dt);
@@ -4125,7 +4252,7 @@ export class GameEngine {
     f.x = Math.max(-ARENA_HALF_W, Math.min(ARENA_HALF_W, f.x));
 
     if (f.y > 0 || f.vy > 0) {
-      f.vy -= spec.gravity * dt;
+      f.vy -= spec.gravity * (f.state === 'knockdown' ? 1 : moveStyle(f.id).gravityMul) * dt;
       f.y += f.vy * dt;
       if (f.y <= 0) {
         const impact = -f.vy;
@@ -4189,20 +4316,30 @@ export class GameEngine {
     const freshHit = !['hitstun', 'knockdown'].includes(def.state);
     def.lowGuard = guard.lowGuard;
     def.stunDuration = stunDuration(isBlocking, move);
+    // defesa perfeita: apertou Defesa (ou Trás) bem na hora — sem dano de raspão e livre bem antes
+    // (a CPU só tem defesa perfeita no difícil, e nem sempre: senão ela "lê" tudo com reflexo de máquina)
+    const cpuDef = def.index === 1 && this.isP2Cpu();
+    const perfect =
+      isBlocking &&
+      !dummyAll &&
+      def.guardEdgeAt >= 0 &&
+      this.worldTime - def.guardEdgeAt <= PERFECT_GUARD_WINDOW &&
+      (!cpuDef || (this.difficulty === 'hard' && this.rng() < 0.35));
+    if (perfect) def.stunDuration *= PERFECT_GUARD_STUN;
     // contra-ataque: acertou o adversário no começo do golpe dele
     const counter = !isBlocking && isCounterHitState(def);
     if (counter) def.stunDuration *= COUNTER_STUN_MUL;
 
     // bênção da oração: bate mais forte e apanha menos
     const bless = (att.blessTimer ? PRAYER.atk : 1) * (def.blessTimer ? PRAYER.def : 1);
-    const dmg = hitDamage(rawDamage * bless * (counter ? COUNTER_DAMAGE_MUL : 1), FORMS[def.form].def, att.comboCount, isBlocking);
+    const dmg = perfect ? 0 : hitDamage(rawDamage * bless * (counter ? COUNTER_DAMAGE_MUL : 1), FORMS[def.form].def, att.comboCount, isBlocking);
     def.hp = Math.max(0, def.hp - dmg);
     def.vx = att.facing * push * (isBlocking ? BLOCK_PUSH_RATIO : 1);
     // defesa empurra os dois: quem defende não fica preso na parede de golpes
     if (isBlocking && Math.abs(att.x - def.x) < ATTACKER_PUSHBACK_RANGE) att.vx = -att.facing * push * ATTACKER_PUSHBACK_RATIO;
 
     att.meter = Math.min(100, att.meter + (isBlocking ? METER_GAIN.blocked : METER_GAIN.hit));
-    def.meter = Math.min(100, def.meter + METER_GAIN.defender);
+    def.meter = Math.min(100, def.meter + METER_GAIN.defender + (perfect ? 8 : 0));
 
     this.cmLastHitAt = this.worldTime;
     if (isBlocking) {
@@ -4210,7 +4347,12 @@ export class GameEngine {
       def.state = 'blockstun';
       def.stateTimer = 0;
       this.snd.playHit(heavy, true);
-      this.spawnSparks(def.x - att.facing * 0.25, def.y + 1.15, 0x93c5fd, 4);
+      this.spawnSparks(def.x - att.facing * 0.25, def.y + 1.15, perfect ? 0xfde047 : 0x93c5fd, perfect ? 10 : 4);
+      if (perfect) {
+        def.guardEdgeAt = -10;
+        this.spawnPop('PERFEITA!', def.x, def.y + 2.15, '#fde047');
+        if (this.gameMode === 'training' && def.index === 0) this.trainingStats.done.add('perfect');
+      }
     } else {
       def.rig.hitFlashTimer = 0.11;
       att.comboCount++;
@@ -4347,6 +4489,9 @@ export class GameEngine {
       activeMove: f.activeMove ?? null,
       moveElapsed: f.moveElapsed,
       reachMul: FORMS[f.form]?.reach ?? 1,
+      // caixas pelo desenho só com a arte da forma normal (as formas têm outros quadros)
+      id: f.id,
+      animKey: f.form === 'normal' && f.activeMove ? f.activeMoveAnim ?? (f.activeMove.id === 'air' ? 'flykick' : f.activeMove.id) : undefined,
     };
   }
 

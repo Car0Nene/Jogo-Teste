@@ -223,3 +223,89 @@ test('FAMILIALITY: no TERMINA ELE! os comandos viram um botão, que aplica o fin
   await page.waitForFunction(() => window.__ffEngine.bannerText === 'FAMILIALITY!', null, { timeout: 120000 });
   await expect(card).toHaveCount(0);
 });
+
+test('movimento por jeito: corrida e recuo (pesado, rápido, técnico) e pulo diferente', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(240000);
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  const out = {};
+  for (const id of ['pedro', 'daniel', 'franciely']) {
+    await page.evaluate((id) => window.__ffEngine.startMatch(id, 'carlos', 'quintal', 'training', 'normal'), id);
+    await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting' && window.__ffEngine.fighters?.[0]?.state === 'idle', null, { timeout: 90000 });
+    out[id] = await page.evaluate(async () => {
+      const e = window.__ffEngine;
+      const f = e.fighters[0];
+      const waitW = async (dt) => { const t0 = e.worldTime; while (e.worldTime - t0 < dt) await new Promise((r) => setTimeout(r, 10)); };
+      f.x = -3; e.fighters[1].x = 3.5;
+      const x0 = f.x;
+      e.pressAction(f, 'dash');
+      await waitW(0.6);
+      const x1 = f.x;
+      e.pressAction(f, 'backdash');
+      const inv = f.hitInvuln;
+      await waitW(0.6);
+      return { fwd: x1 - x0, back: x1 - f.x, inv };
+    });
+  }
+  const { MOVE_STYLES } = await page.evaluate(() => import('/src/data/balance.ts').then((m) => ({ MOVE_STYLES: m.MOVE_STYLES })));
+  // cada um percorre a distância do seu jeito (±25%: o fim da corrida ainda desliza um pouco)
+  for (const [id, a] of [['pedro', 'pesado'], ['daniel', 'rapido'], ['franciely', 'tecnico']]) {
+    expect(out[id].fwd, id).toBeGreaterThan(MOVE_STYLES[a].dashDist * 0.8);
+    expect(out[id].fwd, id).toBeLessThan(MOVE_STYLES[a].dashDist * 1.25);
+    expect(out[id].back, id).toBeGreaterThan(MOVE_STYLES[a].backDist * 0.8);
+  }
+  expect(out.daniel.fwd).toBeGreaterThan(out.pedro.fwd + 0.5);
+  expect(out.pedro.inv).toBe(0);
+  expect(out.franciely.inv).toBeGreaterThan(out.daniel.inv);
+});
+
+test('defesa perfeita (na hora) não toma raspão e sai antes; caixas seguem o desenho', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(180000);
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.evaluate(() => window.__ffEngine.startMatch('carlos', 'pedro', 'quintal', 'versus', 'normal'));
+  await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting' && window.__ffEngine.fighters?.[1]?.state === 'idle', null, { timeout: 90000 });
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    const [d, a] = e.fighters;
+    const run = async (lead) => {
+      a.x = 0.8; d.x = -0.6; a.state = 'idle'; d.state = 'idle'; d.hp = d.maxHp; a.hitInvuln = d.hitInvuln = 0;
+      e.virtualHolds[0].clear();
+      await new Promise((res) => setTimeout(res, 300));
+      const hp0 = d.hp;
+      e.pressAction(a, 'heavy');
+      const m = a.activeMove;
+      while (a.state === 'attack' && a.moveElapsed < m.startup - lead) await new Promise((res) => setTimeout(res, 2));
+      e.virtualHolds[0].add('guard');
+      while (a.state === 'attack' && !a.moveHitConnected) await new Promise((res) => setTimeout(res, 2));
+      const res = { state: d.state, dmg: hp0 - d.hp, stun: d.stunDuration };
+      await new Promise((res2) => setTimeout(res2, 700));
+      e.virtualHolds[0].clear();
+      return res;
+    };
+    const perfect = await run(0.03);
+    const early = await run(1);
+    const B = await import('/src/engine/combat/boxes.ts');
+    const { lowMoves } = await import('/src/data/commands.ts');
+    const { FIGHTERS } = await import('/src/data/fighters.ts');
+    const sweep = lowMoves('pedro').heavy;
+    const att = (m, extra = {}) => ({ x: 0, y: 0, facing: 1, state: 'attack', scale: 1.22, activeMove: m, moveElapsed: m.startup + 0.01, ...extra });
+    const plain = B.hitbox(att(sweep));
+    const art = B.hitbox(att(sweep, { id: 'pedro', animKey: 'lowHeavy' }));
+    const heavyArt = B.hurtbox(att(FIGHTERS.pedro.moves.heavy, { id: 'pedro', animKey: 'heavy' }));
+    return { perfect, early, plainFar: plain.x1, artFar: art.x1, artTop: art.y1, plainTop: plain.y1, limb: heavyArt.x1 };
+  });
+  expect(r.perfect.state).toBe('blockstun');
+  expect(r.perfect.dmg).toBe(0);
+  expect(r.early.state).toBe('blockstun');
+  expect(r.early.dmg).toBeGreaterThan(0);
+  expect(r.perfect.stun).toBeLessThan(r.early.stun * 0.6);
+  // rasteira desenhada curta: alcança menos que a tabela, mas no máximo 20% a menos; continua só embaixo
+  expect(r.artFar).toBeLessThan(r.plainFar);
+  expect(r.artFar).toBeGreaterThanOrEqual(r.plainFar * 0.8 - 1e-6);
+  expect(r.artTop).toBeLessThanOrEqual(r.plainTop + 1e-6);
+  // perna esticada do forte pode ser atingida (passa do corpo)
+  expect(r.limb).toBeGreaterThan(0.6);
+});

@@ -17,6 +17,7 @@
  * Personalidade (AI_PROFILES): cada membro da família luta do seu jeito.
  */
 import type { FighterId, FormId, MoveSpec } from '../../data/fighters';
+import { moveStyle } from '../../data/balance';
 import type { PressAction } from '../GameEngine';
 
 export type AiDifficulty = 'easy' | 'normal' | 'hard';
@@ -450,6 +451,12 @@ export class FighterAI {
         this.setPlan(this.chance(expectLow) ? 'guardLow' : 'guardHigh', 0.3 + this.rnd() * 0.3);
         return;
       }
+      // recuo (toque duplo para trás): técnicos e rápidos fogem da pressão assim
+      const st = moveStyle(me.id);
+      if (me.y <= 0.02 && opp.state === 'attack' && this.chance((st.backInvuln > 0.1 ? 0.16 : st.backInvuln > 0 ? 0.1 : 0.03) * t.skill)) {
+        out.press('backdash');
+        return;
+      }
       if (dist < p.range[0]) this.walk = -1;
       else this.walk = 0;
       return;
@@ -463,8 +470,15 @@ export class FighterAI {
       return;
     }
 
-    // 8) footsies: busca a distância preferida
+    // 8) footsies: busca a distância preferida (longe demais: corre, no jeito de cada um)
     const [lo, hi] = p.range;
+    if (dist > hi + 1.4 && me.y <= 0.02 && me.state !== 'attack') {
+      const a = moveStyle(me.id).archetype;
+      if (this.chance((a === 'rapido' ? 0.2 : a === 'tecnico' ? 0.12 : 0.06) * aggr)) {
+        out.press('dash');
+        return;
+      }
+    }
     if (dist > hi) this.walk = this.chance(Math.max(0.35, aggr)) ? 1 : 0;
     else if (dist < lo) this.walk = -1;
     else this.walk = this.chance(aggr * 0.5) ? 1 : this.chance(0.25) ? -1 : 0;
