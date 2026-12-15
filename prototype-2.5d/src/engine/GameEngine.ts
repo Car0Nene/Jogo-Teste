@@ -1956,8 +1956,9 @@ export class GameEngine {
    * defesa perfeita.
    */
   private trackTaps(f: FighterRuntime) {
+    const latches = this.dirTapLatch;
     if (this.matchPhase !== 'fighting' || this.mirror) {
-      this.dirTapLatch[f.index] = 0;
+      if (latches) latches[f.index] = 0;
       return;
     }
     const l = this.isHeld(f.index, 'left');
@@ -1969,8 +1970,8 @@ export class GameEngine {
     // a CPU corre de propósito (botão "dash" da IA), não por acaso ao trocar de direção
     const cpu = f.index === 1 && this.isP2Cpu();
     let edge: -1 | 0 | 1 = dir !== 0 && dir !== f.prevHoldDir ? dir : 0;
-    const latch = this.rbInputs ? 0 : this.dirTapLatch[f.index];
-    this.dirTapLatch[f.index] = 0;
+    const latch = this.rbInputs || !latches ? 0 : latches[f.index];
+    if (latches) latches[f.index] = 0;
     if (!edge && latch && f.prevHoldDir !== latch) edge = latch;
     if (edge !== 0) {
       if (edge === -f.facing) f.guardEdgeAt = this.worldTime;
