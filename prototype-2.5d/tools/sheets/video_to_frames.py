@@ -111,6 +111,8 @@ def main():
     ap.add_argument('--start', type=int, default=-1)
     ap.add_argument('--skip', type=int, default=6, help='quadros do começo ignorados (o vídeo "arranca")')
     ap.add_argument('--min-cycle', type=int, default=14)
+    ap.add_argument('--mode', choices=['cycle', 'jump'], default='cycle',
+                    help='jump: só o trecho no ar (do pé sair do chão até tocar de novo), quadros espaçados no tempo')
     ap.add_argument('--preview')
     ap.add_argument('--dry', action='store_true')
     args = ap.parse_args()
@@ -122,30 +124,57 @@ def main():
     sil = [silhouette(f[..., 3]) for f in frames]
     n = len(frames)
 
-    if args.cycle == 'auto':
-        # ciclo = atraso com menor diferença média de silhueta (um passo de cada perna)
-        best, cyc = 1e9, None
-        for lag in range(args.min_cycle, min(60, n // 2)):
-            d = np.mean([np.abs(sil[t] - sil[t + lag]).mean() for t in range(n - lag)])
-            if d < best:
-                best, cyc = d, lag
+    stand_h = None
+    if args.mode == 'jump':
+        bots = np.array([bbox(f[..., 3])[3] for f in frames], np.float32)
+        tops = np.array([bbox(f[..., 3])[1] for f in frames], np.float32)
+        ground = float(np.median(bots[:8]))
+        stand_h = float(np.median(ground - tops[:8]))
+        air = bots < ground - stand_h * 0.04
+        # maior trecho contínuo no ar
+        best_len, a, b, k = 0, 0, 0, 0
+        while k < n:
+            if air[k]:
+                s0 = k
+                while k < n and air[k]:
+                    k += 1
+                if k - s0 > best_len:
+                    best_len, a, b = k - s0, s0, k - 1
+            else:
+                k += 1
+        if best_len < 4:
+            raise SystemExit('não achei o pulo no vídeo (pé não sai do chão)')
+        picks = [round(a + i * (b - a) / (args.frames - 1)) for i in range(args.frames)]
+        print(f'{args.fid}.{args.anim}: no ar do quadro {a} ao {b} ({best_len} quadros), escolhidos {picks}')
     else:
-        cyc = int(args.cycle)
-    if args.start >= 0:
-        start = args.start
-    else:
-        # começa onde o ciclo fecha melhor: o quadro t e o t+ciclo mais parecidos (o loop não dá pulo)
-        cand = range(0, n - cyc)
-        start = min(cand, key=lambda t: np.abs(sil[t] - sil[t + cyc]).mean() + 0.002 * abs(t - n // 2) / n)
-    picks = [start + round(k * cyc / args.frames) for k in range(args.frames)]
-    print(f'{args.fid}.{args.anim}: {n} quadros úteis, ciclo {cyc} quadros, início {start}, escolhidos {picks}')
+        if args.cycle == 'auto':
+            # ciclo = atraso com menor diferença média de silhueta (um passo de cada perna)
+            best, cyc = 1e9, None
+            for lag in range(args.min_cycle, min(60, n // 2)):
+                d = np.mean([np.abs(sil[t] - sil[t + lag]).mean() for t in range(n - lag)])
+                if d < best:
+                    best, cyc = d, lag
+        else:
+            cyc = int(args.cycle)
+        if args.start >= 0:
+            start = args.start
+        else:
+            # começa onde o ciclo fecha melhor: o quadro t e o t+ciclo mais parecidos (o loop não dá pulo)
+            cand = range(0, n - cyc)
+            start = min(cand, key=lambda t: np.abs(sil[t] - sil[t + cyc]).mean() + 0.002 * abs(t - n // 2) / n)
+        picks = [start + round(k * cyc / args.frames) for k in range(args.frames)]
+        print(f'{args.fid}.{args.anim}: {n} quadros úteis, ciclo {cyc} quadros, início {start}, escolhidos {picks}')
 
     data = atlas_data()
     fa = data[args.fid]
-    ref = fa.get(args.anim) or fa['idle']
-    target_h = float(np.median([f[3] for f in ref]))
-    heights = [bbox(frames[t][..., 3])[3] - bbox(frames[t][..., 3])[1] for t in picks]
-    scale = target_h / float(np.median(heights))
+    if stand_h is not None:
+        # pulo: escala pela pessoa em pé antes de pular, igual ao parado (encolhida no ar fica menor)
+        scale = float(np.median([f[3] for f in fa['idle']])) / stand_h
+    else:
+        ref = fa.get(args.anim) or fa['idle']
+        target_h = float(np.median([f[3] for f in ref]))
+        heights = [bbox(frames[t][..., 3])[3] - bbox(frames[t][..., 3])[1] for t in picks]
+        scale = target_h / float(np.median(heights))
     # afastamento quadril -> âncora no parado (para a troca parado/andando não dar pulo)
     atlas = np.array(Image.open(SPR / f'{args.fid}-anim-hd.webp').getchannel('A'))
     offs = []

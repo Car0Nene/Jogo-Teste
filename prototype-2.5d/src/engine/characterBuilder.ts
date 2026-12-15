@@ -96,7 +96,7 @@ function getFighterHd3Texture(id: FighterId, anisotropy: number): THREE.Texture 
  * (celular / GPU com limite de 4096 px) é a mesma arte reduzida para no máximo 3072 px: cabe em
  * qualquer GPU sem o navegador ter de reduzir 20 MP na hora (engasgo) e ocupa ~40% da memória.
  */
-const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"alana": [4608, 4242], "carlos": [5573, 5574], "dada": [4748, 4737], "daniel": [4606, 4606], "davi": [4608, 4292], "franciely": [4407, 4406], "gabi": [4417, 4419], "juraci": [4829, 4823], "mateus": [4893, 4985], "paula": [4251, 4251], "pedro": [4860, 4768], "tainara": [4336, 4342], "vinicius": [4451, 4454]};
+const HD_ANIM_FULL_SIZE: Partial<Record<FighterId, [number, number]>> = {"alana": [4608, 4242], "carlos": [5684, 5686], "dada": [4748, 4737], "daniel": [4606, 4606], "davi": [4608, 4292], "franciely": [4407, 4406], "gabi": [4417, 4419], "juraci": [4829, 4823], "mateus": [4893, 4985], "paula": [4251, 4251], "pedro": [5013, 5011], "tainara": [4336, 4342], "vinicius": [4451, 4454]};
 
 let atlasProfile: 'full' | 'mobile' = 'full';
 /** Quantos lutadores mantêm atlas na memória (os dois em cena + os últimos vistos). */
@@ -935,9 +935,12 @@ function resolveSpritePose(
       break;
     }
     case 'run': {
-      pose.frame = cycleFrame(S.run || S.walk || fallback, 12, t);
-      pose.dy = -Math.abs(Math.sin(t * 14)) * 3.5;
-      pose.rot = 0.07;
+      const runFrames = S.run || S.walk || fallback;
+      const filmed = runFrames.length > 4;
+      // corrida filmada (12 quadros): mesmo ciclo, mais desenhos; o corpo já vem inclinado e quicando
+      pose.frame = cycleFrame(runFrames, 12 * Math.max(1, runFrames.length / 4), t);
+      pose.dy = filmed ? 0 : -Math.abs(Math.sin(t * 14)) * 3.5;
+      pose.rot = filmed ? 0.015 : 0.07;
       pose.sx = 1.03;
       pose.sy = 0.98;
       break;
@@ -955,7 +958,13 @@ function resolveSpritePose(
     case 'fall': {
       const jp = S.jump || fallback;
       const vy = ctx.vy ?? (state === 'jump' ? 5 : -5);
-      pose.frame = vy > 4.2 ? pickFrame(jp, 0) : vy > -3 ? pickFrame(jp, Math.min(1, jp.length - 1)) : jp[jp.length - 1];
+      if (jp.length > 4) {
+        // pulo filmado: os quadros cobrem o voo inteiro em tempo igual (decolagem → topo → pouso);
+        // com gravidade constante a velocidade vertical cai em linha reta, então ela diz a fase do voo
+        const v0 = 12.5;
+        const phase = clamp((v0 - vy) / (2 * v0), 0, 1);
+        pose.frame = jp[Math.min(jp.length - 1, Math.round(phase * (jp.length - 1)))];
+      } else pose.frame = vy > 4.2 ? pickFrame(jp, 0) : vy > -3 ? pickFrame(jp, Math.min(1, jp.length - 1)) : jp[jp.length - 1];
       const airStretch = clamp(Math.abs(vy) / 28, 0, 0.1);
       pose.sx = 1 - airStretch * 0.55;
       pose.sy = 1 + airStretch;
@@ -965,7 +974,7 @@ function resolveSpritePose(
       // chute aéreo com preparação → impacto → recolhe, no mesmo tempo dos quadros ativos
       if (S.flykick) pose.frame = attackFrame(S.flykick, t, ctx.moveTiming, artStrike(id, 'flykick', ctx.form, S.flykick), S.idle?.[0]) || pickFrame(S.flykick, 1);
       else if (id === 'juraci' || id === 'paula' || id === 'tainara') pose.frame = pickFrame(S.medium, 1) || pickFrame(S.medium, 0);
-      else if (id === 'daniel') pose.frame = pickFrame(S.jump, 2);
+      else if (id === 'daniel') pose.frame = pickFrame(S.jump, S.jump && S.jump.length > 4 ? Math.round((S.jump.length - 1) / 2) : 2);
       else if (id === 'gabi') pose.frame = pickFrame(S.heavy, 2);
       else pose.frame = pickFrame(S.heavy, 1);
       break;
