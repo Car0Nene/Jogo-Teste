@@ -20,6 +20,10 @@ interface FightHudProps {
   touchScale?: number;
   touchOpacity?: number;
   touchLefty?: boolean;
+  /** conforto: sem clarões brancos (opção, desligada por padrão) */
+  calmEffects?: boolean;
+  /** conforto: letreiros e placar maiores (opção, desligada por padrão) */
+  bigBanners?: boolean;
   onToggleMute: () => void;
   onPause: () => void;
   onSkipIntro: () => void;
@@ -75,10 +79,13 @@ function FighterMeterBlock({
   f,
   align,
   compact = false,
+  fighting = false,
 }: {
   f: HudFighterSnapshot;
   align: 'left' | 'right';
   compact?: boolean;
+  /** durante a luta: sem balões de fala (o foco é a luta; as vozes continuam) */
+  fighting?: boolean;
 }) {
   const spec = FIGHTERS[f.id];
   const hpPct = Math.max(0, Math.min(100, (f.hp / f.maxHp) * 100));
@@ -165,13 +172,20 @@ function FighterMeterBlock({
         </span>
       </div>
 
-      {/* Combo & Bark */}
+      {/* Contador de combo de fliperama: número grande que cresce a cada acerto, com o dano somado */}
       {f.comboCount >= 2 && (
-        <div className={`font-display font-extrabold italic ${compact ? 'text-xl' : 'text-2xl'} text-amber-300 drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]`}>
-          {f.comboCount} HITS!
+        <div
+          key={f.comboCount}
+          className={`ff-combo-counter ${isRight ? 'is-right' : ''}`}
+          data-tier={f.comboCount >= 8 ? 3 : f.comboCount >= 5 ? 2 : 1}
+          data-testid="combo-counter"
+        >
+          <span className="ff-combo-n">{f.comboCount}</span>
+          <span className="ff-combo-hits">HITS</span>
+          {f.comboDamage > 0 && <span className="ff-combo-dmg">{f.comboDamage}</span>}
         </div>
       )}
-      {f.bark && (
+      {f.bark && !fighting && (
         <div className={`bg-stone-950/90 border border-amber-300/40 text-amber-100 text-xs font-semibold px-3 py-1.5 rounded-md shadow-md ${compact ? 'max-w-[180px]' : 'max-w-[260px]'}`}>
           “{f.bark}”
         </div>
@@ -262,6 +276,8 @@ export function FightHud({
   touchScale = 1,
   touchOpacity = 0.92,
   touchLefty = false,
+  calmEffects = false,
+  bigBanners = false,
   onToggleMute,
   onPause,
   onSkipIntro,
@@ -288,13 +304,13 @@ export function FightHud({
 
   return (
     <div
-      className={`ff-hud-controls fixed inset-0 z-20 pointer-events-none flex flex-col justify-between origin-center ${compact ? 'is-compact' : ''} ${showTouch ? 'has-touch' : ''} ${hud.phase === 'intro' && hud.introLine ? 'is-cine' : ''}`}
+      className={`ff-hud-controls fixed inset-0 z-20 pointer-events-none flex flex-col justify-between origin-center ${compact ? 'is-compact' : ''} ${showTouch ? 'has-touch' : ''} ${hud.phase === 'intro' && hud.introLine ? 'is-cine' : ''} ${calmEffects ? 'is-calm' : ''} ${bigBanners ? 'is-big' : ''}`}
       data-hud={compact ? 'compact' : 'full'}
       style={hudScale !== 1 ? { '--hud-user-scale': hudScale } as React.CSSProperties : undefined}
     >
       {/* Placar: vida, especial, rounds e cronômetro */}
       <div className={`ff-hud-top w-full mx-auto flex items-start justify-between gap-3 md:gap-6 ${hud.familiality ? 'ff-hud-cine' : ''}`}>
-        <FighterMeterBlock f={hud.p1} align="left" compact={compact} />
+        <FighterMeterBlock f={hud.p1} align="left" compact={compact} fighting={hud.phase === 'fighting'} />
 
         <div className="flex flex-col items-center gap-1.5 shrink-0">
           <div className={`bg-stone-950/90 border border-amber-300/30 rounded-md text-center shadow-lg ${compact ? 'px-2.5 py-1 min-w-[58px]' : 'px-4 py-1.5 min-w-[82px]'}`}>
@@ -316,7 +332,7 @@ export function FightHud({
           </div>
         </div>
 
-        <FighterMeterBlock f={hud.p2} align="right" compact={compact} />
+        <FighterMeterBlock f={hud.p2} align="right" compact={compact} fighting={hud.phase === 'fighting'} />
       </div>
 
       {hud.flashKey > 0 && <div key={hud.flashKey} className="ff-photo-flash" aria-hidden="true" />}
@@ -336,11 +352,7 @@ export function FightHud({
       )}
       {hud.phase === 'intro' && hud.introLine && <CinematicIntro hud={hud} onSkip={onSkipIntro} />}
       {hud.superCutin && <SuperCutin key={hud.superCutin.key} c={hud.superCutin} />}
-      {hud.commentary && (
-        <div key={hud.commentary.key} className="ff-commentary" data-testid="commentary" aria-live="polite">
-          <span aria-hidden>🎙️</span> {hud.commentary.text}
-        </div>
-      )}
+      {/* comentarista: só a voz (sem microfone nem legenda na tela — o foco é a luta) */}
       {gameMode === 'training' && hud.training && hud.phase === 'fighting' && (
         <TrainingPanel
           t={hud.training}

@@ -1821,3 +1821,35 @@ html:not([data-ffnav]) .ff-app :focus:not(:focus-visible) {
 .ff-fm-s { background: #22c55e; }
 .ff-fm-a { background: #ef4444; }
 .ff-fm-r { background: #3b82f6; }
+
+/* ---------- Contador de combo de fliperama (cresce a cada acerto; cor sobe com o tamanho) ---------- */
+.ff-combo-counter { display: flex; align-items: baseline; gap: .25em; line-height: .9; font-family: var(--font-display, inherit);
+  font-weight: 900; font-style: italic; animation: ffComboPop 260ms cubic-bezier(.2, 1.6, .4, 1) both;
+  transform-origin: 0% 60%; filter: drop-shadow(0 3px 0 rgba(0,0,0,.85)) drop-shadow(0 0 10px rgba(0,0,0,.6)); }
+.ff-combo-counter.is-right { flex-direction: row-reverse; transform-origin: 100% 60%; }
+.ff-combo-n { font-size: clamp(2.2rem, 5.2vw, 3.6rem); color: transparent;
+  background: linear-gradient(180deg, #fffbeb 0%, #fcd34d 45%, #b45309 55%, #fde68a 100%); -webkit-background-clip: text; background-clip: text;
+  -webkit-text-stroke: 1.5px #1c1006; }
+.ff-combo-hits { font-size: clamp(.9rem, 2vw, 1.3rem); color: #fde68a; letter-spacing: .06em; }
+.ff-combo-dmg { font-size: clamp(.75rem, 1.6vw, 1rem); color: #fecaca; font-style: normal; font-weight: 800; opacity: .9; }
+.ff-combo-counter[data-tier='2'] .ff-combo-n { background: linear-gradient(180deg, #fff7ed 0%, #fb923c 45%, #9a3412 55%, #fdba74 100%); -webkit-background-clip: text; background-clip: text; }
+.ff-combo-counter[data-tier='3'] .ff-combo-n { background: linear-gradient(180deg, #fff1f2 0%, #f43f5e 45%, #881337 55%, #fda4af 100%); -webkit-background-clip: text; background-clip: text; }
+.ff-combo-counter[data-tier='3'] { animation: ffComboPop 260ms cubic-bezier(.2, 1.6, .4, 1) both, ffComboShake 300ms linear 260ms 1; }
+@keyframes ffComboPop { 0% { transform: scale(1.7); opacity: 0; } 60% { transform: scale(.94); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes ffComboShake { 0%,100% { translate: 0 0; } 25% { translate: -2px 1px; } 50% { translate: 2px -1px; } 75% { translate: -1px 0; } }
+
+/* ---------- Conforto (opções desligadas por padrão) ---------- */
+/* menos clarões: some com os flashes brancos de tela cheia */
+.ff-hud-controls.is-calm .ff-ko-flash,
+.ff-hud-controls.is-calm .ff-photo-flash,
+.ff-hud-controls.is-calm .ff-super-flash,
+.ff-hud-controls.is-calm .ff-mk-flash { display: none !important; }
+.ff-hud-controls.is-calm .ff-combo-counter[data-tier='3'] { animation: ffComboPop 260ms ease-out both; }
+/* letreiros e contador maiores */
+.ff-hud-controls.is-big .ff-arcade-text { font-size: clamp(3.6rem, 13vw, 9rem); }
+.ff-hud-controls.is-big .ff-arcade-banner[data-kind='fight'] .ff-arcade-text,
+.ff-hud-controls.is-big .ff-arcade-banner[data-kind='ko'] .ff-arcade-text { font-size: clamp(4.4rem, 16vw, 11rem); }
+.ff-hud-controls.is-big .ff-arcade-banner[data-kind='win'] .ff-arcade-text { font-size: clamp(2.8rem, 9vw, 6.5rem); }
+.ff-hud-controls.is-big .ff-combo-n { font-size: clamp(3rem, 8vw, 4.6rem); }
+.ff-hud-controls.is-big .ff-combo-hits { font-size: clamp(1.2rem, 3vw, 1.6rem); }
+.ff-calm .ff-intro-flash, .ff-calm .ff-ko-flash, .ff-calm .ff-photo-flash, .ff-calm .ff-super-flash, .ff-calm .ff-mk-flash { display: none !important; }

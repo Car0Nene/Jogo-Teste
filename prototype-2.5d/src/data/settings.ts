@@ -37,6 +37,10 @@ export interface GameSettings {
   narratorLang: 'en' | 'pt';
   /** comentarista engraçado durante a luta (português) */
   commentator: boolean;
+  /** conforto (desligado por padrão): menos tremor de tela e sem clarões brancos */
+  calmEffects: boolean;
+  /** conforto (desligado por padrão): letreiros e placar maiores (bom no celular) */
+  bigBanners: boolean;
 }
 
 export type ComboAssist = 'auto' | 'on' | 'off';
@@ -71,6 +75,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   comboAssist: 'auto',
   narratorLang: 'en',
   commentator: true,
+  calmEffects: false,
+  bigBanners: false,
 };
 
 const STORAGE_KEY = 'familia-fighter-settings-v1';
@@ -110,6 +116,8 @@ export function loadSettings(): GameSettings {
       comboAssist: parsed.comboAssist === 'on' || parsed.comboAssist === 'off' ? parsed.comboAssist : 'auto',
       narratorLang: parsed.narratorLang === 'pt' ? 'pt' : 'en',
       commentator: parsed.commentator !== undefined ? Boolean(parsed.commentator) : true,
+      calmEffects: Boolean(parsed.calmEffects),
+      bigBanners: Boolean(parsed.bigBanners),
     };
   } catch {
     return { ...DEFAULT_SETTINGS, keyBindings: { ...DEFAULT_KEY_BINDINGS } };

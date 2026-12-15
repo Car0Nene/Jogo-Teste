@@ -237,6 +237,8 @@ export default function App() {
     engineRef.current?.setKeyBindings(next.keyBindings);
     engineRef.current?.setGamepadEnabled(next.gamepadEnabled);
     engineRef.current?.setComboAssist(next.comboAssist);
+    engineRef.current?.setCalmEffects(next.calmEffects);
+    document.documentElement.classList.toggle('ff-calm', next.calmEffects);
   }, []);
 
   // Mount isolated Three.js canvas once
@@ -307,6 +309,8 @@ export default function App() {
       engine.setKeyBindings(initial.keyBindings);
       engine.setGamepadEnabled(initial.gamepadEnabled);
       engine.setComboAssist(initial.comboAssist);
+      engine.setCalmEffects(initial.calmEffects);
+      document.documentElement.classList.toggle('ff-calm', initial.calmEffects);
       const startPf = platformState();
       engine.setPresentation(startPf.profile.framing[startPf.orientation], startPf.profile.quality);
       soundEngine.startMusic('theme', 1);
@@ -936,6 +940,8 @@ export default function App() {
           touchScale={settings.touchScale}
           touchOpacity={settings.touchOpacity}
           touchLefty={settings.touchLefty}
+          calmEffects={settings.calmEffects}
+          bigBanners={settings.bigBanners}
           onToggleMute={toggleMute}
           onPause={togglePause}
           onSkipIntro={() => engineRef.current?.skipIntro()}

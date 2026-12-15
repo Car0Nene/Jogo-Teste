@@ -145,6 +145,9 @@ function matchModels(p1: FighterId, p2: FighterId): ModelName[] {
   return [...out];
 }
 
+/** palavras flutuando na luta (onomatopeias): desligadas, o foco é a luta */
+const POP_TEXTS = false;
+
 /** calçado de cada um (som do passo): chinelo em casa para os avós, tênis para a turma, sapato */
 const FOOTWEAR: Partial<Record<FighterId, 'heel' | 'sandal' | 'bare' | 'sneaker' | 'shoe'>> = {
   juraci: 'sandal',
@@ -170,6 +173,8 @@ export interface HudFighterSnapshot {
   formLabel: string;
   formTimeLeft: number;
   comboCount: number;
+  /** dano somado do combo em andamento (contador de fliperama) */
+  comboDamage: number;
   roundsWon: number;
   bark: string | null;
 }
@@ -1036,6 +1041,27 @@ export class GameEngine {
   }
 
   /** Combo assistido para os jogadores humanos (toque liga por padrão). */
+  /** conforto (opção, desligado por padrão): tremor de tela bem menor e sem "soco" de câmera */
+  private calm = false;
+  public setCalmEffects(on: boolean) {
+    this.calm = on;
+  }
+  /** dano somado do combo de cada lado (só para o contador da tela) */
+  private comboDmg: [number, number] = [0, 0];
+  /** tensão atual da música (0..2), recalculada na luta */
+  private musicTension: 0 | 1 | 2 = 0;
+
+  /** vibração do celular no golpe (Android; o iPhone não deixa). Só imagem/sensação: fora do rollback */
+  private buzz(pattern: number | number[]) {
+    if (this.resim || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    if (platform.state.inputMode !== 'touch') return;
+    try {
+      navigator.vibrate(pattern);
+    } catch {
+      // ignora
+    }
+  }
+
   public setComboAssist(mode: 'auto' | 'on' | 'off') {
     this.comboAssistPref = mode;
   }
@@ -2404,8 +2430,12 @@ export class GameEngine {
     }
   }
 
+  /**
+   * Palavras flutuando na luta ("CONTRA-ATAQUE!", "TONTO!"...): desligadas a pedido — o foco é a luta.
+   * O som, as faíscas e o tremor já marcam cada acontecimento. Religar: POP_TEXTS = true.
+   */
   private spawnPop(text: string, x: number, y: number, color: string) {
-    if (this.resim) return;
+    if (this.resim || !POP_TEXTS) return;
     this.netHost?.fx({ k: 'pop', tx: text, x, y, c: color });
     // uma onomatopeia por vez: a nova substitui a anterior (tela limpa)
     for (const t of this.popTexts) this.scene.remove(t.sprite);
@@ -3879,6 +3909,7 @@ export class GameEngine {
       );
     }
     this.updateStepFx(f1, f2);
+    this.updateMusicTension(f1, f2);
     this.syncFighterTransforms();
     this.updateFightCamera(dt);
     this.updateFamilVisual();
@@ -3933,6 +3964,20 @@ export class GameEngine {
         }
       }
       this.stepFx.set(f.index, { y: f.y, vy: f.vy, anim, cyc: cycIdx });
+    }
+  }
+
+  /** música acelera no round decisivo e quando alguém está quase sem vida; volta ao normal fora da luta */
+  private updateMusicTension(f1: FighterRuntime, f2: FighterRuntime) {
+    let lvl: 0 | 1 | 2 = 0;
+    if (this.matchPhase === 'fighting') {
+      const low = Math.min(f1.hp / f1.maxHp, f2.hp / f2.maxHp) < 0.25;
+      const decisive = f1.roundsWon >= 1 && f2.roundsWon >= 1;
+      lvl = ((low ? 1 : 0) + (decisive ? 1 : 0)) as 0 | 1 | 2;
+    }
+    if (lvl !== this.musicTension) {
+      this.musicTension = lvl;
+      this.snd.setMusicTension(lvl);
     }
   }
 
@@ -4437,6 +4482,10 @@ export class GameEngine {
     const bless = (att.blessTimer ? PRAYER.atk : 1) * (def.blessTimer ? PRAYER.def : 1);
     const dmg = perfect ? 0 : hitDamage(rawDamage * bless * (counter ? COUNTER_DAMAGE_MUL : 1), FORMS[def.form].def, att.comboCount, isBlocking);
     def.hp = Math.max(0, def.hp - dmg);
+    if (!isBlocking && !this.resim && this.comboDmg) {
+      // comboCount ainda é o de antes deste acerto: 0 = começa um combo novo
+      this.comboDmg[att.index] = att.comboCount === 0 ? dmg : this.comboDmg[att.index] + dmg;
+    }
     def.vx = att.facing * push * (isBlocking ? BLOCK_PUSH_RATIO : 1);
     // defesa empurra os dois: quem defende não fica preso na parede de golpes
     if (isBlocking && Math.abs(att.x - def.x) < ATTACKER_PUSHBACK_RANGE) att.vx = -att.facing * push * ATTACKER_PUSHBACK_RATIO;
@@ -4500,10 +4549,12 @@ export class GameEngine {
         this.netHost?.fx({ k: 'shake', t: this.shakeTimer, a: this.shakeAmp });
       }
       const hx = def.x - att.facing * 0.25;
-      if (!this.resim && (heavy || knockdown || counter)) {
+      if (!this.resim && (heavy || knockdown || counter) && !this.calm) {
         this.camPunch = knockdown ? 1 : 0.7;
         this.camPunchX = hx;
       }
+      // vibração proporcional à força (leve curtinha, forte mais longa, derrubada com tranco)
+      this.buzz(knockdown ? [45, 30, 35] : heavy || counter ? 32 : medium ? 18 : 12);
       if (knockdown || counter) this.spawnBurst(hx, def.y + 1.15);
       this.spawnSparks(hx, def.y + 1.15, counter ? 0xf97316 : heavy ? 0xffb347 : 0xfef3c7, knockdown ? 11 : heavy ? 8 : medium ? 6 : 4);
     }
@@ -4848,6 +4899,7 @@ export class GameEngine {
       this.koCamX = loser.x;
       this.koCamSide = loser.x >= winner.x ? 1 : -1;
       this.koFlash = { key: (this.koFlash?.key ?? 0) + 1, big: decisive };
+      this.buzz(decisive ? [90, 50, 140] : [70, 40, 60]);
       this.fx?.spawnDust(loser.x, 0, decisive ? 1.6 : 1.1);
       if (decisive) this.snd.playKoEcho();
     }
@@ -5136,8 +5188,9 @@ export class GameEngine {
     let sy = 0;
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-      sx = (Math.random() - 0.5) * this.shakeAmp;
-      sy = (Math.random() - 0.5) * this.shakeAmp;
+      const amp = this.shakeAmp * (this.calm ? 0.25 : 1);
+      sx = (Math.random() - 0.5) * amp;
+      sy = (Math.random() - 0.5) * amp;
     }
     let superFocus: { progress: number; x: number } | null = null;
     if (this.superTimer > 0) {
@@ -5249,6 +5302,7 @@ export class GameEngine {
       formLabel: FORMS[f.form].label,
       formTimeLeft: Math.ceil(f.formTimer),
       comboCount: f.comboCount,
+      comboDamage: f.comboCount >= 2 ? this.comboDmg[f.index] : 0,
       roundsWon: f.roundsWon,
       bark: f.bark,
     };

@@ -670,6 +670,11 @@ class SoundEngine {
     this.musicPaused = false;
     const el = this.getOrCreateTrack(track);
     try {
+      el.playbackRate = this.musicTension === 2 ? 1.1 : this.musicTension === 1 ? 1.05 : 1;
+    } catch {
+      // ignora
+    }
+    try {
       el.currentTime = 0;
     } catch {
       // Ignore if metadata not yet loaded
@@ -677,6 +682,26 @@ class SoundEngine {
     this.applyMusicVolume();
     if (!this.muted) {
       el.play().catch(() => {});
+    }
+  }
+
+  /**
+   * Tensão da música (como nos clássicos): 0 normal, 1 round decisivo ou alguém quase sem vida,
+   * 2 os dois. Acelera um pouco o andamento, sem mudar o tom.
+   */
+  private musicTension = 0;
+  setMusicTension(level: 0 | 1 | 2) {
+    if (level === this.musicTension) return;
+    this.musicTension = level;
+    const rate = level === 2 ? 1.1 : level === 1 ? 1.05 : 1;
+    for (const el of Object.values(this.musicPlayers)) {
+      if (!el) continue;
+      try {
+        (el as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+        el.playbackRate = rate;
+      } catch {
+        // navegador sem ajuste de andamento: segue normal
+      }
     }
   }
 

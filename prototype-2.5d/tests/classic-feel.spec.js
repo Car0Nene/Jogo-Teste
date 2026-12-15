@@ -48,3 +48,47 @@ test('sensação dos clássicos: passos no quadro, poeira no pouso, sombra da po
   expect(r.koFlash).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath('ko.png') });
 });
+
+test('luta limpa e sensação: sem palavras flutuando, contador de combo com dano, vibração, música tensa e conforto', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium');
+  test.setTimeout(180000);
+  await page.goto('/?local=1');
+  await page.waitForFunction(() => window.__ffEngine, null, { timeout: 60000 });
+  await page.evaluate(() => window.__ffEngine.startMatch('carlos', 'pedro', 'quintal', 'versus', 'normal'));
+  await page.waitForFunction(() => window.__ffEngine.matchPhase === 'fighting' && window.__ffEngine.fighters?.[1]?.state === 'idle', null, { timeout: 90000 });
+  const r = await page.evaluate(async () => {
+    const e = window.__ffEngine;
+    const [a, d] = e.fighters;
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const out = { pops: 0, buzz: [], tension: [], combo: null };
+    e.popTexts = [];
+    // vibração: finge um celular de toque
+    const plat = (await import('/src/platform/platform.ts')).platform;
+    plat.state.inputMode = 'touch';
+    navigator.vibrate = (p) => { out.buzz.push(p); return true; };
+    const ot = e.snd.setMusicTension.bind(e.snd);
+    e.snd.setMusicTension = (l) => { out.tension.push(l); return ot(l); };
+    // combo de 3 acertos
+    a.x = 0; d.x = 0.85; a.state = 'idle'; d.state = 'idle';
+    for (let i = 0; i < 3; i++) {
+      d.state === 'knockdown' && (d.state = 'idle');
+      e.pressAction(a, 'light');
+      for (let k = 0; k < 200 && a.state === 'attack'; k++) await wait(5);
+      if (i === 1) out.combo = e.snapshotFighter(a);
+    }
+    out.pops = e.popTexts.length;
+    // vida baixa: música acelera
+    d.hp = d.maxHp * 0.1;
+    await wait(400);
+    // conforto: tremor bem menor
+    e.setCalmEffects(true);
+    out.calm = e.calm;
+    return out;
+  });
+  expect(r.pops).toBe(0);
+  expect(r.combo.comboCount).toBeGreaterThanOrEqual(2);
+  expect(r.combo.comboDamage).toBeGreaterThan(0);
+  expect(r.buzz.length).toBeGreaterThan(0);
+  expect(r.tension).toContain(1);
+  expect(r.calm).toBe(true);
+});
