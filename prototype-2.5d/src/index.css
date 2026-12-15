@@ -1800,3 +1800,24 @@ html:not([data-ffnav]) .ff-app :focus:not(:focus-visible) {
 @media (prefers-reduced-motion: reduce) {
   .ff-arcade-banner, .ff-arcade-text, .ff-intro-flash, .ff-super-flash, .ff-result-loser, .ff-dizzy, .ff-match-intro[data-intro-phase='versus'] .ff-intro-fighters { animation-duration: .01s !important; }
 }
+
+/* ---------- Nocaute de cinema: clarão branco + vinheta (o que decide a partida é maior) ---------- */
+.ff-ko-flash { position: absolute; inset: 0; z-index: 44; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, rgba(255,255,255,.85) 0%, rgba(255,255,255,.55) 40%, rgba(0,0,0,.35) 100%);
+  animation: ffKoFlash .5s ease-out forwards; }
+.ff-ko-flash-big { animation: ffKoFlashBig 1.6s ease-out forwards; }
+@keyframes ffKoFlash { 0% { opacity: 0; } 10% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes ffKoFlashBig {
+  0% { opacity: 0; background: #fff; }
+  6% { opacity: 1; background: #fff; }
+  22% { opacity: .55; }
+  100% { opacity: 0; background: radial-gradient(ellipse at 50% 55%, transparent 35%, rgba(0,0,0,.65) 100%); }
+}
+@media (prefers-reduced-motion: reduce) { .ff-ko-flash, .ff-ko-flash-big { animation-duration: .01s; } }
+
+/* ---------- Treino: medidor de quadros ---------- */
+.ff-frame-meter { display: flex; flex-wrap: wrap; gap: 1px; }
+.ff-frame-meter i { display: block; width: 4px; height: 9px; border-radius: 1px; }
+.ff-fm-s { background: #22c55e; }
+.ff-fm-a { background: #ef4444; }
+.ff-fm-r { background: #3b82f6; }

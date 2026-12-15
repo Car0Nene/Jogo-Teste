@@ -1,4 +1,4 @@
-import { getModel, modelHeight, preloadModels } from './models3d';
+import { getModel, modelHeight, preloadModels, type ModelName } from './models3d';
 import * as THREE from 'three';
 import { DesktopProfile, FightFraming, platform } from '../platform/platform';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -132,6 +132,33 @@ export type CpuDifficulty = 'easy' | 'normal' | 'hard';
 /** Juraci: tempo até soltar o bolo no Super Bolo de Cenoura (pega o bolo, gira e arremessa) */
 const JURACI_THROW_AT = 0.42;
 
+/** objetos 3D que esta dupla pode usar (golpe cômico, bolo da Juraci, troféu): baixa só eles */
+const GAG_MODEL: Partial<Record<string, ModelName>> = { chinelo: 'chinelo', pizza: 'pizza', panela: 'panela', arroz: 'arroz', controle: 'controle' };
+function matchModels(p1: FighterId, p2: FighterId): ModelName[] {
+  const out = new Set<ModelName>(['trofeu']);
+  for (const id of [p1, p2]) {
+    const gag = FIGHTERS[id].moves.gag?.finisher;
+    const m = gag ? GAG_MODEL[gag] : undefined;
+    if (m) out.add(m);
+    if (id === 'juraci') out.add('bolo');
+  }
+  return [...out];
+}
+
+/** calçado de cada um (som do passo): chinelo em casa para os avós, tênis para a turma, sapato */
+const FOOTWEAR: Partial<Record<FighterId, 'heel' | 'sandal' | 'bare' | 'sneaker' | 'shoe'>> = {
+  juraci: 'sandal',
+  dada: 'sandal',
+  alana: 'sneaker',
+  mateus: 'sneaker',
+  davi: 'sneaker',
+  paula: 'sandal',
+  daniel: 'bare',
+  franciely: 'sneaker',
+  gabi: 'sneaker',
+  tainara: 'sneaker',
+};
+
 export interface HudFighterSnapshot {
   id: FighterId;
   name: string;
@@ -203,6 +230,8 @@ export interface HudSnapshot {
   commentary?: { text: string; key: number } | null;
   /** muda a cada flash branco de tela (selfie) */
   flashKey: number;
+  /** muda a cada nocaute (clarão de cinema; 2 = o que decide a partida) */
+  koFlash?: { key: number; big: boolean } | null;
   /** só no modo treino */
   training: TrainingSnapshot | null;
 }
@@ -779,7 +808,7 @@ export class GameEngine {
 
   /** Começa uma luta online com rollback: os dois aparelhos chamam com a mesma semente. */
   public startRollbackMatch(p1: FighterId, p2: FighterId, stage: StageId, localIndex: 0 | 1, seed: number, send: (m: RollbackMsg, reliable?: boolean) => void) {
-    void preloadModels(['bolo', 'pizza', 'panela', 'chinelo', 'arroz', 'controle', 'trofeu']);
+    void preloadModels(matchModels(p1, p2));
     this.rb = null;
     this.rbInputs = null;
     this.rbPending = 0;
@@ -1177,7 +1206,7 @@ export class GameEngine {
     difficulty: CpuDifficulty
   ) {
     // projéteis e troféu em 3D: baixam em segundo plano (até lá aparece o desenho antigo)
-    void preloadModels(['bolo', 'pizza', 'panela', 'chinelo', 'arroz', 'controle', 'trofeu']);
+    void preloadModels(matchModels(p1, p2));
     // luta nova sempre começa sem o rollback de uma luta online anterior (senão o 2P fica esperando
     // comandos da rede e a luta congela); startRollbackMatch religa logo depois de chamar startMatch
     this.stopRollback();
@@ -1615,6 +1644,8 @@ export class GameEngine {
     this.cameos = [];
     this.clearDoves();
     this.fx.clear();
+    this.stepFx.clear();
+    this.camPunch = 0;
   }
 
   /**
@@ -3847,6 +3878,7 @@ export class GameEngine {
         }
       );
     }
+    this.updateStepFx(f1, f2);
     this.syncFighterTransforms();
     this.updateFightCamera(dt);
     this.updateFamilVisual();
@@ -3855,6 +3887,52 @@ export class GameEngine {
     if (this.hudEmitAccum >= 0.05) {
       this.hudEmitAccum = 0;
       this.emitHud();
+    }
+  }
+
+  /**
+   * Efeitos do chão, só imagem e som (rodam igual no anfitrião e no convidado; fora do rollback):
+   * passo no quadro em que o pé encosta, poeira e baque no pouso do pulo, poeira na arrancada da
+   * corrida e na queda do corpo. Também liga a sombra com a forma da pose quando a sombra da luz
+   * está desligada (celular, qualidade média/baixa).
+   */
+  private updateStepFx(f1: FighterRuntime, f2: FighterRuntime) {
+    const realShadows = this.renderer.shadowMap.enabled;
+    for (const f of [f1, f2]) {
+      f.rig.poseShadowOn = !realShadows;
+      const anim = this.resolveAnimState(f);
+      const prev = this.stepFx.get(f.index);
+      const cyc = f.rig.stepCycle;
+      const cycIdx = cyc ? cyc[0] : -1;
+      if (prev && !this.paused) {
+        const grounded = f.y <= 0.02;
+        // pouso: estava no ar descendo (com velocidade, não um degrauzinho) e encostou
+        if (grounded && prev.y > 0.02 && prev.vy < -3) {
+          const fall = Math.min(2, Math.max(0.5, -prev.vy / 9));
+          if (f.state === 'knockdown' || anim === 'knockdown') {
+            this.fx.spawnDust(f.x, 0, 1.2 + fall * 0.4);
+            this.snd.playBodyFall(Math.min(1.3, fall));
+          } else {
+            this.fx.spawnDust(f.x, 0, 0.6 + fall * 0.3);
+            this.snd.playLand(Math.min(1.2, fall));
+          }
+        }
+        // arrancada da corrida: poeira atrás do pé
+        if (anim === 'run' && prev.anim !== 'run' && grounded) this.fx.spawnDust(f.x - f.facing * 0.3, 0, 0.8, f.vx >= 0 ? 1 : -1);
+        // passo: o pé encosta no início e na metade do ciclo
+        if (grounded && cyc && (anim === 'walk' || anim === 'backwalk' || anim === 'run') && cycIdx !== prev.cyc && prev.cyc >= 0) {
+          const half = Math.floor(cyc[1] / 2);
+          // cruzou o quadro de contato (mesmo pulando quadros num aparelho lento): voltou ao início do
+          // ciclo ou passou da metade
+          const wrapped = cycIdx < prev.cyc;
+          const crossedHalf = prev.cyc < half && cycIdx >= half;
+          if (wrapped || crossedHalf) {
+            this.snd.playStep(FOOTWEAR[f.id] ?? 'shoe', anim === 'run');
+            if (anim === 'run') this.fx.spawnDust(f.x - f.facing * 0.2, 0, 0.35, f.vx >= 0 ? 1 : -1);
+          }
+        }
+      }
+      this.stepFx.set(f.index, { y: f.y, vy: f.vy, anim, cyc: cycIdx });
     }
   }
 
@@ -3920,7 +3998,7 @@ export class GameEngine {
       const d = Math.abs(cpu.x - p.x);
       if (towards && (incoming === null || d < incoming)) incoming = d;
     }
-    const world: AiWorld = { me: this.aiView(cpu), opp: this.aiView(player), arenaHalfW: ARENA_HALF_W, incomingProjectile: incoming };
+    const world: AiWorld = { me: this.aiView(cpu), opp: this.aiView(player), arenaHalfW: ARENA_HALF_W, incomingProjectile: incoming, timeLeft: this.roundTimer };
     const out = {
       setHolds: (h: ReadonlySet<HoldAction>) => this.setCpuHolds(cpu.index, h),
       press: (a: PressAction) => this.pressAction(cpu, a),
@@ -4422,6 +4500,10 @@ export class GameEngine {
         this.netHost?.fx({ k: 'shake', t: this.shakeTimer, a: this.shakeAmp });
       }
       const hx = def.x - att.facing * 0.25;
+      if (!this.resim && (heavy || knockdown || counter)) {
+        this.camPunch = knockdown ? 1 : 0.7;
+        this.camPunchX = hx;
+      }
       if (knockdown || counter) this.spawnBurst(hx, def.y + 1.15);
       this.spawnSparks(hx, def.y + 1.15, counter ? 0xf97316 : heavy ? 0xffb347 : 0xfef3c7, knockdown ? 11 : heavy ? 8 : medium ? 6 : 4);
     }
@@ -4753,16 +4835,21 @@ export class GameEngine {
     if (!this.resim) this.currentStage?.react?.('ko');
     this.bannerText = 'K.O.!';
     this.phaseTimer = 2.3;
-    if (this.finishWinner !== null) {
-      // nocaute que fecha a partida: câmera lenta (simulação), close girando em quem caiu e eco
-      // (só imagem e som: ficam fora da re-simulação do rollback)
-      this.slowmoTimer = Math.max(this.slowmoTimer, 0.9);
-      if (!this.resim) {
-        this.koCamTimer = 1.7;
-        this.koCamX = loser.x;
-        this.koCamSide = loser.x >= winner.x ? 1 : -1;
-        this.snd.playKoEcho();
-      }
+    // nocaute de cinema (padrão dos clássicos): congela no golpe, clarão branco, câmera lenta e close
+    // girando em quem voou. O que fecha a partida é o maior (com eco); o de round é mais curto.
+    // Câmera lenta e congelamento são simulação; close, clarão e eco só imagem/som (fora do rollback)
+    const decisive = this.finishWinner !== null;
+    this.slowmoTimer = Math.max(this.slowmoTimer, decisive ? 1.1 : 0.55);
+    this.hitstopTimer = Math.max(this.hitstopTimer, decisive ? 0.2 : 0.14);
+    if (!this.resim) {
+      this.koCamDur = decisive ? 1.9 : 1.15;
+      this.koCamTimer = this.koCamDur;
+      this.koCamK = decisive ? 0.62 : 0.36;
+      this.koCamX = loser.x;
+      this.koCamSide = loser.x >= winner.x ? 1 : -1;
+      this.koFlash = { key: (this.koFlash?.key ?? 0) + 1, big: decisive };
+      this.fx?.spawnDust(loser.x, 0, decisive ? 1.6 : 1.1);
+      if (decisive) this.snd.playKoEcho();
     }
     winner.roundsWon++;
     winner.state = 'victory';
@@ -4936,8 +5023,16 @@ export class GameEngine {
   /** câmera de cinema (só imagem, fora da simulação): quem fala na abertura e o nocaute final */
   private cineSpeaker: 'p1' | 'p2' | null = null;
   private koCamTimer = 0;
+  private koCamDur = 1.7;
+  private koCamK = 0.62;
   private koCamX = 0;
   private koCamSide = 1;
+  private koFlash: { key: number; big: boolean } | null = null;
+  /** "soco" da câmera num golpe forte: aproxima um pouco do impacto e volta (só imagem) */
+  private camPunch = 0;
+  private camPunchX = 0;
+  /** passos/pouso/arrancada: estado anterior de cada lutador só para efeitos (imagem e som) */
+  private stepFx = new Map<number, { y: number; vy: number; anim: string; cyc: number }>();
 
   private cinematicFocus(dt: number): { x: number; k: number; lift?: number; orbit?: number } | null {
     if (!this.fighters) return null;
@@ -4966,13 +5061,18 @@ export class GameEngine {
     this.cineSpeaker = null;
     if (this.koCamTimer > 0) {
       this.koCamTimer = Math.max(0, this.koCamTimer - dt);
-      const age = 1.7 - this.koCamTimer;
-      const inK = Math.min(1, age / 0.35);
+      const age = this.koCamDur - this.koCamTimer;
+      const inK = Math.min(1, age / 0.3);
       const outK = Math.min(1, this.koCamTimer / 0.45);
       // acompanha quem voou (cai longe de onde tomou o golpe)
       const downed = this.fighters?.find((x) => x.state === 'knockdown');
       if (downed) this.koCamX += (downed.x - this.koCamX) * (1 - Math.exp(-6 * dt));
-      return { x: this.koCamX, k: 0.62 * Math.min(inK, outK), lift: 0.15, orbit: this.koCamSide * Math.min(1, age / 1.4) };
+      return {
+        x: this.koCamX,
+        k: this.koCamK * Math.min(inK, outK),
+        lift: 0.15,
+        orbit: this.koCamSide * (this.koCamK / 0.62) * Math.min(1, age / Math.max(0.6, this.koCamDur - 0.3)),
+      };
     }
     return null;
   }
@@ -5062,8 +5162,17 @@ export class GameEngine {
       superFocus,
       focus: this.cinematicFocus(dt),
     });
-    this._camTarget.set(shot.x + sx, shot.y + sy, shot.z);
-    this._camLook.set(shot.lookX, shot.lookY, shot.lookZ);
+    // soco da câmera: aproxima ~5% puxando para o ponto do impacto e volta em ~0,25 s
+    let px = 0;
+    let pz = 0;
+    if (this.camPunch > 0 && this.koCamTimer <= 0) {
+      this.camPunch = Math.max(0, this.camPunch - dt * 4);
+      const k = Math.sin(this.camPunch * Math.PI * 0.5) * this.camPunch;
+      pz = -shot.z * 0.05 * k;
+      px = (this.camPunchX - shot.x) * 0.12 * k;
+    }
+    this._camTarget.set(shot.x + sx + px, shot.y + sy, shot.z + pz);
+    this._camLook.set(shot.lookX + px, shot.lookY, shot.lookZ);
     if (this.cineCut) {
       this.cineCut = false;
       this.camera.position.copy(this._camTarget);
@@ -5122,6 +5231,7 @@ export class GameEngine {
             }
           : null,
       flashKey: this.flashKey,
+      koFlash: this.koFlash,
       p1: this.snapshotFighter(f1),
       p2: this.snapshotFighter(f2),
     });

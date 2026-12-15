@@ -296,6 +296,16 @@ export interface CharacterRig {
   auraRing: THREE.Mesh;
   auraLight: THREE.PointLight;
   contactShadow: THREE.Mesh;
+  /**
+   * Sombra com a forma da pose (quadro atual deitado no chão, escurecido): para quando a sombra de
+   * verdade da luz está desligada (celular, qualidade média/baixa). O motor liga/desliga.
+   */
+  poseShadow: THREE.Mesh;
+  poseShadowOn: boolean;
+  /** andar/corrida: quadro atual do ciclo e tamanho (o motor toca o passo quando o pé encosta) */
+  stepCycle: [number, number] | null;
+  /** transições curtas procedurais (só imagem): virar de lado, pousar, agachar/levantar */
+  tr: { facing: 1 | -1; turn: number; land: number; airY: number; crouch: number; crouchIn: boolean; state: string };
   anisotropy: number;
   atlasHd6Tex?: THREE.Texture;
   /** textura de um tier do atlas, carregada sob demanda */
@@ -470,6 +480,23 @@ export function buildCharacterRig(
   spriteMesh.visible = false;
   motionGroup.add(spriteMesh);
 
+  // sombra da pose: o mesmo quadro (mesma geometria) deitado para trás no chão, preto translúcido
+  const poseShadowMat = new THREE.MeshBasicMaterial({
+    map: atlasTex,
+    color: 0x000000,
+    transparent: true,
+    opacity: 0.4,
+    depthWrite: false,
+    alphaTest: 0.2,
+  });
+  const poseShadow = new THREE.Mesh(spriteGeo, poseShadowMat);
+  poseShadow.rotation.x = -Math.PI / 2;
+  poseShadow.scale.set(1, 0.5, 1);
+  poseShadow.position.set(0, 0.014, 0);
+  poseShadow.renderOrder = -1;
+  poseShadow.visible = false;
+  root.add(poseShadow);
+
   // transição entre movimentos (idle → andar, agachar, cair do pulo, fim de golpe, levantar):
   // cópia do quadro anterior que some em ~0,1 s por cima do novo, sem quadros novos desenhados
   const ghostGeo = createSpriteQuadGeometry();
@@ -567,6 +594,10 @@ export function buildCharacterRig(
     auraRing,
     auraLight,
     contactShadow,
+    poseShadow,
+    poseShadowOn: false,
+    stepCycle: null,
+    tr: { facing: 1, turn: 0, land: 0, airY: 0, crouch: 0, crouchIn: false, state: '' },
     anisotropy,
     atlasHd6Tex,
     ghostMesh,
@@ -672,6 +703,8 @@ function strikeFrameIndex(frames: SpriteFrame[], ref: SpriteFrame): number {
 }
 
 interface PoseResult {
+  /** andar/corrida: índice do quadro no ciclo e tamanho do ciclo (passo = pé tocando o chão) */
+  cycle?: [number, number];
   frame: SpriteFrame | null;
   rot: number;
   dx: number;
@@ -938,9 +971,11 @@ function resolveSpritePose(
         // andar normal: o passo parece de gente e o deslize do pé fica pequeno na velocidade do jogo
         const period = clamp(WALK_CYCLE_DIST / Math.max(0.5, Math.abs(ctx.vx ?? 4.5)), 0.6, 1.1);
         pose.frame = cycleFrame(frames, frames.length / period, t);
+        pose.cycle = [Math.floor(Math.max(0, t) * (frames.length / period)) % frames.length, frames.length];
       } else {
         // com quadros intermediários (8 em vez de 4) a passada é a mesma, só mais desenhos por passo
         pose.frame = cycleFrame(frames, cadence * Math.max(1, frames.length / 4), t);
+        pose.cycle = [Math.floor(Math.max(0, t) * cadence * Math.max(1, frames.length / 4)) % frames.length, frames.length];
       }
       pose.dy = -Math.abs(Math.sin(t * cadence)) * 2.2;
       pose.rot = state === 'walk' ? 0.03 : -0.025;
@@ -1167,6 +1202,50 @@ function resolveSpritePose(
 }
 
 /** Duração (s) e opacidade inicial da transição entre movimentos. */
+/**
+ * Transições curtas dos clássicos 2D, feitas sem desenhos novos (só deformação do quadro):
+ * - virar de lado: o corpo "fecha" (estreita) e abre do outro lado em ~0,1 s;
+ * - pousar do pulo: amassa um pouco (joelho absorvendo) e volta em ~0,14 s;
+ * - agachar/levantar: desce/sobe com uma leve compressão em ~0,08 s.
+ */
+const TURN_DUR = 0.1;
+const LAND_DUR = 0.14;
+const CROUCH_DUR = 0.08;
+function applyShortTransitions(rig: CharacterRig, state: AnimState, facing: 1 | -1, ctx: AnimContext, dt: number, pose: PoseResult) {
+  const tr = rig.tr;
+  const airY = ctx.airY ?? 0;
+  const free = state === 'idle' || state === 'walk' || state === 'backwalk' || state === 'guard' || state === 'crouch' || state === 'run';
+  if (facing !== tr.facing) {
+    if (tr.state && free) tr.turn = TURN_DUR;
+    tr.facing = facing;
+  }
+  if (tr.airY > 0.3 && airY <= 0.02 && state !== 'knockdown' && state !== 'hitstun') tr.land = LAND_DUR;
+  tr.airY = airY;
+  const crouching = state === 'crouch';
+  if (crouching !== tr.crouchIn && tr.state) {
+    tr.crouch = CROUCH_DUR;
+    tr.crouchIn = crouching;
+  }
+  tr.state = state;
+  if (tr.turn > 0) {
+    tr.turn = Math.max(0, tr.turn - dt);
+    const k = Math.sin((tr.turn / TURN_DUR) * Math.PI);
+    pose.sx *= 1 - 0.32 * k;
+  }
+  if (tr.land > 0 && free) {
+    tr.land = Math.max(0, tr.land - dt);
+    const k = Math.sin((tr.land / LAND_DUR) * Math.PI);
+    pose.sy *= 1 - 0.09 * k;
+    pose.sx *= 1 + 0.05 * k;
+  } else if (!free) tr.land = 0;
+  if (tr.crouch > 0) {
+    tr.crouch = Math.max(0, tr.crouch - dt);
+    const k = tr.crouch / CROUCH_DUR;
+    // entrando: começa um pouco mais alto e "senta"; saindo: começa mais baixo e "sobe"
+    pose.sy *= tr.crouchIn ? 1 + 0.1 * k : 1 - 0.08 * k;
+  }
+}
+
 const BLEND_DUR = 0.1;
 const BLEND_START_OPACITY = 0.6;
 /** Estados que entram na hora, sem transição: golpe, impacto, queda, especial (resposta imediata). */
@@ -1282,7 +1361,13 @@ export function animateCharacterRig(
   const shadowScale = Math.max(0.42, 1 - heightAboveFloor * 0.16);
   rig.contactShadow.position.y = -heightAboveFloor + 0.012;
   rig.contactShadow.scale.set(shadowScale, shadowScale, 1);
-  (rig.contactShadow.material as THREE.MeshBasicMaterial).opacity = rig.baseShadowOpacity * shadowScale;
+  (rig.contactShadow.material as THREE.MeshBasicMaterial).opacity =
+    rig.baseShadowOpacity * shadowScale * (rig.poseShadowOn ? 0.7 : 1);
+  // a sombra da pose fica no chão (não sobe com o pulo): some à medida que o lutador sobe
+  rig.poseShadow.position.y = -heightAboveFloor + 0.014;
+  // o quadro está espelhado pelo lado em que o lutador olha; a sombra acompanha
+  rig.poseShadow.visible = rig.poseShadowOn && rig.spriteMesh.visible && heightAboveFloor < 3.5;
+  (rig.poseShadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.max(0, 1 - heightAboveFloor * 0.28);
 
   // Toggle 3D guard shield & Carlos baptism light beam
   rig.guardShield.visible = state === 'guard';
@@ -1308,6 +1393,8 @@ export function animateCharacterRig(
   }
 
   const pose = resolveSpritePose(rig.id, state, stateTime, worldTime, ctx);
+  rig.stepCycle = pose.cycle ?? null;
+  applyShortTransitions(rig, state, facing, ctx, dt, pose);
   const frame = pose.frame;
   if (!frame) return;
 
@@ -1334,6 +1421,7 @@ export function animateCharacterRig(
     // a cada golpe que usa outro atlas — custava um engasgo pequeno no celular)
     rig.spriteMat.map = tex;
     rig.depthMat.map = tex;
+    (rig.poseShadow.material as THREE.MeshBasicMaterial).map = tex;
     for (const tm of rig.trailMeshes) (tm.material as THREE.MeshBasicMaterial).map = tex;
   }
 

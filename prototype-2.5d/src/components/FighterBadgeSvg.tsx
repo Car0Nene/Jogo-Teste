@@ -12,6 +12,23 @@ import {
   SPRITE_ATLAS,
   SpriteFrame,
 } from '../data/spriteAtlas';
+import { SELECT_STRIPS, SELECT_STRIP_H } from '../data/selectStrips';
+
+/** tiras leves do idle filmado (tela de seleção/extras): uma imagem pequena por lutador */
+const stripImgs: Partial<Record<FighterId, HTMLImageElement>> = {};
+function getStripImg(id: FighterId, onLoad: () => void): HTMLImageElement | null {
+  const st = SELECT_STRIPS[id];
+  if (!st) return null;
+  let img = stripImgs[id];
+  if (!img) {
+    img = new Image();
+    img.decoding = 'async';
+    img.src = assetUrl(`/assets/sprites/select/${id}.webp?v=${st.v}`);
+    stripImgs[id] = img;
+  }
+  if (!img.complete || img.naturalWidth === 0) img.addEventListener('load', onLoad, { once: true });
+  return img;
+}
 
 let cachedAtlasImg: HTMLImageElement | null = null;
 let cachedAtlasHdImg: HTMLImageElement | null = null;
@@ -142,6 +159,27 @@ export function AnimatedFighterCanvas({
       g.ellipse(cssW / 2, floorY, cssW * 0.32, 9, 0, 0, Math.PI * 2);
       g.fill();
 
+      // idle filmado (gente de verdade respirando e balançando), na tira leve do lutador
+      const strip = SELECT_STRIPS[id];
+      const stripImg = strip ? getStripImg(id, () => undefined) : null;
+      if (strip && stripImg && stripImg.complete && stripImg.naturalWidth > 0 && strip.idle.length) {
+        const t = now / 1000;
+        const sincePick = (now - selectStampRef.current) / 1000;
+        // ao escolher: pose de vitória por um instante (o "estou pronto" dos clássicos), depois idle
+        const pick = sincePick < 0.9 && strip.win.length ? strip.win[0] : null;
+        const fr = pick ?? strip.idle[Math.floor(t * 10 + (mirror ? 3 : 0)) % strip.idle.length];
+        const [fx, fy, fw, fh, fax, fay] = fr;
+        const fit = Math.min((cssH * 0.86) / SELECT_STRIP_H, (cssW * 0.9) / Math.max(fw, SELECT_STRIP_H * 0.6));
+        const pop = pick ? 1 + 0.06 * Math.max(0, 1 - sincePick / 0.25) : 1;
+        g.save();
+        g.translate(cssW / 2, floorY);
+        g.scale((mirror ? -fit : fit) * pop, fit * pop);
+        g.drawImage(stripImg, fx, fy, fw, fh, -fax, -fay, fw, fh);
+        g.restore();
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+
       const S = SPRITE_ATLAS[id];
       const idleFrames = S?.idle || [];
       if (!idleFrames.length) {
@@ -209,9 +247,11 @@ export function AnimatedFighterCanvas({
       raf = requestAnimationFrame(draw);
     };
 
-    ensureAtlasImages(() => {
-      if (alive) draw(performance.now());
-    }, id);
+    if (SELECT_STRIPS[id]) getStripImg(id, () => undefined);
+    else
+      ensureAtlasImages(() => {
+        if (alive) draw(performance.now());
+      }, id);
     raf = requestAnimationFrame(draw);
 
     return () => {

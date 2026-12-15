@@ -157,6 +157,11 @@ export function TrainingPanel({
               <div className="font-sans text-white font-semibold truncate">{t.lastMove.name}</div>
               <div>Início {t.lastMove.startup}f · Ativo {t.lastMove.active}f</div>
               <div>Recup. {t.lastMove.recovery}f · Dano {t.lastMove.damage}</div>
+              <div>
+                Na defesa <b className={advClass(t.lastMove.onBlock)}>{signed(t.lastMove.onBlock)}</b> · No acerto{' '}
+                <b className={advClass(t.lastMove.onHit)}>{signed(t.lastMove.onHit)}</b>
+              </div>
+              <FrameMeter startup={t.lastMove.startup} active={t.lastMove.active} recovery={t.lastMove.recovery} />
             </>
           ) : (
             <div className="text-stone-500">—</div>
@@ -174,6 +179,16 @@ export function TrainingPanel({
           <div className="text-stone-400">
             Recorde {t.best.hits} hits · {t.best.damage}
           </div>
+          {compact && t.inputs.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-x-1.5 text-stone-300" data-testid="training-inputs">
+              {t.inputs.slice(0, 6).map((i, n) => (
+                <span key={i.id} className={n === 0 ? 'text-white' : undefined}>
+                  {i.dir}
+                  {glyph(i.button)}
+                </span>
+              ))}
+            </div>
+          )}
           {!compact && (
             <>
               <div className="mt-1.5 text-amber-300 font-bold font-sans text-xs uppercase tracking-wider">Entradas</div>
@@ -244,5 +259,22 @@ export function TrainingPanel({
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * Medidor de quadros (como nos jogos de luta de torneio): cada quadro um tracinho — verde = início
+ * (o golpe ainda não pega), vermelho = ativo (pega), azul = recuperação (aberto para o troco).
+ */
+function FrameMeter({ startup, active, recovery }: { startup: number; active: number; recovery: number }) {
+  const total = Math.max(1, startup + active + recovery);
+  const cells: string[] = [];
+  for (let i = 0; i < Math.min(total, 60); i++) cells.push(i < startup ? 's' : i < startup + active ? 'a' : 'r');
+  return (
+    <div className="ff-frame-meter mt-1" data-testid="frame-meter" aria-label={`Início ${startup}, ativo ${active}, recuperação ${recovery} quadros`}>
+      {cells.map((c, i) => (
+        <i key={i} className={`ff-fm-${c}`} />
+      ))}
+    </div>
   );
 }

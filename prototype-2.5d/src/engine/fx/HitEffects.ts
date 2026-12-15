@@ -15,6 +15,15 @@ interface SparkParticle {
   maxLife: number;
 }
 
+interface DustPuff {
+  sprite: THREE.Sprite;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+}
+
 interface Burst {
   mesh: THREE.Group;
   life: number;
@@ -31,6 +40,9 @@ export class HitEffects {
   private bursts: Burst[] = [];
   private sparkMats = new Map<string, THREE.MeshBasicMaterial>();
   private sparkPool: THREE.Mesh[] = [];
+  private dust: DustPuff[] = [];
+  private dustTex: THREE.Texture | null = null;
+  private dustPool: THREE.Sprite[] = [];
 
   constructor(private scene: THREE.Scene) {
     this.sparkGeo = new THREE.SphereGeometry(0.06, 8, 6);
@@ -83,7 +95,71 @@ export class HitEffects {
     this.bursts.push({ mesh, life: 0.24, maxLife: 0.24 });
   }
 
+  /** Textura de nuvenzinha (gradiente redondo, gerada uma vez). */
+  private dustTexture(): THREE.Texture {
+    if (this.dustTex) return this.dustTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    grd.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grd.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    this.dustTex = new THREE.CanvasTexture(c);
+    return this.dustTex;
+  }
+
+  /**
+   * Poeira no chão (pouso, investida, queda): nuvenzinhas que se espalham rente ao chão e somem.
+   * strength 0.5..2; dir 0 = para os dois lados, ±1 = levanta para trás de quem arrancou.
+   */
+  spawnDust(x: number, y: number, strength = 1, dir: -1 | 0 | 1 = 0) {
+    if (typeof document === 'undefined') return;
+    const tex = this.dustTexture();
+    const n = Math.round(4 + strength * 4);
+    for (let i = 0; i < n; i++) {
+      const side = dir === 0 ? (i % 2 === 0 ? 1 : -1) : -dir;
+      let sp = this.dustPool.pop();
+      if (!sp) {
+        sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xd8c4a8, transparent: true, depthWrite: false, opacity: 0.6 }));
+        sp.renderOrder = 5;
+      }
+      const size = (0.35 + Math.random() * 0.35) * (0.7 + strength * 0.35);
+      sp.scale.setScalar(size);
+      sp.position.set(x + side * Math.random() * 0.25, y + 0.08 + Math.random() * 0.12, 0.15 + (Math.random() - 0.5) * 0.5);
+      (sp.material as THREE.SpriteMaterial).opacity = 0.55;
+      this.scene.add(sp);
+      const life = 0.45 + Math.random() * 0.35 + strength * 0.1;
+      this.dust.push({
+        sprite: sp,
+        vx: side * (0.8 + Math.random() * 1.6) * (0.6 + strength * 0.5),
+        vy: 0.2 + Math.random() * 0.5,
+        life,
+        maxLife: life,
+        size,
+      });
+    }
+  }
+
   update(dt: number) {
+    for (let i = this.dust.length - 1; i >= 0; i--) {
+      const d = this.dust[i];
+      d.life -= dt;
+      const k = 1 - Math.max(0, d.life / d.maxLife);
+      d.vx *= Math.exp(-3.2 * dt);
+      d.vy *= Math.exp(-2.5 * dt);
+      d.sprite.position.x += d.vx * dt;
+      d.sprite.position.y += d.vy * dt;
+      d.sprite.scale.setScalar(d.size * (1 + k * 1.6));
+      (d.sprite.material as THREE.SpriteMaterial).opacity = 0.55 * (1 - k) * (1 - k);
+      if (d.life <= 0) {
+        this.scene.remove(d.sprite);
+        if (this.dustPool.length < 60) this.dustPool.push(d.sprite);
+        this.dust.splice(i, 1);
+      }
+    }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i];
       b.life -= dt;
@@ -111,6 +187,11 @@ export class HitEffects {
 
   /** Remove todas as faíscas e estouros em cena (troca de round/partida). */
   clear() {
+    for (const d of this.dust) {
+      this.scene.remove(d.sprite);
+      if (this.dustPool.length < 60) this.dustPool.push(d.sprite);
+    }
+    this.dust = [];
     for (const b of this.bursts) this.removeFx(b.mesh);
     this.bursts = [];
     for (const s of this.sparks) this.releaseSpark(s.mesh);
@@ -142,6 +223,10 @@ export class HitEffects {
     for (const m of this.sparkMats.values()) m.dispose();
     this.sparkMats.clear();
     this.sparkPool = [];
+    for (const sp of this.dustPool) (sp.material as THREE.SpriteMaterial).dispose();
+    this.dustPool = [];
+    this.dustTex?.dispose();
+    this.dustTex = null;
   }
 
   private releaseSpark(m: THREE.Mesh) {

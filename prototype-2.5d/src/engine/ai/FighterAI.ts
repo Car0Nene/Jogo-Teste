@@ -133,6 +133,8 @@ export interface AiWorld {
   arenaHalfW: number;
   /** projétil do adversário vindo na minha direção: distância até mim (m) ou null */
   incomingProjectile: number | null;
+  /** segundos que faltam no round (relógio) */
+  timeLeft?: number;
 }
 
 export interface AiOutput {
@@ -165,7 +167,10 @@ export class FighterAI {
   private lastMyState = '';
   private lastWasBlock = false;
   /** hábitos do jogador (adaptação) */
-  private habits = { attacks: 0, lows: 0, jumps: 0, specials: 0 };
+  private habits = { attacks: 0, lows: 0, jumps: 0, specials: 0, blocks: 0, wakeAttacks: 0, wakeups: 0 };
+  /** o adversário estava no chão (para esperar a levantada com golpe na hora certa) */
+  private oppWasDown = false;
+  private oppWakeT = -1;
   private lastHoldsKey = '';
 
   constructor(
@@ -220,6 +225,18 @@ export class FighterAI {
     const busy = ['hitstun', 'blockstun', 'knockdown', 'transform', 'victory'].includes(me.state);
 
     this.observe(w, dist);
+    // hábitos de defesa e de levantada do jogador (a CPU aprende durante a partida)
+    if (opp.state === 'blockstun' && this.lastOppState !== 'blockstun') this.habits.blocks++;
+    const oppDown = opp.state === 'knockdown';
+    if (this.oppWasDown && !oppDown) {
+      this.habits.wakeups++;
+      this.oppWakeT = this.time;
+    }
+    if (this.oppWakeT >= 0 && this.time - this.oppWakeT < 0.35 && opp.state === 'attack' && opp.moveElapsed < 0.05) {
+      this.habits.wakeAttacks++;
+      this.oppWakeT = -1;
+    }
+    this.oppWasDown = oppDown;
 
     // levantou do chão / saiu do atordoamento com o adversário perto: defende o "wake-up"
     const recovered = (this.lastMyState === 'knockdown' || this.lastMyState === 'hitstun' || this.lastMyState === 'blockstun') && !busy;
@@ -356,10 +373,46 @@ export class FighterAI {
     const { me, opp } = w;
     const p = this.profile;
     const t = this.tune;
-    const aggr = p.aggression * t.aggro;
     const hpRatio = me.hp / me.maxHp;
     const losing = me.hp < opp.hp - 120;
+    const winning = me.hp > opp.hp + 120;
+    // leitura de relógio (como gente): perdendo no fim do round, parte pra cima; ganhando, segura
+    const late = (w.timeLeft ?? 99) < 20;
+    const aggr = Math.min(1, p.aggression * t.aggro * (late && losing ? 1.45 : late && winning ? 0.55 : 1));
     this.wantCrouch = false;
+
+    // 0) adversário no chão: chega na distância certa e espera a levantada ("oki" dos clássicos).
+    // Se o jogador costuma levantar batendo, a CPU defende em vez de apertar.
+    if (opp.state === 'knockdown' && opp.y <= 0.02) {
+      if (dist > 1.6) this.walk = 1;
+      else if (dist < 0.9) this.walk = -1;
+      else this.walk = 0;
+      return;
+    }
+    if (this.oppWakeT >= 0 && this.time - this.oppWakeT < 0.25 && dist <= 2.0 && me.y <= 0.02) {
+      const reversalRisk = this.habits.wakeups >= 2 ? this.habits.wakeAttacks / this.habits.wakeups : 0.3;
+      this.oppWakeT = -1;
+      if (this.chance(reversalRisk * t.skill)) {
+        this.setPlan('guardHigh', 0.4);
+        return;
+      }
+      if (this.chance(0.7 * t.skill)) {
+        // golpe "na levantada": rasteira ou leve, misturando
+        if (this.chance(p.lows + 0.15)) {
+          this.wantCrouch = true;
+          this.emitHolds(out, new Set<HoldAction>(['down']));
+        }
+        out.press('light');
+        return;
+      }
+    }
+
+    // ganhando com pouco tempo: guarda distância e deixa o relógio correr
+    if (late && winning && dist < p.range[1] + 1 && opp.state !== 'attack' && this.chance(0.5 * t.skill)) {
+      this.walk = -1;
+      if (dist < 2) this.setPlan('guardHigh', 0.3);
+      return;
+    }
 
     // 1) punição: o adversário errou e está em recuperação
     const oppRecovering =
@@ -422,7 +475,8 @@ export class FighterAI {
 
     // 5c) adversário se fechando na defesa colado: agarrão (Frente + Forte) quebra a defesa
     const turtling = opp.state === 'guard' || opp.state === 'blockstun' || (opp.state === 'crouch' && opp.y <= 0.02);
-    if (turtling && dist <= 1.3 && me.y <= 0.02 && this.chance(0.3 * t.skill * (0.6 + p.aggression * 0.6))) {
+    const blocker = Math.min(1, this.habits.blocks / 10);
+    if (turtling && dist <= 1.3 && me.y <= 0.02 && this.chance((0.3 + blocker * 0.3) * t.skill * (0.6 + p.aggression * 0.6))) {
       this.emitHolds(out, new Set<HoldAction>([toOpp === 1 ? 'right' : 'left']));
       out.press('heavy');
       this.walk = 0;

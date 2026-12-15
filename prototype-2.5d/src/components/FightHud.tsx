@@ -320,6 +320,14 @@ export function FightHud({
       </div>
 
       {hud.flashKey > 0 && <div key={hud.flashKey} className="ff-photo-flash" aria-hidden="true" />}
+      {hud.koFlash && (
+        <div
+          key={`ko${hud.koFlash.key}`}
+          className={`ff-ko-flash${hud.koFlash.big ? ' ff-ko-flash-big' : ''}`}
+          data-testid="ko-flash"
+          aria-hidden="true"
+        />
+      )}
       {hud.cinematic && (
         <div className="ff-cine-bars" aria-hidden="true">
           <i />

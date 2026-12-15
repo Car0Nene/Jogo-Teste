@@ -1127,7 +1127,7 @@ class OnlineSession {
   relayHud(h: HudSnapshot) {
     if (this.state.role !== 'host' || this.state.phase !== 'fight') return;
     if (this.state.fight?.netcode === 'rollback') return; // o convidado tem o próprio HUD
-    const key = `${h.phase}|${h.bannerText}|${h.winnerIndex}|${h.superCutin?.key ?? ''}|${h.flashKey}|${h.introLine?.text ?? ''}`;
+    const key = `${h.phase}|${h.bannerText}|${h.winnerIndex}|${h.superCutin?.key ?? ''}|${h.flashKey}|${h.koFlash?.key ?? ''}|${h.introLine?.text ?? ''}`;
     const now = performance.now();
     this.pendingHud = h;
     if (key !== this.lastHudKey || now - this.hudSentAt > 66) {

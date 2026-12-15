@@ -897,7 +897,16 @@ class SoundEngine {
     const urls: string[] = [];
     if (ids.includes('narrator')) urls.push(...ANNOUNCER_KEYS.map(announcerUrl));
     if (ids.includes('narrator') && this.commentatorOn) urls.push(...this.commentUrls());
-    for (const id of ids) urls.push(...effortUrls(id), ...Object.values(CLIPS[id] ?? {}));
+    // falas "contra fulano" só do adversário desta luta (as outras baixam se um dia tocarem)
+    const names = ids.map((i) => i.toLowerCase());
+    for (const id of ids) {
+      for (const [key, url] of Object.entries(CLIPS[id] ?? {})) {
+        const vs = /^vs([A-Z]\w+)$/.exec(key);
+        if (vs && !names.includes(vs[1].toLowerCase())) continue;
+        urls.push(url);
+      }
+      urls.push(...effortUrls(id));
+    }
     this.queuePreload([...new Set(urls)], true);
   }
 
@@ -1209,6 +1218,69 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     src.connect(filter).connect(gain).connect(dest);
     src.start(now);
+  }
+
+  /**
+   * Passo no quadro em que o pé encosta no chão (sintetizado: sem arquivo). O calçado muda o som:
+   * salto = estalo seco e agudo; chinelo = tapinha; descalço = abafado; tênis/sapato = batida média.
+   */
+  playStep(kind: 'heel' | 'sandal' | 'bare' | 'sneaker' | 'shoe', run = false) {
+    const ctx = this.ensureContext();
+    const dest = this.getSfxDest();
+    if (!ctx || !dest) return;
+    const now = ctx.currentTime;
+    const spec = {
+      heel: { f: 2600, q: 6, dur: 0.045, g: 0.11, thump: 0.03 },
+      sandal: { f: 1500, q: 1.4, dur: 0.06, g: 0.08, thump: 0.04 },
+      bare: { f: 420, q: 0.8, dur: 0.07, g: 0.09, thump: 0.07 },
+      sneaker: { f: 900, q: 1.1, dur: 0.055, g: 0.07, thump: 0.06 },
+      shoe: { f: 1200, q: 2.2, dur: 0.05, g: 0.09, thump: 0.06 },
+    }[kind];
+    const k = run ? 1.35 : 1;
+    const dur = spec.dur;
+    const buf = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * dur)), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (data.length * 0.22));
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = 0.92 + Math.random() * 0.16;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = spec.f * (0.9 + Math.random() * 0.2);
+    filter.Q.value = spec.q;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(spec.g * k, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filter).connect(gain).connect(dest);
+    src.start(now);
+    // o peso do corpo: batida grave curtinha
+    const osc = ctx.createOscillator();
+    const og = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(120, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.06);
+    og.gain.setValueAtTime(spec.thump * k, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(og).connect(dest);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  /** Pouso do pulo: os dois pés no chão (mais forte quando cai de alto). */
+  playLand(strength = 1) {
+    const ctx = this.ensureContext();
+    const dest = this.getSfxDest();
+    if (!ctx || !dest) return;
+    if (this.playSample('fall', 0.22 * strength, 1.45)) return;
+    this.playStep('shoe', true);
+  }
+
+  /** Corpo batendo no chão numa derrubada (o nocaute tem o seu próprio som). */
+  playBodyFall(strength = 1) {
+    const ctx = this.ensureContext();
+    const dest = this.getSfxDest();
+    if (!ctx || !dest) return;
+    this.playSample('fall', 0.55 * strength, 1.05);
   }
 
   playJump() {
