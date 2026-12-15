@@ -114,9 +114,9 @@ export const ENDINGS: Record<FighterId, Ending> = {
   daniel: {
     title: 'Partiu praia',
     lines: [
-      'O Daniel venceu e levou a Tainara e o Doguinho para um fim de semana na praia.',
-      'O Doguinho ganhou mais carinho que o campeão.',
-      'Ninguém reclamou. Muito menos o Doguinho.',
+      'O Daniel venceu e levou a Tainara e o boto para um fim de semana na praia.',
+      'O boto ganhou mais carinho que o campeão.',
+      'Ninguém reclamou. Muito menos o boto.',
     ],
   },
   franciely: {

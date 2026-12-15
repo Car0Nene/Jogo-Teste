@@ -397,8 +397,8 @@ export function CharacterSelectScreen({
             {showDanielDog && (
               <div className="ff-character-support" aria-label="Suporte do Daniel">
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                <img src={assetUrl('/assets/sprites/doguinho.webp')} alt="Doguinho, o cão do Daniel" className="h-9 w-auto shrink-0 object-contain" />
-                <span>O Doguinho, cão do Daniel, ajuda na luta</span>
+                <img src={assetUrl('/assets/sprites/boto.webp')} alt="O boto do Daniel" className="h-9 w-auto shrink-0 object-contain" />
+                <span>O boto do Daniel ajuda na luta</span>
               </div>
             )}
           </section>
@@ -539,7 +539,7 @@ export function CharacterSelectScreen({
               {/* Daniel Dog Support Quick Info (mobile/tablet) */}
               {showDanielDog && (
                 <div className="xl:hidden text-xs font-semibold text-pink-300">
-                  Suporte ativo: Cão do Daniel
+                  Suporte ativo: Boto do Daniel
                 </div>
               )}
             </div>

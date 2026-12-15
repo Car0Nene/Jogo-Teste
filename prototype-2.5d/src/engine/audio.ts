@@ -202,6 +202,8 @@ const CLIPS: Record<string, Record<string, string>> = {
     cuidar: assetUrl('/assets/voice/generated/franciely-cuidar-e-lutar.mp3'),
   },
   pedro: {
+    // reação ao boto do Daniel (especial): "Nossa, Daniel... que botão!"
+    botao: assetUrl('/assets/voice/elenco/pedro/botao.mp3'),
     dormindo: assetUrl('/assets/voice/familia/pedro/dormindo.mp3'),
     instigando: assetUrl('/assets/voice/familia/pedro/instigando.mp3'),
     barraquinha: assetUrl('/assets/voice/familia/pedro/barraquinha.mp3'),
@@ -1454,6 +1456,42 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     src.connect(filter).connect(gain).connect(dest);
     src.start(now);
+  }
+
+  /** o boto: assobio que sobe e desce com estalinhos (som de golfinho, sintetizado) */
+  playDolphin() {
+    const ctx = this.ensureContext();
+    const dest = this.getSfxDest();
+    if (!ctx || !dest) return;
+    const now = ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const t0 = now + i * 0.16;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1800 + i * 300, t0);
+      osc.frequency.exponentialRampToValueAtTime(4200 + i * 400, t0 + 0.07);
+      osc.frequency.exponentialRampToValueAtTime(2200, t0 + 0.14);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+      osc.connect(g).connect(dest);
+      osc.start(t0);
+      osc.stop(t0 + 0.16);
+    }
+    // estalinhos
+    for (let i = 0; i < 6; i++) {
+      const t0 = now + 0.5 + i * 0.035;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(900, t0);
+      g.gain.setValueAtTime(0.05, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.012);
+      osc.connect(g).connect(dest);
+      osc.start(t0);
+      osc.stop(t0 + 0.015);
+    }
   }
 
   playBite() {

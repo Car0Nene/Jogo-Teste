@@ -2906,11 +2906,26 @@ export class GameEngine {
     updateCameoVisual(mesh, kind === 'dog' ? 'dog_run' : kind, owner.facing);
     this.scene.add(mesh);
 
+    // o boto do Daniel (no lugar do antigo doguinho): assobia ao entrar; se o adversário for o Pedro,
+    // ele trava, olha o boto e solta o "Nossa, Daniel... que botão!" (corações saindo dele)
+    if (kind === 'dog') {
+      this.later(() => {
+        if (!this.disposed) this.snd.playDolphin();
+      }, 250);
+      const foe = this.foeOf(owner);
+      if (foe?.id === 'pedro' && !this.resim) {
+        this.later(() => {
+          if (this.disposed) return;
+          this.speak(foe, 'pedro', 'botao', 0);
+          this.spawnSparks(foe.x, foe.y + 2.1, 0xec4899, 12, true);
+        }, 900);
+      }
+    }
     // a participação responde logo depois da fala do dono do golpe, sem atropelar
-    const who = kind === 'dog' ? 'cao' : kind === 'dada' ? 'dada' : null;
+    const who = kind === 'dada' ? 'dada' : null;
     if (who) {
       // Dadá (batizado): às vezes chega com um "Ó Glória! Chão limpinho!"
-      const key = kind === 'dog' ? (Math.random() < 0.5 ? 'protect' : 'lick') : Math.random() < 0.5 ? 'reply' : igKey('gloria');
+      const key = Math.random() < 0.5 ? 'reply' : igKey('gloria');
       this.later(() => {
         if (!this.disposed) this.speak(owner, who, key, 0);
       }, 1700);
@@ -4837,7 +4852,9 @@ export class GameEngine {
           target.slipTimer = 2.0;
           this.snd.playSplash();
         } else if (c.kind === 'dog') {
-          this.snd.playBite();
+          // bundada do boto
+          this.snd.playBoing();
+          this.snd.playHit(true, false);
         }
         this.spawnBurst(c.x, 0.9);
         this.applyHit(owner, target, c.damage, 3.8, 0.075, true, c.kind === 'kid');

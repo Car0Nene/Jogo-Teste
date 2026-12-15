@@ -722,11 +722,12 @@ const CAMEO_VISUAL: Record<'dog' | 'dada' | 'kid', { initialSprite: SpecialSprit
  * células de mesmo tamanho lado a lado, pés alinhados embaixo.
  *  - Dadá (marido da Juraci): 0 corre · 1 vira o balde · 2 corre (outra passada) · 3 esfrega o chão
  *    · 4 joinha · 5 vai embora acenando
- *  - Doguinho (cão do Daniel): 0-1 galope · 2 late · 3 pula para morder · 4 abana o rabo
+ *  - Boto do Daniel (antes era o doguinho): 0-1 pulinhos · 2 se exibe · 3 bundada · 4 rebola
  */
 interface CameoSheet { url: string; w: number; h: number; frameW: number; gap: number; n: number; height: number }
 const DADA_SHEET: CameoSheet = { url: '/assets/sprites/dada.webp', w: 5614, h: 640, frameW: 929, gap: 8, n: 6, height: 1.95 };
-const DOG_SHEET: CameoSheet = { url: '/assets/sprites/doguinho-anim.webp', w: 2372, h: 397, frameW: 468, gap: 8, n: 5, height: 1.25 };
+// o boto do Daniel (substituiu o doguinho em 15/12): 0-1 pulinhos · 2 se exibe chamando · 3 bundada · 4 rebola
+const DOG_SHEET: CameoSheet = { url: '/assets/sprites/boto-anim.webp', w: 2372, h: 397, frameW: 468, gap: 8, n: 5, height: 1.6 };
 const sheetTex = new Map<string, THREE.Texture>();
 function getSheetTexture(sheet: CameoSheet): THREE.Texture {
   const hit = sheetTex.get(sheet.url);
@@ -861,7 +862,7 @@ export function updateCameoVisual(
   }
   const id = spriteId as string;
   if (group.userData.dogAnim) {
-    // galope alternando 2 quadros; late, pula para morder e abana o rabo
+    // boto: pulinhos alternando 2 quadros; se exibe, dá a bundada e rebola
     const t = performance.now() / 1000;
     const baseH = group.userData.baseHeight as number;
     let frame = Math.floor(t * 9) % 2;
@@ -869,7 +870,7 @@ export function updateCameoVisual(
     let rot = 0;
     if (id === 'dog_bark') { frame = 2; dy = 0; rot = Math.sin(t * 30) * 0.03; }
     else if (id === 'dog_attack') { frame = 3; dy = 0.3; rot = -facing * 0.12; }
-    else if (id === 'dog_happy') { frame = 4; dy = Math.abs(Math.sin(t * 8)) * 0.05; rot = Math.sin(t * 16) * 0.04; }
+    else if (id === 'dog_happy') { frame = 4; dy = Math.abs(Math.sin(t * 8)) * 0.05; rot = Math.sin(t * 14) * 0.09; }
     showSheetFrame(group, quad, DOG_SHEET, frame);
     quad.scale.set(facing, 1, 1);
     quad.rotation.z = rot;

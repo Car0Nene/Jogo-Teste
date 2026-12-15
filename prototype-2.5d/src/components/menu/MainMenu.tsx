@@ -170,7 +170,7 @@ export function MainMenu({
     {
       id: 'extras',
       label: 'EXTRAS',
-      sublabel: 'Lutadores, Cão do Daniel e cenários',
+      sublabel: 'Lutadores, Boto do Daniel e cenários',
       available: true,
       icon: <BookOpen className="w-5 h-5" />,
       action: () => {

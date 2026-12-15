@@ -591,6 +591,7 @@ export const VOICE_TEXT: Record<string, string> = {
   "/assets/voice/elenco/daniel/win6.mp3": "Ganhei! Agora você vai ter que ver o boto, Pedro!",
   "/assets/voice/elenco/pedro/bt-daniel-2.mp3": "Daniel, eu não quero ver boto nenhum! Sai pra lá!",
   "/assets/voice/elenco/pedro/bt-daniel-3.mp3": "De novo esse boto, Daniel?! Todo dia é isso!",
+  "/assets/voice/elenco/pedro/botao.mp3": "Nossa, Daniel... que botão... que boto maravilhoso, hein...",
   "/assets/voice/elenco/pedro/bt-daniel-4.mp3": "Não, Daniel! Guarda esse boto!",
   "/assets/voice/elenco/pedro/ko6.mp3": "Tá bom, Daniel... mostra o boto, mas para de bater!",
   "/assets/voice/elenco/pedro/bt-paula-2.mp3": "Paula, hoje tem resenha na Simone! Só uma horinha!",

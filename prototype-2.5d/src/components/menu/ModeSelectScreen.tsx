@@ -106,7 +106,7 @@ export function ModeSelectScreen({
       tag: 'ENCICLOPÉDIA & GALERIA',
       accent: 'border-fuchsia-400/50 hover:border-fuchsia-400',
       badgeColor: 'text-fuchsia-300',
-      desc: 'Veja lista de golpes, falas originais, os cenários em alta definição e o suporte exclusivo Cão do Daniel.',
+      desc: 'Veja lista de golpes, falas originais, os cenários em alta definição e o suporte exclusivo: o boto do Daniel.',
       cta: 'Abrir Extras',
       available: true,
       icon: <BookOpen className="w-7 h-7 text-fuchsia-400" />,

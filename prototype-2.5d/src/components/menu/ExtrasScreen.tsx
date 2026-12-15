@@ -68,7 +68,7 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
           {(
             [
               { id: 'fighters', label: 'Lutadores & Golpes', icon: <Swords className="w-4 h-4" /> },
-              { id: 'support', label: 'Suporte (Cão do Daniel)', icon: <Shield className="w-4 h-4" /> },
+              { id: 'support', label: 'Suporte (Boto do Daniel)', icon: <Shield className="w-4 h-4" /> },
               { id: 'stages', label: 'Cenários HD', icon: <Map className="w-4 h-4" /> },
               { id: 'achievements', label: 'Conquistas', icon: <Trophy className="w-4 h-4" /> },
               { id: 'endings', label: 'Finais', icon: <Sparkles className="w-4 h-4" /> },
@@ -218,13 +218,13 @@ export function ExtrasScreen({ onBack }: ExtrasScreenProps) {
                   SUPORTE EXCLUSIVO · DANIEL
                 </div>
                 <h2 className="font-display font-extrabold text-3xl text-white mt-1">
-                  DOGUINHO, O CÃO DO DANIEL
+                  O BOTO DO DANIEL
                 </h2>
                 <div className="my-4 bg-[#09070e] border border-white/10 p-4 flex items-center justify-center gap-4">
-                  <img src={assetUrl('/assets/sprites/doguinho.webp')} alt="Doguinho, o cão do Daniel" className="h-40 w-auto object-contain" />
+                  <img src={assetUrl('/assets/sprites/boto.webp')} alt="O boto do Daniel" className="h-40 w-auto object-contain" />
                 </div>
                 <p className="text-sm text-stone-300 leading-relaxed">
-                  O Doguinho, de camisetinha rosa, é o companheiro fiel que entra automaticamente em cena para proteger o Daniel e avançar sobre o adversário. É um personagem especial de suporte, não um lutador principal selecionável.
+                  O boto do Daniel, de biquíni rosa igual ao dono, entra no especial dando pulinhos, se exibe e derruba o adversário com uma bundada. Se o adversário for o Pedro, ele trava e reage. É um personagem especial de suporte, não um lutador principal selecionável.
                 </p>
               </div>
               <button
