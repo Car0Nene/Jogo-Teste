@@ -124,6 +124,19 @@ import {
   resolveGuard,
   stunDuration,
 } from './combat/rules';
+import {
+  EX_ARMOR,
+  FAMILY_MODE,
+  FREE_PROJECTILE,
+  FREE_SPECIAL,
+  FURIA_HP,
+  METER_MAX,
+  POWER_COST,
+  POWER_NAMES,
+  POWER_SEQ,
+  SUPER_INVULN,
+  type PowerKind,
+} from './combat/power';
 
 export type ScreenMode = 'title' | 'select' | 'fight';
 /** online = 2P controlado pela rede (P2 só por entradas virtuais vindas do convidado) */
@@ -175,11 +188,32 @@ export interface HudFighterSnapshot {
   comboCount: number;
   /** dano somado do combo em andamento (contador de fliperama) */
   comboDamage: number;
+  /** Fúria da Família disponível (vida baixa, ainda não usada) */
+  furiaReady?: boolean;
+  /** Modo Família ligado (s restantes) */
+  familyTimer?: number;
   roundsWon: number;
   bark: string | null;
 }
 
-export type PressAction = 'light' | 'heavy' | 'special' | 'subSpecial' | 'jump' | 'taunt' | 'grab' | 'dash' | 'backdash';
+export type PressAction =
+  | 'light'
+  | 'heavy'
+  | 'special'
+  | 'subSpecial'
+  | 'jump'
+  | 'taunt'
+  | 'grab'
+  | 'dash'
+  | 'backdash'
+  // Escala de Poder (o jogador chega neles por direção + botão; a CPU aperta direto)
+  | 'super2'
+  | 'supremo'
+  | 'furia'
+  | 'familyMode'
+  | 'rush'
+  | 'projectile'
+  | 'antiAir';
 export type TrainingDummy = 'stand' | 'crouch' | 'jump' | 'guard' | 'guardAfterHit' | 'cpu';
 export interface TrainingOptions {
   dummy: TrainingDummy;
@@ -225,6 +259,8 @@ export interface HudSnapshot {
   p2: HudFighterSnapshot;
   /** Cena de especial (cut-in): quem soltou, nome do golpe; key muda a cada especial. */
   superCutin: { slot: 'p1' | 'p2'; fighterId: FighterId; name: string; move: string; full: boolean; key: number } | null;
+  /** Escala de Poder: escurecer a tela durante Super 2, Supremo e Fúria */
+  powerCine?: { key: number; kind: 'super2' | 'supremo' | 'furia' } | null;
   /** golpe cinematográfico em andamento: faixas pretas de cinema na tela */
   cinematic: boolean;
   /** TERMINA ELE!: quem pode aplicar a FAMILIALITY (botão no lugar dos comandos) */
@@ -308,6 +344,16 @@ interface FighterRuntime {
   kdBounced: boolean;
   /** batizado(a): já orou neste round (uma oração por round) */
   prayUsed?: boolean;
+  /** Escala de Poder: sequência de super nível 2/Supremo/Fúria em andamento */
+  powerSeq?: { kind: PowerKind; t: number; step: number } | null;
+  /** Fúria da Família já usada nesta partida */
+  furiaUsed?: boolean;
+  /** Modo Família (s restantes) */
+  familyTimer?: number;
+  /** armadura do Especial Turbinado (s restantes) */
+  armorTimer?: number;
+  /** espera do projétil grátis (s) */
+  projCooldown?: number;
   /** bênção da oração: segundos restantes (dano ×1,2, sofre ×0,8, aura dourada) */
   blessTimer?: number;
   /** a luz/pomba desta oração já desceu */
@@ -483,6 +529,8 @@ export class GameEngine {
   /** câmera lenta do golpe cinematográfico (segundos reais restantes) */
   private slowmoTimer = 0;
   private superCutin: HudSnapshot['superCutin'] = null;
+  /** Escala de Poder: tela escurece no Supremo/Super 2/Fúria (só imagem; o HUD lê) */
+  private powerCine: { key: number; kind: PowerKind; until: number } | null = null;
   private superCutinTimer = 0;
   private superKey = 0;
   private shakeTimer = 0;
@@ -1383,11 +1431,11 @@ export class GameEngine {
   private pressAction(f: FighterRuntime, action: PressAction) {
     // online com rollback: o botão vira comando do próximo quadro (vale nos dois aparelhos ao mesmo tempo)
     if (this.rb && !this.rbApplying) {
-      this.rbPending |= PRESS_BITS[action];
+      if (action in PRESS_BITS) this.rbPending |= PRESS_BITS[action as PressName];
       return;
     }
     if (this.mirror) return;
-    if (action === 'special' && this.isHeld(f.index, 'down')) action = 'subSpecial';
+    action = this.resolvePowerCommand(f, action);
     if (f.index === 0) this.logInput(f, action);
     const before = [f.state, f.activeMove, f.bufferedAttack, f.meter, f.vy, f.tauntCooldown];
     this.performAction(f, action);
@@ -1408,6 +1456,9 @@ export class GameEngine {
     else if (action === 'taunt') this.tryTaunt(f);
     else if (action === 'special') this.trySpecial(f, false);
     else if (action === 'subSpecial') this.trySpecial(f, true);
+    else if (action === 'super2' || action === 'supremo' || action === 'furia') this.tryPowerSuper(f, action);
+    else if (action === 'familyMode') this.tryFamilyMode(f);
+    else if (action === 'rush' || action === 'projectile' || action === 'antiAir') this.tryFreeSpecial(f, action);
     else if (action === 'grab') this.tryGrab(f);
     else if (action === 'dash' || action === 'backdash') this.tryDash(f, action === 'dash');
     else this.tryAttack(f, action);
@@ -1538,6 +1589,11 @@ export class GameEngine {
       noGuardTimer: 0,
       tauntCooldown: 0,
       lowHpSaid: false,
+      powerSeq: null,
+      furiaUsed: false,
+      familyTimer: 0,
+      armorTimer: 0,
+      projCooldown: 0,
       stunDuration: DEFAULT_HITSTUN,
       inputBuffer: null,
       commandId: null,
@@ -1599,6 +1655,11 @@ export class GameEngine {
       f.blessTimer = 0;
       f.inputBuffer = null;
       f.commandId = null;
+      f.powerSeq = null;
+      f.furiaUsed = false;
+      f.familyTimer = 0;
+      f.armorTimer = 0;
+      f.projCooldown = 0;
     }
     this.syncFighterTransforms();
   }
@@ -1617,6 +1678,10 @@ export class GameEngine {
       f.hp = MAX_HP;
       f.trailHp = MAX_HP;
       f.meter = Math.max(f.meter, 50);
+      f.powerSeq = null;
+      f.familyTimer = 0;
+      f.armorTimer = 0;
+      f.projCooldown = 0;
       f.form = 'normal';
       f.formTimer = 0;
       f.state = 'idle';
@@ -1809,7 +1874,7 @@ export class GameEngine {
       damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0,
       anim: hasAnim(f.id, 'taunt') ? 'taunt' : 'win',
     });
-    f.meter = Math.min(100, f.meter + 8);
+    f.meter = Math.min(METER_MAX, f.meter + 8);
     // provocação sempre com voz: metade das vezes um áudio real da família (quando o personagem tem),
     // senão uma das 3 provocações gravadas na voz do personagem
     // batizado(a): às vezes solta um bordão da igreja (contra quem não é batizado, chama pra comunhão)
@@ -1905,7 +1970,7 @@ export class GameEngine {
   private grantBlessing(f: FighterRuntime) {
     f.prayFxDone = true;
     f.blessTimer = PRAYER.buffDur;
-    f.meter = Math.min(100, f.meter + PRAYER.meter);
+    f.meter = Math.min(METER_MAX, f.meter + PRAYER.meter);
     this.spawnDove(f.index, f.x, f.y);
     this.spawnSparks(f.x, f.y + 2.2, BLESS_HEX, 18);
     this.spawnSparks(f.x, f.y + 1.2, 0xffffff, 10);
@@ -2556,6 +2621,203 @@ export class GameEngine {
     return second ? parts[1] : parts[0];
   }
 
+  // ───────────────────────── Escala de Poder da Família ─────────────────────────
+  // (combat/power.ts tem os números; aqui só a mecânica. Tudo é simulação: vale no rollback.)
+
+  /** Fúria da Família disponível: vida ≤ 25%, ainda não usada nesta partida */
+  private furiaReady(f: FighterRuntime): boolean {
+    return this.matchPhase === 'fighting' && !f.furiaUsed && f.hp > 0 && f.hp <= f.maxHp * FURIA_HP;
+  }
+
+  /**
+   * Botão + direção → degrau da escada de poder (jogador; a CPU aperta o degrau direto):
+   * Frente+Especial = Supremo (3 níveis) · Trás+Especial = Super 2 (2 níveis) · ↓+Especial = Turbinado
+   * Especial com a Fúria disponível = Fúria · Defesa+Provocar = Modo Família
+   * Trás+Forte = Projétil · Frente+Forte (longe) = Investida · Forte com o adversário no ar = Contra-pulo
+   */
+  private resolvePowerCommand(f: FighterRuntime, action: PressAction): PressAction {
+    const fwd = this.isHeld(f.index, f.facing === 1 ? 'right' : 'left');
+    const back = this.isHeld(f.index, f.facing === 1 ? 'left' : 'right');
+    const down = this.isHeld(f.index, 'down');
+    // a CPU aperta cada degrau pelo nome (andando para trás ela não "vira" projétil sem querer)
+    if (f.index === 1 && this.isP2Cpu()) return action === 'special' && down ? 'subSpecial' : action;
+    if (action === 'special') {
+      if (down) return 'subSpecial';
+      if (fwd && f.meter >= POWER_COST.supremo) return 'supremo';
+      if (back && f.meter >= POWER_COST.super2) return 'super2';
+      if (this.furiaReady(f)) return 'furia';
+      return 'special';
+    }
+    if (action === 'taunt' && this.isHeld(f.index, 'guard') && f.meter >= POWER_COST.familyMode && !((f.familyTimer ?? 0) > 0)) {
+      return 'familyMode';
+    }
+    if (action === 'heavy' && !down && f.y <= 0.02 && ['idle', 'move', 'crouch', 'guard'].includes(f.state)) {
+      const opp = this.fighters?.[f.index === 0 ? 1 : 0];
+      if (!opp) return action;
+      const dist = Math.abs(opp.x - f.x);
+      if (back && (f.projCooldown ?? 0) <= 0) return 'projectile';
+      if (fwd && dist > GRAB_RANGE + 0.6) return 'rush';
+      if (!fwd && !back && opp.y > 0.7 && dist < 2.6) return 'antiAir';
+    }
+    return action;
+  }
+
+  /** nível 1 — especiais grátis: Investida, Projétil e Contra-pulo */
+  private tryFreeSpecial(f: FighterRuntime, kind: 'rush' | 'projectile' | 'antiAir') {
+    if (!['idle', 'move', 'crouch', 'guard'].includes(f.state) || f.y > 0.02) return;
+    if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add(kind);
+    const base = { minRange: 0, blockstun: 0.2, heavy: true } as const;
+    if (kind === 'rush') {
+      this.startAttackMove(
+        f,
+        { ...base, id: 'heavy', label: 'Investida', startup: 0.16, active: 0.16, recovery: 0.32, damage: FREE_SPECIAL.rush.damage, range: 1.8, hitstun: 0.42, push: 3.6, hitstop: 0.075, lunge: 9 },
+        'rush'
+      );
+    } else if (kind === 'projectile') {
+      if ((f.projCooldown ?? 0) > 0) return;
+      const P = FREE_SPECIAL.projectile;
+      f.projCooldown = P.cooldown;
+      this.startAttackMove(
+        f,
+        { ...base, id: 'heavy', label: 'Arremesso', startup: P.delay, active: 0.08, recovery: 0.3, damage: 0, range: 0, hitstun: 0, push: 0, hitstop: 0 },
+        'projectile'
+      );
+      this.spawnProjectile(FREE_PROJECTILE[f.id] ?? 'chinelo', f, P.speed, 0, P.damage, false, 0.4, 0, undefined, f.y + 1.3, P.delay);
+    } else {
+      f.hitInvuln = Math.max(f.hitInvuln, FREE_SPECIAL.antiAir.invuln);
+      this.startAttackMove(
+        f,
+        { ...base, id: 'heavy', label: 'Contra-pulo', startup: 0.06, active: 0.14, recovery: 0.34, damage: FREE_SPECIAL.antiAir.damage, range: 1.7, hitstun: 0.5, push: 2.6, hitstop: 0.08, knockdown: true, antiAir: true },
+        'antiAir'
+      );
+    }
+  }
+
+  /** ⚡ Modo Família: gasta 1 nível e fica mais forte e rápido por 8 s */
+  private tryFamilyMode(f: FighterRuntime) {
+    if (!['idle', 'move', 'crouch', 'guard'].includes(f.state) || f.y > 0.02) return;
+    if (f.meter < POWER_COST.familyMode || (f.familyTimer ?? 0) > 0) return;
+    f.meter -= POWER_COST.familyMode;
+    f.familyTimer = FAMILY_MODE.duration;
+    if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add('familyMode');
+    this.startAttackMove(f, {
+      id: 'combo', label: 'Modo Família', startup: 0.1, active: 0.1, recovery: 0.4,
+      damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0,
+      anim: hasAnim(f.id, 'taunt') ? 'taunt' : 'win',
+    }, 'familyMode');
+    this.snd.playTransform();
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.12);
+    this.spawnSparks(f.x, f.y + 1.1, 0xfbbf24, 22, true);
+    this.spawnSparks(f.x, f.y + 0.4, 0xffffff, 10);
+    this.castVoice(f, 'taunt', 0);
+    this.emitHud();
+  }
+
+  /** Super 2, Golpe Supremo e Fúria: golpe de entrada que, se conectar, vira sequência */
+  private tryPowerSuper(f: FighterRuntime, kind: PowerKind) {
+    if (['hitstun', 'blockstun', 'knockdown', 'transform', 'victory'].includes(f.state)) return;
+    if (f.y > 0.08 || f.powerSeq || this.matchPhase !== 'fighting') return;
+    if (kind === 'furia') {
+      if (!this.furiaReady(f)) return;
+      f.furiaUsed = true;
+    } else {
+      const cost = POWER_COST[kind];
+      if (f.meter < cost) return;
+      f.meter -= cost;
+    }
+    if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add(kind);
+    this.emitGame({ type: 'special', who: f.index, fighter: f.id, sub: false });
+    f.specialTag = { id: 'special', until: this.worldTime + 3 };
+    this.snd.playSpecial();
+    this.comment('super', 0.7, 200);
+    this.beginSuperCutin(f, true);
+    if (this.superCutin) this.superCutin = { ...this.superCutin, move: POWER_NAMES[kind] };
+    if (kind === 'supremo') this.hitstopTimer = Math.max(this.hitstopTimer, 0.85);
+    this.powerCine = { key: (this.powerCine?.key ?? 0) + 1, kind, until: this.worldTime + (kind === 'supremo' ? 3.2 : 2.2) };
+    f.hitInvuln = Math.max(f.hitInvuln, SUPER_INVULN[kind]);
+    this.castVoice(f, 'special', 0);
+    this.startAttackMove(
+      f,
+      {
+        id: 'special', label: POWER_NAMES[kind], startup: 0.1, active: 0.3, recovery: 0.45,
+        damage: 30, minRange: 0, range: 2.6, hitstun: 1.4, blockstun: 0.3, push: 0.3, hitstop: 0.06,
+        lunge: kind === 'supremo' ? 10 : 8.5, heavy: true, power: kind,
+      },
+      kind
+    );
+    f.activeMoveAnim = 'special';
+    this.spawnSparks(f.x, f.y + 1.1, POWER_SEQ[kind].color, 18, true);
+    this.emitHud();
+  }
+
+  /** golpe "parado" usado como pose durante a sequência (sem caixa de acerto: dano vem do passo) */
+  private powerPose(kind: PowerKind, anim: string): MoveSpec {
+    return {
+      id: 'special', label: POWER_NAMES[kind], startup: 0.02, active: 0.06, recovery: 9,
+      damage: 0, minRange: 0, range: 0, hitstun: 0, blockstun: 0, push: 0, hitstop: 0, anim,
+    };
+  }
+
+  private beginPowerSeq(f: FighterRuntime, opp: FighterRuntime, kind: PowerKind) {
+    f.powerSeq = { kind, t: 0, step: 0 };
+    f.vx = 0;
+    opp.vx = 0;
+    f.activeMove = this.powerPose(kind, 'special');
+    f.activeMoveAnim = 'special';
+    f.moveElapsed = 0;
+    if (!this.resim) {
+      // câmera fecha na dupla (o Supremo fecha mais e gira)
+      this.koCamDur = kind === 'supremo' ? 1.9 : 1.2;
+      this.koCamTimer = this.koCamDur;
+      this.koCamK = kind === 'supremo' ? 0.5 : 0.3;
+      this.koCamX = (f.x + opp.x) / 2;
+      this.koCamSide = f.facing;
+      this.shakeTimer = Math.max(this.shakeTimer, 0.2);
+      this.shakeAmp = Math.max(this.shakeAmp, 0.12);
+    }
+  }
+
+  /** um quadro da sequência: segura o adversário na frente e solta cada golpe na hora marcada */
+  private stepPowerSeq(f: FighterRuntime, opp: FighterRuntime, dt: number) {
+    const seq = f.powerSeq;
+    if (!seq) return;
+    const def = POWER_SEQ[seq.kind];
+    seq.t += dt;
+    f.vx = 0;
+    if (opp.state !== 'knockdown' && opp.hp > 0) {
+      const hold = Math.max(-ARENA_HALF_W, Math.min(ARENA_HALF_W, f.x + f.facing * 1.0));
+      opp.x += (hold - opp.x) * (1 - Math.exp(-20 * dt));
+      opp.vx = 0;
+      opp.state = 'hitstun';
+      opp.stateTimer = 0;
+      opp.stunDuration = Math.max(opp.stunDuration, 0.6);
+      opp.noGuardTimer = Math.max(opp.noGuardTimer, 0.3);
+    }
+    while (seq.step < def.steps.length && seq.t >= def.steps[seq.step].at && this.matchPhase === 'fighting') {
+      const st = def.steps[seq.step++];
+      f.activeMove = this.powerPose(seq.kind, st.anim);
+      f.activeMoveAnim = st.anim;
+      f.moveElapsed = 0;
+      const before = opp.hp;
+      this.applyHit(f, opp, st.damage, st.final ? 3.2 : 0.2, st.final ? 0.16 : 0.06, true, Boolean(st.final));
+      if (st.final && opp.hp > 0 && opp.state === 'knockdown') this.launchDown(f, opp, 1.05, f.facing);
+      if (!this.resim && opp.hp < before) {
+        this.spawnSparks(opp.x, opp.y + 1.2, def.color, st.final ? 26 : 10, Boolean(st.final));
+        if (st.final) {
+          this.spawnBurst(opp.x, opp.y + 1.2);
+          this.shakeTimer = Math.max(this.shakeTimer, 0.35);
+          this.shakeAmp = Math.max(this.shakeAmp, 0.3);
+        }
+      }
+    }
+    if (seq.t >= def.end || this.matchPhase !== 'fighting') {
+      f.powerSeq = null;
+      // fim: uma recuperação curta antes de poder agir de novo
+      f.activeMove = { ...this.powerPose(seq.kind, 'special'), startup: 0, active: 0, recovery: 0.4 };
+      f.moveElapsed = 0;
+    }
+  }
+
   private trySpecial(f: FighterRuntime, isSub: boolean) {
     if (['hitstun', 'blockstun', 'knockdown', 'transform', 'victory'].includes(f.state)) return;
     if (f.y > 0.08) return;
@@ -2566,6 +2828,8 @@ export class GameEngine {
       if (f.meter < cost) return;
       f.meter -= cost;
       f.daviSpecialCooldown = 1.2;
+      if (isSub) f.armorTimer = EX_ARMOR.time;
+      else f.hitInvuln = Math.max(f.hitInvuln, SUPER_INVULN.super1);
       if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add(isSub ? 'subSpecial' : 'special');
       this.emitGame({ type: 'special', who: f.index, fighter: f.id, sub: isSub });
       f.specialTag = { id: isSub ? 'subSpecial' : 'special', until: this.worldTime + 2.5 };
@@ -2612,6 +2876,9 @@ export class GameEngine {
     if (f.meter < (actualSub ? 50 : cost)) return;
 
     f.meter = Math.max(0, f.meter - (actualSub ? 50 : 100));
+    // Especial Turbinado aguenta um golpe; o Super 1 é invencível no começo
+    if (actualSub) f.armorTimer = EX_ARMOR.time;
+    else f.hitInvuln = Math.max(f.hitInvuln, SUPER_INVULN.super1);
     if (this.gameMode === 'training' && f.index === 0) this.trainingStats.done.add(actualSub ? 'subSpecial' : 'special');
     this.emitGame({ type: 'special', who: f.index, fighter: f.id, sub: actualSub });
     f.specialTag = { id: actualSub ? 'subSpecial' : 'special', until: this.worldTime + 2.5 };
@@ -3946,6 +4213,10 @@ export class GameEngine {
     const realShadows = this.renderer.shadowMap.enabled;
     for (const f of [f1, f2]) {
       f.rig.poseShadowOn = !realShadows;
+      // Modo Família: faíscas douradas subindo do corpo enquanto dura (só imagem)
+      if ((f.familyTimer ?? 0) > 0 && !this.paused && Math.random() < 0.22) {
+        this.fx.spawnSparks(f.x + (Math.random() - 0.5) * 0.8, f.y + 0.3 + Math.random() * 1.6, 0xfbbf24, 2, false);
+      }
       const anim = this.resolveAnimState(f);
       const prev = this.stepFx.get(f.index);
       const cyc = f.rig.stepCycle;
@@ -4038,6 +4309,9 @@ export class GameEngine {
       gag: gag?.finisher ? { melee: gag.finisher === 'bundada' || gag.finisher === 'selfie' || gag.finisher === 'fininha' || gag.finisher === 'embora' || gag.finisher === 'simsenhora' } : null,
       canPray: isBatizado(f.id) && !f.prayUsed,
       blessed: (f.blessTimer ?? 0) > 0,
+      furiaReady: this.furiaReady(f),
+      familyTimer: f.familyTimer ?? 0,
+      projCooldown: f.projCooldown ?? 0,
     };
   }
 
@@ -4155,6 +4429,9 @@ export class GameEngine {
       }
     }
     if (f.hitInvuln > 0) f.hitInvuln = Math.max(0, f.hitInvuln - dt);
+    if ((f.armorTimer ?? 0) > 0) f.armorTimer = Math.max(0, (f.armorTimer ?? 0) - dt);
+    if ((f.projCooldown ?? 0) > 0) f.projCooldown = Math.max(0, (f.projCooldown ?? 0) - dt);
+    if ((f.familyTimer ?? 0) > 0) f.familyTimer = Math.max(0, (f.familyTimer ?? 0) - dt);
     if (f.slipTimer > 0) f.slipTimer = Math.max(0, f.slipTimer - dt);
     if (f.dashCooldown > 0) f.dashCooldown = Math.max(0, f.dashCooldown - dt);
     if (!['idle', 'move', 'crouch', 'guard'].includes(f.state)) f.dashTimer = 0;
@@ -4210,6 +4487,7 @@ export class GameEngine {
       }
     } else if (f.state === 'attack' && f.activeMove) {
       f.moveElapsed += dt;
+      if (f.powerSeq) this.stepPowerSeq(f, opp, dt);
       const m = f.activeMove;
       if (f.grabHold > 0) {
         // segurando o adversário: congela no quadro ativo até arremessar (ou ele escapar).
@@ -4342,6 +4620,7 @@ export class GameEngine {
           } else {
             this.applyHit(f, opp, m.damage * formSpec.atk, m.push * formSpec.push, m.hitstop, Boolean(m.heavy), Boolean(m.knockdown), m);
             f.moveHitConnected = true;
+            if (m.power && opp.state === 'hitstun' && this.matchPhase === 'fighting') this.beginPowerSeq(f, opp, m.power);
           }
         }
       }
@@ -4381,7 +4660,7 @@ export class GameEngine {
         // corrida / recuo: anda sozinho até o fim (golpe e pulo cancelam)
         f.dashTimer = Math.max(0, f.dashTimer - dt);
         const k = 1 - f.dashTimer / Math.max(0.01, f.dashTotal);
-        f.vx = f.dashDir * f.dashSpeed * (1.25 - 0.5 * k) * formSpec.speed;
+        f.vx = f.dashDir * f.dashSpeed * (1.25 - 0.5 * k) * formSpec.speed * ((f.familyTimer ?? 0) > 0 ? FAMILY_MODE.speed : 1);
         f.state = 'move';
         if (f.dashTimer === 0) {
           f.vx *= 0.35;
@@ -4397,7 +4676,11 @@ export class GameEngine {
         } else {
           const dir = (wantRight ? 1 : 0) - (wantLeft ? 1 : 0);
           if (dir !== 0) {
-            const spd = (dir === f.facing ? spec.walkSpeed : spec.backSpeed) * formSpec.speed * (f.slipTimer > 0 ? 1.45 : 1);
+            const spd =
+              (dir === f.facing ? spec.walkSpeed : spec.backSpeed) *
+              formSpec.speed *
+              (f.slipTimer > 0 ? 1.45 : 1) *
+              ((f.familyTimer ?? 0) > 0 ? FAMILY_MODE.speed : 1);
             const accel = moveStyle(f.id).walkAccel;
             // pesados embalam aos poucos; rápidos saem andando na hora
             f.vx = Number.isFinite(accel) && f.slipTimer <= 0 ? f.vx + (dir * spd - f.vx) * (1 - Math.exp(-accel * dt)) : dir * spd;
@@ -4475,6 +4758,18 @@ export class GameEngine {
       move
     );
     const isBlocking = guard.blocked && !move?.grab;
+    // Especial Turbinado: a armadura segura um golpe (toma metade do dano e não para o golpe)
+    if (!isBlocking && (def.armorTimer ?? 0) > 0 && def.state === 'attack' && !move?.grab) {
+      def.armorTimer = 0;
+      const soak = Math.round(rawDamage * EX_ARMOR.absorb * FORMS[def.form].def);
+      def.hp = Math.max(0, def.hp - soak);
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.07);
+      if (!this.resim) this.spawnSparks(def.x, def.y + 1.2, 0xe5e7eb, 10, true);
+      this.snd.playHit(false, true);
+      if (def.hp <= 0 && this.gameMode !== 'training') this.triggerKO(att, def);
+      this.emitHud();
+      return;
+    }
     // combo de verdade: o adversário ainda estava atordoado quando este golpe entrou
     const freshHit = !['hitstun', 'knockdown'].includes(def.state);
     def.lowGuard = guard.lowGuard;
@@ -4494,7 +4789,8 @@ export class GameEngine {
     if (counter) def.stunDuration *= COUNTER_STUN_MUL;
 
     // bênção da oração: bate mais forte e apanha menos
-    const bless = (att.blessTimer ? PRAYER.atk : 1) * (def.blessTimer ? PRAYER.def : 1);
+    const bless =
+      (att.blessTimer ? PRAYER.atk : 1) * (def.blessTimer ? PRAYER.def : 1) * ((att.familyTimer ?? 0) > 0 ? FAMILY_MODE.atk : 1);
     const dmg = perfect ? 0 : hitDamage(rawDamage * bless * (counter ? COUNTER_DAMAGE_MUL : 1), FORMS[def.form].def, att.comboCount, isBlocking);
     def.hp = Math.max(0, def.hp - dmg);
     if (!isBlocking && !this.resim && this.comboDmg) {
@@ -4505,8 +4801,8 @@ export class GameEngine {
     // defesa empurra os dois: quem defende não fica preso na parede de golpes
     if (isBlocking && Math.abs(att.x - def.x) < ATTACKER_PUSHBACK_RANGE) att.vx = -att.facing * push * ATTACKER_PUSHBACK_RATIO;
 
-    att.meter = Math.min(100, att.meter + (isBlocking ? METER_GAIN.blocked : METER_GAIN.hit));
-    def.meter = Math.min(100, def.meter + METER_GAIN.defender + (perfect ? 8 : 0));
+    att.meter = Math.min(METER_MAX, att.meter + (isBlocking ? METER_GAIN.blocked : METER_GAIN.hit));
+    def.meter = Math.min(METER_MAX, def.meter + METER_GAIN.defender + (perfect ? 8 : 0));
 
     this.cmLastHitAt = this.worldTime;
     if (isBlocking) {
@@ -4547,7 +4843,7 @@ export class GameEngine {
       if (counter) {
         this.comment('counter', 0.5);
         this.spawnPop('CONTRA-ATAQUE!', def.x, def.y + 2.15, '#f97316');
-        att.meter = Math.min(100, att.meter + 5);
+        att.meter = Math.min(METER_MAX, att.meter + 5);
         if (this.gameMode === 'training' && att.index === 0) this.trainingStats.done.add('counter');
       }
       // dor com a voz de quem apanhou (no nocaute final quem fala é a fala de derrota)
@@ -4696,8 +4992,8 @@ export class GameEngine {
   private stepTraining(dt: number, f1: FighterRuntime, f2: FighterRuntime) {
     const o = this.trainingOpts;
     this.dummyGuardTimer = Math.max(0, this.dummyGuardTimer - dt);
-    if (o.infiniteMeter) f1.meter = 100;
-    f2.meter = Math.min(100, f2.meter + dt * 20);
+    if (o.infiniteMeter) f1.meter = METER_MAX;
+    f2.meter = Math.min(METER_MAX, f2.meter + dt * 20);
     if (o.dummy === 'jump' && f2.y <= 0.02 && (f2.state === 'idle' || f2.state === 'move')) {
       this.dummyJumpTimer -= dt;
       if (this.dummyJumpTimer <= 0) {
@@ -5284,6 +5580,7 @@ export class GameEngine {
       winnerIndex: this.winnerIndex,
       introLine,
       superCutin: this.superCutin,
+      powerCine: this.powerCine && this.worldTime < this.powerCine.until ? { key: this.powerCine.key, kind: this.powerCine.kind } : null,
       cinematic: false,
       commentary: this.commentCaption,
       finish: this.finishWinner !== null && !this.familId ? { slot: this.finishWinner === 0 ? 'p1' : 'p2' } : null,
@@ -5320,6 +5617,8 @@ export class GameEngine {
       formTimeLeft: Math.ceil(f.formTimer),
       comboCount: f.comboCount,
       comboDamage: f.comboCount >= 2 ? this.comboDmg[f.index] : 0,
+      furiaReady: this.furiaReady(f),
+      familyTimer: f.familyTimer ?? 0,
       roundsWon: f.roundsWon,
       bark: f.bark,
     };

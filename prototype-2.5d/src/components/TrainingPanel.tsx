@@ -119,8 +119,14 @@ export function TrainingPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [platformId] = useGlyphPlatform();
-  const glyph = (b: PressAction) =>
-    b === 'dash' ? '→→' : b === 'backdash' ? '←←' : b === 'subSpecial' ? `↓+${buttonGlyph('special', platformId, keyBindings)}` : buttonGlyph(b, platformId, keyBindings);
+  // degraus da Escala de Poder aparecem com o botão que o jogador apertou
+  const POWER_BTN: Partial<Record<PressAction, 'special' | 'heavy' | 'taunt'>> = {
+    super2: 'special', supremo: 'special', furia: 'special', familyMode: 'taunt', rush: 'heavy', projectile: 'heavy', antiAir: 'heavy',
+  };
+  const glyph = (raw: PressAction) => {
+    const b = POWER_BTN[raw] ?? raw;
+    return b === 'dash' ? '→→' : b === 'backdash' ? '←←' : b === 'subSpecial' ? `↓+${buttonGlyph('special', platformId, keyBindings)}` : buttonGlyph(b as Exclude<PressAction, keyof typeof POWER_BTN>, platformId, keyBindings);
+  };
   const o = t.options;
 
   return (

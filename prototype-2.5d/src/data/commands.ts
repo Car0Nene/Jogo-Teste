@@ -20,12 +20,13 @@ export interface CommandInput {
   button: CommandButton;
 }
 
-export type CommandGroup = 'basic' | 'command' | 'chain' | 'special' | 'system';
+export type CommandGroup = 'basic' | 'command' | 'chain' | 'power' | 'special' | 'system';
 export const GROUP_LABEL: Record<CommandGroup, string> = {
   basic: 'Golpes básicos',
   command: 'Golpes de comando',
   chain: 'Sequências (combo)',
-  special: 'Especiais (barra)',
+  power: 'Especiais grátis (nível 1)',
+  special: 'Escala de Poder (barra de 3 níveis)',
   system: 'Sistema',
 };
 
@@ -176,8 +177,15 @@ export function commandListFor(id: FighterId): CommandEntry[] {
       note: mv.combo ? 'Fecha a sequência com o golpe de assinatura.' : 'Fecha a sequência com o Forte.',
       frames: moveFrames(mv.combo ?? mv.heavy),
     },
-    { id: 'special', group: 'special', name: fd.specialName, inputs: [step('neutral', 'special')], meter: 100, level: 'unblockable', note: 'Adversário fica sem defesa durante o especial.' },
-    { id: 'subSpecial', group: 'special', name: fd.subSpecialName, inputs: [step('down', 'special')], meter: 50, level: 'mid', note: 'Versão curta: custa meia barra.' },
+    { id: 'rush', group: 'power', name: 'Investida', inputs: [step('forward', 'heavy')], meter: 0, level: 'mid', note: 'Longe do adversário: avança rápido batendo. (Colado, Frente + Forte continua sendo o agarrão.)' },
+    { id: 'projectile', group: 'power', name: 'Arremesso', inputs: [step('back', 'heavy')], meter: 0, level: 'mid', note: 'Joga o objeto de assinatura. Espera ~1,6 s para jogar de novo.' },
+    { id: 'antiAir', group: 'power', name: 'Contra-pulo', inputs: [step('neutral', 'heavy')], meter: 0, level: 'mid', note: 'Forte com o adversário pulando perto: golpe para cima, invencível no começo, derruba.' },
+    { id: 'subSpecial', group: 'special', name: `${fd.subSpecialName} (Turbinado)`, inputs: [step('down', 'special')], meter: 50, level: 'mid', note: 'Meio nível. Aguenta um golpe sem parar (armadura).' },
+    { id: 'special', group: 'special', name: `${fd.specialName} (Super 1)`, inputs: [step('neutral', 'special')], meter: 100, level: 'unblockable', note: '1 nível. Invencível no começo; o adversário fica sem defesa.' },
+    { id: 'super2', group: 'special', name: 'Super Nível 2', inputs: [step('back', 'special')], meter: 200, level: 'unblockable', note: '2 níveis. Entra avançando; se acertar, vira uma sequência com câmera própria (~26% da vida).' },
+    { id: 'supremo', group: 'special', name: 'Golpe Supremo', inputs: [step('forward', 'special')], meter: 300, level: 'unblockable', note: 'Barra cheia (3 níveis). A tela escurece e a câmera fecha; sequência longa (~38% da vida).' },
+    { id: 'furia', group: 'special', name: 'Fúria da Família', inputs: [step('neutral', 'special')], meter: 0, level: 'unblockable', note: 'Só com a vida em 25% ou menos, uma vez por partida, e não gasta barra (~30% da vida).' },
+    { id: 'familyMode', group: 'special', name: 'Modo Família', inputs: [step('neutral', 'guard'), step('neutral', 'taunt')], meter: 100, level: 'none', note: '1 nível. Segure Defesa e aperte Provocar: +15% de dano e +10% de velocidade por 8 s.' },
     { id: 'jump', group: 'system', name: 'Pulo', inputs: [step('neutral', 'jump')], meter: 0, level: 'none', note: 'Segure frente/trás para pular na direção.' },
     { id: 'guard', group: 'system', name: 'Defesa', inputs: [step('neutral', 'guard')], meter: 0, level: 'none', note: 'Segure Trás (ou o botão Defesa). Agachado defende golpes baixos. Apertando bem na hora do golpe chegar: DEFESA PERFEITA (sem dano e livre antes para revidar).' },
     { id: 'dash', group: 'system', name: 'Corrida', inputs: [], meter: 0, level: 'none', note: `Toque duas vezes para frente. Jeito ${moveStyle(id).label.toLowerCase()}: ${moveStyle(id).dashDist.toFixed(1).replace('.', ',')} m. Golpe ou pulo cancelam.` },

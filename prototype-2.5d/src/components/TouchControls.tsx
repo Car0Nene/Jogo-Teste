@@ -5,6 +5,8 @@ type PressAction = 'light' | 'heavy' | 'special' | 'subSpecial' | 'jump' | 'taun
 interface TouchControlsProps {
   meter: number;
   specialCost: number;
+  /** Fúria da Família disponível: o Especial brilha em vermelho */
+  furia?: boolean;
   scale: number;
   opacity: number;
   lefty: boolean;
@@ -177,7 +179,7 @@ const BUTTONS: ButtonSpec[] = [
  * dá para andar com um polegar e atacar/defender com o outro, segurar Defesa e
  * apertar outro botão, e deslizar o dedo de um botão para o vizinho (estilo arcade).
  */
-export function TouchControls({ meter, specialCost, scale, opacity, lefty, onHold, onPress }: TouchControlsProps) {
+export function TouchControls({ meter, specialCost, furia = false, scale, opacity, lefty, onHold, onPress }: TouchControlsProps) {
   const pointers = useRef(new Map<number, HTMLButtonElement>());
   const [down, setDown] = useState<Set<string>>(new Set());
   const onHoldRef = useRef(onHold);
@@ -263,10 +265,12 @@ export function TouchControls({ meter, specialCost, scale, opacity, lefty, onHol
               aria-label={b.aria}
               aria-disabled={locked}
               title={locked ? `Requer ${cost}% de energia` : undefined}
-              className={`ff-touch-btn ${b.tone} ${down.has(b.act) ? 'is-down' : ''} ${locked ? 'is-locked' : ''} ${b.act === 'special' && meter >= 100 ? 'is-ready' : ''}`}
-              style={{ gridArea: b.area === 'auto' ? undefined : b.area, ...(b.act === 'special' ? { '--meter': `${Math.min(100, meter)}%` } : {}) } as React.CSSProperties}
+              className={`ff-touch-btn ${b.tone} ${down.has(b.act) ? 'is-down' : ''} ${locked ? 'is-locked' : ''} ${b.act === 'special' && meter >= 100 ? 'is-ready' : ''} ${b.act === 'special' && furia ? 'is-furia' : ''}`}
+              style={{ gridArea: b.area === 'auto' ? undefined : b.area, ...(b.act === 'special' ? { '--meter': `${(Math.min(300, meter) / 300) * 100}%` } : {}) } as React.CSSProperties}
             >
               {b.label}
+              {/* nível da barra no botão (1 a 3): com joystick para trás = Super 2, para frente = Supremo */}
+              {b.act === 'special' && meter >= 100 && <span className="ff-touch-level" aria-hidden="true">{Math.min(3, Math.floor(meter / 100))}</span>}
             </button>
           );
         })}

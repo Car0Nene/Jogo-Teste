@@ -1853,3 +1853,36 @@ html:not([data-ffnav]) .ff-app :focus:not(:focus-visible) {
 .ff-hud-controls.is-big .ff-combo-n { font-size: clamp(3rem, 8vw, 4.6rem); }
 .ff-hud-controls.is-big .ff-combo-hits { font-size: clamp(1.2rem, 3vw, 1.6rem); }
 .ff-calm .ff-intro-flash, .ff-calm .ff-ko-flash, .ff-calm .ff-photo-flash, .ff-calm .ff-super-flash, .ff-calm .ff-mk-flash { display: none !important; }
+
+/* ---------- Escala de Poder: barra de 3 níveis ---------- */
+.ff-power-meter { background: rgba(12,10,9,.9); border: 1px solid rgba(255,255,255,.16); border-radius: 2px; overflow: hidden; }
+.ff-power-fill { height: 100%; transition: width .1s linear; background: linear-gradient(90deg,#64748b,#94a3b8); }
+.ff-power-fill.is-right { margin-left: auto; }
+.ff-power-meter[data-level='1'] .ff-power-fill { background: linear-gradient(90deg,#0ea5e9,#38bdf8); }
+.ff-power-meter[data-level='2'] .ff-power-fill { background: linear-gradient(90deg,#8b5cf6,#38bdf8 60%,#a78bfa); }
+.ff-power-meter[data-level='3'] .ff-power-fill { background: linear-gradient(90deg,#f59e0b,#fde047,#f59e0b); background-size: 200% 100%; animation: ffPowerFull 1.2s linear infinite; }
+@keyframes ffPowerFull { to { background-position: -200% 0; } }
+.ff-power-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(0,0,0,.75); }
+.ff-power-level { font-family: var(--font-display, inherit); font-weight: 900; font-style: italic; font-size: 1.35rem; line-height: 1; width: 1.4rem;
+  text-align: center; color: #94a3b8; -webkit-text-stroke: 1px #0c0a09; filter: drop-shadow(0 2px 0 rgba(0,0,0,.8)); }
+.ff-power-level[data-level='1'] { color: #38bdf8; }
+.ff-power-level[data-level='2'] { color: #a78bfa; }
+.ff-power-level[data-level='3'] { color: #fde047; animation: ffPowerPulse .8s ease-in-out infinite alternate; }
+@keyframes ffPowerPulse { to { transform: scale(1.18); filter: drop-shadow(0 0 8px rgba(253,224,71,.9)); } }
+/* Fúria da Família disponível: a barra pulsa em vermelho */
+.ff-meter-furia .ff-power-meter { border-color: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,.8); animation: ffFuria .6s ease-in-out infinite alternate; }
+@keyframes ffFuria { to { box-shadow: 0 0 18px rgba(239,68,68,1); } }
+/* Modo Família ligado: brilho dourado */
+.ff-meter-family .ff-power-meter { border-color: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,.85); }
+/* tela escurece durante Super 2 / Supremo / Fúria (só as bordas: a luta continua à vista) */
+.ff-power-cine { position: absolute; inset: 0; z-index: 30; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, transparent 30%, rgba(0,0,0,.55) 75%, rgba(0,0,0,.82) 100%); animation: ffPowerCine 2.2s ease-out forwards; }
+.ff-power-cine[data-kind='supremo'] { background: radial-gradient(ellipse at 50% 55%, transparent 22%, rgba(10,5,0,.7) 70%, rgba(0,0,0,.92) 100%); animation-duration: 3.2s; }
+.ff-power-cine[data-kind='furia'] { background: radial-gradient(ellipse at 50% 55%, transparent 28%, rgba(60,0,0,.55) 72%, rgba(30,0,0,.85) 100%); }
+@keyframes ffPowerCine { 0% { opacity: 0; } 10% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.ff-calm .ff-power-cine { animation-duration: .01s; }
+
+.ff-touch-btn[data-act="special"] { position: relative; }
+.ff-touch-level { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center;
+  font: 900 12px/1 var(--font-display, sans-serif); background: #fde047; color: #1c1917; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.ff-touch-btn.is-furia { box-shadow: 0 0 0 2px #ef4444, 0 0 16px rgba(239,68,68,.9); animation: ffFuria .6s ease-in-out infinite alternate; }

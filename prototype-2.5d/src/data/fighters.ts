@@ -55,6 +55,10 @@ export interface MoveSpec {
   low?: boolean;
   /** agarrão: não é defendido; escapa apertando Leve ou Forte logo ao ser agarrado */
   grab?: boolean;
+  /** contra-pulo: a caixa do golpe sobe bem acima da cabeça (pega quem pula) */
+  antiAir?: boolean;
+  /** golpe de entrada de um super de nível alto: se conectar, começa a sequência */
+  power?: 'super2' | 'supremo' | 'furia';
 }
 
 export interface FighterAppearance {

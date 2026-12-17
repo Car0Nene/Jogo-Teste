@@ -152,25 +152,27 @@ function FighterMeterBlock({
         </span>
       </div>
 
-      {/* Special Meter */}
-      <div className={`w-[78%] flex items-center gap-2 ${isRight ? 'flex-row-reverse' : ''}`}>
-        <div className={`flex-1 ${compact ? 'h-2' : 'h-2.5'} bg-stone-950/90 border border-white/15 rounded-sm overflow-hidden relative`}>
+      {/* Barra da Escala de Poder: 3 níveis (estilo Street Fighter), número do nível ao lado */}
+      {(() => {
+        const lvl = Math.min(3, Math.floor(f.meter / 100));
+        const part = f.meter >= 300 ? 100 : f.meter % 100;
+        return (
           <div
-            className={`h-full transition-all duration-100 ${
-              f.meter >= 100
-                ? 'bg-gradient-to-r from-emerald-400 via-cyan-300 to-amber-300'
-                : f.meter >= 50
-                ? 'bg-sky-400'
-                : 'bg-stone-500'
-            } ${isRight ? 'ml-auto' : ''}`}
-            style={{ width: `${f.meter}%` }}
-          />
-          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/30" />
-        </div>
-        <span className="font-mono-num text-xs font-bold text-stone-200 tabular-nums w-9 text-center">
-          {f.meter}%
-        </span>
-      </div>
+            className={`w-[78%] flex items-center gap-2 ${isRight ? 'flex-row-reverse' : ''} ${f.furiaReady ? 'ff-meter-furia' : ''} ${(f.familyTimer ?? 0) > 0 ? 'ff-meter-family' : ''}`}
+            data-testid={`meter-${isRight ? 'p2' : 'p1'}`}
+            data-level={lvl}
+          >
+            <div className={`ff-power-meter flex-1 ${compact ? 'h-2' : 'h-2.5'} relative`} data-level={lvl}>
+              <div className={`ff-power-fill ${isRight ? 'is-right' : ''}`} style={{ width: `${(Math.min(300, f.meter) / 300) * 100}%` }} />
+              <div className="ff-power-tick" style={{ left: '33.333%' }} />
+              <div className="ff-power-tick" style={{ left: '66.666%' }} />
+            </div>
+            <span className="ff-power-level" data-level={lvl} aria-label={`Nível ${lvl}${lvl < 3 ? ` e ${part}%` : ''}`}>
+              {lvl}
+            </span>
+          </div>
+        );
+      })()}
 
       {/* Contador de combo de fliperama: número grande que cresce a cada acerto, com o dano somado */}
       {f.comboCount >= 2 && (
@@ -256,7 +258,7 @@ function DesktopCommandBar({
       <div className="ff-desk-group" aria-label="Golpes (mouse)">
         <button type="button" className={`${btn} ff-desk-light`} onClick={() => onVirtualPress(0, 'light')}>Leve ({k(keyBindings.light)})</button>
         <button type="button" className={`${btn} ff-desk-heavy`} onClick={() => onVirtualPress(0, 'heavy')}>Forte ({k(keyBindings.heavy)})</button>
-        <button type="button" className={`${btn} ff-desk-special`} disabled={hud.p1.meter < (hud.p1.id === 'davi' ? 100 : 50)} onClick={() => onVirtualPress(0, 'special')}>Especial ({k(keyBindings.special)})</button>
+        <button type="button" className={`${btn} ff-desk-special`} disabled={!hud.p1.furiaReady && hud.p1.meter < (hud.p1.id === 'davi' ? 100 : 50)} onClick={() => onVirtualPress(0, 'special')}>Especial ({k(keyBindings.special)})</button>
         {hud.p1.id === 'davi' && (
           <button type="button" className={btn} disabled={hud.p1.meter < 50} onClick={() => onVirtualPress(0, 'subSpecial')}>Transformação (↓+{k(keyBindings.special)})</button>
         )}
@@ -353,6 +355,7 @@ export function FightHud({
       {hud.phase === 'intro' && hud.introLine && <CinematicIntro hud={hud} onSkip={onSkipIntro} />}
       {hud.superCutin && <SuperCutin key={hud.superCutin.key} c={hud.superCutin} />}
       {/* comentarista: só a voz (sem microfone nem legenda na tela — o foco é a luta) */}
+      {hud.powerCine && <div key={`pc${hud.powerCine.key}`} className="ff-power-cine" data-kind={hud.powerCine.kind} data-testid="power-cine" aria-hidden="true" />}
       {gameMode === 'training' && hud.training && hud.phase === 'fighting' && (
         <TrainingPanel
           t={hud.training}
@@ -458,7 +461,8 @@ export function FightHud({
         hud.phase !== 'matchOver' && (
           <TouchControls
             meter={mine.meter}
-            specialCost={mine.id === 'davi' ? 100 : 50}
+            specialCost={mine.furiaReady ? 0 : mine.id === 'davi' ? 100 : 50}
+            furia={Boolean(mine.furiaReady)}
             scale={touchScale * pf.profile.touchScale}
             opacity={touchOpacity}
             lefty={touchLefty}

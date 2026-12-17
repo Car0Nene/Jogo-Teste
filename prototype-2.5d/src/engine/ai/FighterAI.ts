@@ -125,6 +125,10 @@ export interface AiFighterView {
   canPray?: boolean;
   /** abençoado(a) agora (aura dourada) */
   blessed?: boolean;
+  /** Escala de Poder: Fúria da Família disponível, Modo Família ligado (s), espera do projétil (s) */
+  furiaReady?: boolean;
+  familyTimer?: number;
+  projCooldown?: number;
 }
 
 export interface AiWorld {
@@ -422,6 +426,28 @@ export class FighterAI {
       return;
     }
 
+    // 1b) Escala de Poder — degraus altos primeiro (a CPU guarda barra no difícil para chegar neles)
+    const inReach = dist < 3.0 && opp.state !== 'knockdown' && me.y <= 0.02;
+    if (me.furiaReady && inReach && this.chance(0.45 * t.skill + 0.15)) {
+      out.press('furia');
+      return;
+    }
+    if (me.meter >= 300 && inReach && this.chance(aggr * 0.55)) {
+      out.press('supremo');
+      return;
+    }
+    if (me.meter >= 200 && inReach && (losing || hpRatio < 0.5 || opp.hp < opp.maxHp * 0.3) && this.chance(aggr * 0.35)) {
+      out.press('super2');
+      return;
+    }
+    if (me.meter >= 100 && me.meter < 200 && !((me.familyTimer ?? 0) > 0) && dist > 3.2 && this.chance(0.05 * t.skill)) {
+      out.press('familyMode');
+      return;
+    }
+    // guardar barra: no difícil, às vezes segura o Super 1 para chegar no Super 2 / Supremo
+    // (perto o bastante para acertar, usa: guardar é para quando ainda está longe)
+    const saving = me.meter >= 100 && me.meter < 200 && dist >= 2.0 && t.skill >= 0.85 && this.chance(0.45);
+
     // 2) transformações / buffs (Carlos, Pedro, Franciely, Tainara, Paula sub, Davi sub)
     const buffSpecial = p.special === 'buff' && me.meter >= 100 && me.form === 'normal';
     const buffSub = p.sub === 'buff' && me.meter >= 50 && me.form === 'normal';
@@ -433,7 +459,7 @@ export class FighterAI {
     }
 
     // 3) especial cheio
-    if (me.meter >= 100 && p.special !== 'buff') {
+    if (me.meter >= 100 && p.special !== 'buff' && !saving) {
       const ok = p.special === 'far' ? dist > 3.0 : dist < 2.6;
       if (ok && this.chance(aggr * 0.65)) {
         out.press('special');
@@ -447,6 +473,20 @@ export class FighterAI {
         out.press('subSpecial');
         return;
       }
+    }
+
+    // 4b) especiais grátis: contra-pulo, projétil de longe, investida de média distância
+    if (opp.y > 0.7 && dist < 2.4 && me.y <= 0.02 && this.chance(p.antiAir * t.skill * 0.6)) {
+      out.press('antiAir');
+      return;
+    }
+    if (dist > 4.2 && !((me.projCooldown ?? 0) > 0) && me.y <= 0.02 && this.chance(0.12 * t.aggro)) {
+      out.press('projectile');
+      return;
+    }
+    if (dist > 2.6 && dist < 4.4 && me.y <= 0.02 && this.chance(aggr * 0.08)) {
+      out.press('rush');
+      return;
     }
 
     // 5) golpe cômico (Trás + Leve, fora de combo): segura trás e aperta leve

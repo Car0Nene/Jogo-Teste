@@ -38,7 +38,7 @@ export interface BoxFighter {
   scale: number;
   holdingDown?: boolean;
   lowGuard?: boolean;
-  activeMove?: Pick<MoveSpec, 'id' | 'startup' | 'active' | 'recovery' | 'range' | 'minRange' | 'damage' | 'low' | 'grab'> | null;
+  activeMove?: Pick<MoveSpec, 'id' | 'startup' | 'active' | 'recovery' | 'range' | 'minRange' | 'damage' | 'low' | 'grab' | 'antiAir'> | null;
   moveElapsed?: number;
   /** multiplicador de alcance da forma atual (Gordão, Monstrão...) */
   reachMul?: number;
@@ -105,8 +105,10 @@ export function hurtbox(f: BoxFighter): Box {
 }
 
 /** faixa de altura (relativa aos pés) que o golpe cobre */
-export function moveBand(m: Pick<MoveSpec, 'id' | 'low' | 'grab'>, s: number): [number, number] {
+export function moveBand(m: Pick<MoveSpec, 'id' | 'low' | 'grab' | 'antiAir'>, s: number): [number, number] {
   if (m.grab) return [0.2 * s, 1.9 * s];
+  // contra-pulo: sobe até bem acima da cabeça
+  if (m.antiAir) return [0.9 * s, 3.6 * s];
   if (m.low) return [0, 0.7 * s];
   switch (m.id) {
     case 'air':
@@ -141,7 +143,7 @@ export function hitbox(f: BoxFighter): Box | null {
     far = Math.min(far, Math.max(far * ART_MIN_REACH, sf[0] * art.k * (f.reachMul ?? 1) + ART_SLACK));
     // a ponta do golpe desenhada amplia a faixa de altura (um golpe baixo continua só embaixo)
     b0 = Math.min(b0, Math.max(0, sf[1] * art.k - 0.1));
-    if (!m.low) b1 = Math.max(b1, sf[2] * art.k + 0.1);
+    if (!m.low && !m.antiAir) b1 = Math.max(b1, sf[2] * art.k + 0.1);
   }
   const a = f.x + f.facing * near;
   const b = f.x + f.facing * far;
