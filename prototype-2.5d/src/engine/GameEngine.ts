@@ -2793,7 +2793,8 @@ export class GameEngine {
       opp.stunDuration = Math.max(opp.stunDuration, 0.6);
       opp.noGuardTimer = Math.max(opp.noGuardTimer, 0.3);
     }
-    while (seq.step < def.steps.length && seq.t >= def.steps[seq.step].at && this.matchPhase === 'fighting') {
+    // um golpe por quadro: em aparelho lento (quadro longo) cada pancada ainda entra separada
+    if (seq.step < def.steps.length && seq.t >= def.steps[seq.step].at && this.matchPhase === 'fighting') {
       const st = def.steps[seq.step++];
       f.activeMove = this.powerPose(seq.kind, st.anim);
       f.activeMoveAnim = st.anim;
@@ -2810,7 +2811,7 @@ export class GameEngine {
         }
       }
     }
-    if (seq.t >= def.end || this.matchPhase !== 'fighting') {
+    if ((seq.t >= def.end && seq.step >= def.steps.length) || this.matchPhase !== 'fighting' || opp.hp <= 0) {
       f.powerSeq = null;
       // fim: uma recuperação curta antes de poder agir de novo
       f.activeMove = { ...this.powerPose(seq.kind, 'special'), startup: 0, active: 0, recovery: 0.4 };

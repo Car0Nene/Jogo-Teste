@@ -23,7 +23,7 @@ test('escala de poder: barra de 3 níveis e degraus por custo', async ({ page },
     const e = window.__ffEngine;
     const [a, d] = e.fighters;
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
-    const until = async (fn, ms = 8000) => {
+    const until = async (fn, ms = 40000) => { // CI lento: a sequência leva vários segundos de relógio
       const t0 = performance.now();
       while (!fn() && performance.now() - t0 < ms) await wait(10);
     };
@@ -56,7 +56,7 @@ test('escala de poder: barra de 3 níveis e degraus por custo', async ({ page },
     out.supremoMeter = a.meter;
     out.cine = Boolean(e.powerCine);
     await until(() => a.powerSeq);
-    await until(() => !a.powerSeq && d.state === 'knockdown', 10000);
+    await until(() => !a.powerSeq && d.state === 'knockdown');
     out.supremoDmg = d.maxHp - d.hp;
 
     // Fúria: só com vida baixa, grátis, uma vez
